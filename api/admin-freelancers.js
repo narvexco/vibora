@@ -1,5 +1,5 @@
 import { createClient } from '@supabase/supabase-js';
-import { consumeRequestRateLimit, extractBearerToken, getClientAddress, hasMasterAdminAssurance, isConfiguredMasterAdmin, parseFreelancerMutation, requestBodyIsWithinLimit } from './security-policy.js';
+import { consumeRequestRateLimit, extractBearerToken, getClientAddress, getSupabaseSecretKey, hasMasterAdminAssurance, isConfiguredMasterAdmin, parseFreelancerMutation, requestBodyIsWithinLimit } from './security-policy.js';
 
 const authOptions = {
   auth: { autoRefreshToken: false, persistSession: false, detectSessionInUrl: false },
@@ -19,13 +19,13 @@ function json(res, status, payload) {
 async function getAuthorizedClients(req) {
   const url = process.env.SUPABASE_URL;
   const publicKey = process.env.SUPABASE_ANON_KEY;
-  const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  const serviceKey = getSupabaseSecretKey();
   const ownerEmail = process.env.MASTER_ADMIN_EMAIL?.trim().toLowerCase();
   if (!url || !publicKey || !serviceKey || !ownerEmail) {
     const missing = [
       ['SUPABASE_URL', url],
       ['SUPABASE_ANON_KEY', publicKey],
-      ['SUPABASE_SERVICE_ROLE_KEY', serviceKey],
+      ['SUPABASE_SECRET_KEY or SUPABASE_SERVICE_ROLE_KEY', serviceKey],
       ['MASTER_ADMIN_EMAIL', ownerEmail],
     ].filter(([, value]) => !value).map(([name]) => name);
     return { error: { status: 503, message: `Admin service is missing ${missing.join(', ')} in Vercel Production.` } };

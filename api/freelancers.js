@@ -1,5 +1,5 @@
 import { createClient } from '@supabase/supabase-js';
-import { consumeRequestRateLimit, getClientAddress, isApprovedPublicFreelancer } from './security-policy.js';
+import { consumeRequestRateLimit, getClientAddress, getSupabaseSecretKey, isApprovedPublicFreelancer } from './security-policy.js';
 
 const cleanText = (value, limit = 180) => (typeof value === 'string'
   ? value.replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, limit)
@@ -22,13 +22,15 @@ export default async function handler(req, res) {
   }
 
   const url = process.env.SUPABASE_URL;
-  const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  const serviceKey = getSupabaseSecretKey();
   if (!url || !serviceKey) return json(res, 503, { error: 'Talent directory is not configured.' });
 
+  let stage = 'supabase_client';
   try {
     const admin = createClient(url, serviceKey, {
       auth: { autoRefreshToken: false, persistSession: false, detectSessionInUrl: false },
     });
+    stage = 'profiles_query';
     const { data: profileRows, error: profilesError } = await admin
       .from('profiles')
       .select('id, role, display_name, workspace_name')
@@ -36,6 +38,7 @@ export default async function handler(req, res) {
       .limit(500);
     if (profilesError) throw profilesError;
 
+    stage = 'auth_users_query';
     const { data: users, error: usersError } = await admin.auth.admin.listUsers({ page: 1, perPage: 1000 });
     if (usersError) throw usersError;
     const usersById = new Map((users?.users || []).map((user) => [user.id, user]));
@@ -53,8 +56,12 @@ export default async function handler(req, res) {
     }).slice(0, 100);
 
     return json(res, 200, { people });
-  } catch {
-    console.error('Public freelancer directory is unavailable.');
+  } catch (error) {
+    const details = { event: 'public.freelancer_directory_failed', stage };
+    if (Number.isInteger(error?.status)) details.status = error.status;
+    if (typeof error?.code === 'string' && /^[A-Z0-9_-]{1,32}$/i.test(error.code)) details.code = error.code;
+    if (typeof error?.name === 'string' && /^[A-Za-z0-9_-]{1,40}$/.test(error.name)) details.errorType = error.name;
+    console.error(JSON.stringify(details));
     return json(res, 503, { error: 'Talent directory is temporarily unavailable.' });
   }
 }

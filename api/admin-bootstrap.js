@@ -1,5 +1,5 @@
 import { createClient } from '@supabase/supabase-js';
-import { consumeRequestRateLimit, extractBearerToken, getClientAddress, hasMasterAdminAssurance, isConfiguredMasterAdmin, requestIsWithinLimit } from './security-policy.js';
+import { consumeRequestRateLimit, extractBearerToken, getClientAddress, getSupabaseSecretKey, hasMasterAdminAssurance, isConfiguredMasterAdmin, requestIsWithinLimit } from './security-policy.js';
 
 export default async function handler(req, res) {
   res.setHeader('Cache-Control', 'no-store');
@@ -17,7 +17,7 @@ export default async function handler(req, res) {
 
   const url = process.env.SUPABASE_URL;
   const publicKey = process.env.SUPABASE_ANON_KEY;
-  const adminKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  const adminKey = getSupabaseSecretKey();
   const allowedEmail = process.env.MASTER_ADMIN_EMAIL?.trim().toLowerCase();
   const token = extractBearerToken(req.headers.authorization);
 
@@ -25,7 +25,7 @@ export default async function handler(req, res) {
     const missing = [
       ['SUPABASE_URL', url],
       ['SUPABASE_ANON_KEY', publicKey],
-      ['SUPABASE_SERVICE_ROLE_KEY', adminKey],
+      ['SUPABASE_SECRET_KEY or SUPABASE_SERVICE_ROLE_KEY', adminKey],
       ['MASTER_ADMIN_EMAIL', allowedEmail],
     ].filter(([, value]) => !value).map(([name]) => name);
     return res.status(503).json({

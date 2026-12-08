@@ -1,5 +1,5 @@
 import { createClient } from '@supabase/supabase-js';
-import { consumeRequestRateLimit, extractBearerToken, getClientAddress, parseWorkspaceRole, requestBodyIsWithinLimit } from './security-policy.js';
+import { consumeRequestRateLimit, extractBearerToken, getClientAddress, getSupabaseSecretKey, parseWorkspaceRole, requestBodyIsWithinLimit } from './security-policy.js';
 
 function json(res, status, payload) {
   return res.status(status).json(payload);
@@ -30,7 +30,7 @@ export default async function handler(req, res) {
 
   const url = process.env.SUPABASE_URL;
   const publicKey = process.env.SUPABASE_ANON_KEY;
-  const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  const serviceKey = getSupabaseSecretKey();
   const token = extractBearerToken(req.headers.authorization);
   if (!url || !publicKey || !serviceKey) return json(res, 503, { error: 'Google sign-in setup is incomplete on the server.' });
   if (!token) return json(res, 401, { error: 'Sign in required.' });
