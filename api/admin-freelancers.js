@@ -4,7 +4,7 @@ const authOptions = {
   auth: { autoRefreshToken: false, persistSession: false, detectSessionInUrl: false },
 };
 
-const accountStatuses = new Set(['Active', 'Review', 'Paused', 'Frozen']);
+const accountStatuses = new Set(['Active', 'Review', 'Paused', 'Frozen', 'Removed']);
 const plans = {
   starter: 'Starter · Trial',
   pro: 'Pro · ₹799/mo',
@@ -21,7 +21,13 @@ async function getAuthorizedClients(req) {
   const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
   const ownerEmail = process.env.MASTER_ADMIN_EMAIL?.trim().toLowerCase();
   if (!url || !publicKey || !serviceKey || !ownerEmail) {
-    return { error: { status: 503, message: 'Admin service is not configured yet.' } };
+    const missing = [
+      ['SUPABASE_URL', url],
+      ['SUPABASE_ANON_KEY', publicKey],
+      ['SUPABASE_SERVICE_ROLE_KEY', serviceKey],
+      ['MASTER_ADMIN_EMAIL', ownerEmail],
+    ].filter(([, value]) => !value).map(([name]) => name);
+    return { error: { status: 503, message: `Admin service is missing ${missing.join(', ')} in Vercel Production.` } };
   }
 
   const token = req.headers.authorization?.match(/^Bearer\s+(.+)$/i)?.[1];
@@ -136,6 +142,11 @@ export default async function handler(req, res) {
     const { data: targetResult, error: userError } = await admin.auth.admin.getUserById(id);
     if (userError || !targetResult?.user) return json(res, 404, { error: 'Freelancer account not found.' });
     const target = targetResult.user;
+    if (action === 'delete') {
+      const { error: deleteError } = await admin.auth.admin.deleteUser(id);
+      if (deleteError) throw deleteError;
+      return json(res, 200, { account: { id, deleted: true } });
+    }
     const nextMetadata = { ...(target.app_metadata || {}) };
     const update = { app_metadata: nextMetadata };
 
@@ -147,6 +158,9 @@ export default async function handler(req, res) {
       update.ban_duration = '720h';
     } else if (action === 'freeze') {
       nextMetadata.vibora_account_status = 'Frozen';
+      update.ban_duration = '876000h';
+    } else if (action === 'remove') {
+      nextMetadata.vibora_account_status = 'Removed';
       update.ban_duration = '876000h';
     } else if (action === 'set_plan' && Object.hasOwn(plans, plan)) {
       nextMetadata.vibora_plan = plan;

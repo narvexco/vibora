@@ -320,7 +320,7 @@ async function loadAdminFreelancers() {
       adminDirectoryStatus = 'live';
     } catch (error) {
       adminDirectoryError = error?.message || 'The live directory is unavailable.';
-      adminDirectoryStatus = 'preview';
+      adminDirectoryStatus = 'unavailable';
     } finally {
       adminDirectoryRequest = null;
       if (getRouteUrl().pathname === '/admin' && masterPreviewAuthenticated) renderAdminDashboard();
@@ -332,35 +332,41 @@ async function loadAdminFreelancers() {
 function renderAdminDashboard() {
   if (!masterPreviewAuthenticated) { navigateTo('/auth/master-admin/login', true); return; }
   document.title = 'Master Admin — Vibora Platform';
-  const accounts = [
-    { id:'maya-chen',name:'Maya Chen',photo:'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=160&h=160&q=80',rating:'4.98',studio:'Morrow Studio',email:'maya@morrow.studio',focus:'Brand identity · Digital design',projects:12,joined:'Aug 2025',avatar:'MC',tone:'rose',status:'Active',verified:true,earned:'₹18.4L',monthly:'₹2.4L',plan:'Studio · ₹1,499/mo' },
-    { id:'arjun-mehta',name:'Arjun Mehta',photo:'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?auto=format&fit=crop&w=160&h=160&q=80',rating:'4.96',studio:'A. Mehta Interactive',email:'arjun@amehta.design',focus:'Product design · Web apps',projects:8,joined:'Jan 2026',avatar:'AM',tone:'blue',status:'Active',verified:true,earned:'₹9.2L',monthly:'₹1.6L',plan:'Pro · ₹799/mo' },
-    { id:'elena-rossi',name:'Elena Rossi',photo:'https://images.unsplash.com/photo-1531123897727-8f129e1688ce?auto=format&fit=crop&w=160&h=160&q=80',rating:'New',studio:'Rossi & Form',email:'elena@rossiandform.com',focus:'Art direction · Editorial',projects:4,joined:'Nov 2026',avatar:'ER',tone:'peach',status:'Review',verified:false,earned:'₹2.1L',monthly:'₹42K',plan:'Starter · Trial' },
-    { id:'sam-okafor',name:'Sam Okafor',photo:'https://images.unsplash.com/photo-1506794778202-cad84cf45f1d?auto=format&fit=crop&w=160&h=160&q=80',rating:'4.94',studio:'Good Measure',email:'sam@goodmeasure.work',focus:'Illustration · Motion',projects:6,joined:'Mar 2026',avatar:'SO',tone:'gold',status:'Paused',verified:true,earned:'₹4.6L',monthly:'₹68K',plan:'Pro · ₹799/mo' },
-    { id:'noah-williams',name:'Noah Williams',photo:'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=160&h=160&q=80',rating:'4.97',studio:'N. Williams Studio',email:'noah@nwilliams.studio',focus:'Engineering · Creative code',projects:10,joined:'Dec 2025',avatar:'NW',tone:'lilac',status:'Active',verified:true,earned:'₹11.8L',monthly:'₹1.9L',plan:'Studio · ₹1,499/mo' },
-    ...read('accounts',[]).filter(account=>account.role==='freelancer').map((account,index)=>({id:`member-${index}-${account.email.replace(/[^a-z0-9]/g,'-')}`,name:account.name,studio:account.workspace||`${account.name}'s Studio`,email:account.email,focus:'Independent freelancer',projects:0,joined:'New',avatar:account.name.split(/\s+/).map(part=>part[0]).join('').slice(0,2).toUpperCase(),tone:'rose',status:account.status||'Active',verified:false,earned:'₹0',monthly:'₹0',plan:'Starter · Trial'})),
+  const accounts = [];
+  app.innerHTML=`<div class="admin-page"><aside class="admin-sidebar"><div class="admin-brandline">${wordmark}<span class="admin-workspace-chip">PLATFORM</span><button class="admin-sidebar-toggle" type="button" aria-label="Collapse sidebar" aria-expanded="true" title="Collapse sidebar">${icon('menu',15)}</button></div><div class="admin-profile"><div class="admin-profile-avatar">N</div><div><b>Narvex Admin</b><small>Master administrator</small></div><span class="admin-online"></span></div><div class="admin-nav-label">PLATFORM</div><nav class="admin-nav"><a class="is-current" data-admin-nav href="#overview" aria-current="page">${icon('overview',16)}<span>Overview</span><i>1</i></a><a data-admin-nav href="#directory">${icon('leads',16)}<span>Freelancers</span><b>0</b></a><a data-admin-nav href="#platform-pulse">${icon('shield',16)}<span>Trust & safety</span><b>03</b></a><a data-admin-nav href="#platform-pulse">${icon('payments',16)}<span>Transactions</span></a><a data-admin-nav href="#analytics">${icon('analytics',16)}<span>Platform analytics</span></a></nav><div class="admin-sidebar-bottom"><div class="admin-access-card"><span>${icon('lock',14)}</span><b>Master access</b><small>Full platform permissions</small></div><a class="admin-sidebar-link" href="/">${icon('chevron',15)} Back to Vibora site</a><a class="admin-sidebar-link" data-admin-signout href="/auth/master-admin/login">${icon('settings',15)} Sign out</a></div></aside><main class="admin-main"><header class="admin-topbar"><div><span class="admin-crumb">VIBORA PLATFORM</span><span class="admin-crumb-divider">/</span><b>Overview</b></div><div class="admin-topbar-right"><span class="admin-live-label"><i></i> SYSTEM OPERATIONAL</span><button class="admin-top-icon" aria-label="Notifications">${icon('bell',16)}<i></i></button><span class="admin-top-avatar">N</span></div></header><div class="admin-content"><div class="admin-page-title" id="overview"><div><span class="admin-kicker">MONDAY, DECEMBER 07, 2026 <i>·</i> MASTER CONTROL</span><h1>Good morning, Narvex<span>.</span></h1><p>A clear view of the people and projects moving Vibora forward.</p></div><button class="admin-date-button">${icon('clock',14)} Last 30 days <span>⌄</span></button></div>
+    <div class="admin-sample-data-note"><span>LIVE WORKSPACE</span> Freelancer accounts and controls load securely from Supabase.</div><div class="admin-metrics"><article><div class="admin-metric-label">TOTAL FREELANCERS<span class="admin-metric-icon">${icon('leads',15)}</span></div><div class="admin-metric-value">0</div><div class="admin-metric-note">Loading freelancer accounts</div></article><article><div class="admin-metric-label">ACTIVE PROJECTS<span class="admin-metric-icon admin-metric-icon--green">${icon('projects',15)}</span></div><div class="admin-metric-value">—</div><div class="admin-metric-note">Project data not connected</div></article><article><div class="admin-metric-label">TOTAL REVENUE<span class="admin-metric-icon admin-metric-icon--amber">${icon('payments',15)}</span></div><div class="admin-metric-value">—</div><div class="admin-metric-note">Payment data not connected</div></article><article><div class="admin-metric-label">PENDING PAYMENTS<span class="admin-metric-icon admin-metric-icon--rose">${icon('clock',15)}</span></div><div class="admin-metric-value">—</div><div class="admin-metric-note">Payment data not connected</div></article></div>
+
+    <div class="admin-overview-grid"><section class="admin-panel freelancer-directory" id="directory"><div class="admin-panel-head"><div><span class="admin-section-kicker">THE PEOPLE BEHIND THE WORK</span><h2>Freelancer accounts <span>0</span></h2><p>Review, verify, and manage marketplace access.</p></div><button class="admin-export-button" data-admin-export>${icon('arrow',14)} Export list</button></div><div class="admin-directory-toolbar"><label class="admin-search">${icon('search',15)}<input type="search" id="freelancer-search" placeholder="Find a freelancer or studio…"></label><select id="freelancer-filter" aria-label="Filter account status"><option value="all">All accounts</option><option value="Active">Active</option><option value="Review">Needs review</option><option value="Paused">Paused</option></select></div><div class="admin-table-wrap"><table class="admin-table"><thead><tr><th>FREELANCER</th><th>ACCOUNT STATUS</th><th>PROJECTS</th><th>VALUE COMPLETED</th><th>JOINED</th><th></th></tr></thead><tbody></tbody></table><div class="admin-no-results" hidden>No freelancers match those filters.</div></div><div class="admin-directory-foot"><span>Loading live freelancer accounts</span><button data-admin-more>View all accounts <span>→</span></button></div></section>
+    </div></div></main></div>`;
+  const dashboardContent = app.querySelector('.admin-content');
+  dashboardContent?.querySelector('.admin-analytics')?.remove();
+  dashboardContent?.querySelector('.admin-side-stack')?.remove();
+  dashboardContent?.querySelector('.admin-footer')?.remove();
+  dashboardContent?.querySelector('.admin-overview-grid')?.classList.add('admin-overview-grid--directory-only');
+  dashboardContent?.querySelector('.admin-date-button')?.remove();
+  app.querySelector('.admin-top-icon')?.remove();
+  app.querySelectorAll('.admin-nav a[href="#platform-pulse"], .admin-nav a[href="#analytics"]').forEach(link => link.remove());
+  app.querySelector('.admin-nav a[href="#overview"] i')?.remove();
+  const adminLiveLabel = app.querySelector('.admin-live-label');
+  if (adminLiveLabel) adminLiveLabel.innerHTML = '<i></i> MASTER ACCESS';
+  const liveNote = dashboardContent?.querySelector('.admin-sample-data-note');
+  if (liveNote) liveNote.innerHTML = '<span>LIVE WORKSPACE</span> Freelancer accounts and access controls load from Supabase. Earnings, reviews, and complaints will appear when those records are connected.';
+  const metricCards = [...(dashboardContent?.querySelectorAll('.admin-metrics article') || [])];
+  const metricCopy = [
+    ['0', 'Loading freelancer accounts'],
+    ['—', 'Project data not connected'],
+    ['—', 'Payment data not connected'],
+    ['—', 'Payment data not connected'],
   ];
-  const saved=(()=>{try{return JSON.parse(localStorage.getItem('vibora:adminAccounts')||'{}')}catch{return {}}})();
-  const getStatus=(account)=>saved[account.id]||account.status;
-  const badge=(status)=>`<span class="admin-status admin-status--${status.toLowerCase()}"><i></i>${status==='Review'?'NEEDS REVIEW':status.toUpperCase()}</span>`;
-  app.innerHTML=`<div class="admin-page"><aside class="admin-sidebar"><div class="admin-brandline">${wordmark}<span class="admin-workspace-chip">PLATFORM</span><button class="admin-sidebar-toggle" type="button" aria-label="Collapse sidebar" aria-expanded="true" title="Collapse sidebar">${icon('menu',15)}</button></div><div class="admin-profile"><div class="admin-profile-avatar">N</div><div><b>Narvex Admin</b><small>Master administrator</small></div><span class="admin-online"></span></div><div class="admin-nav-label">PLATFORM</div><nav class="admin-nav"><a class="is-current" data-admin-nav href="#overview" aria-current="page">${icon('overview',16)}<span>Overview</span><i>1</i></a><a data-admin-nav href="#directory">${icon('leads',16)}<span>Freelancers</span><b>48</b></a><a data-admin-nav href="#platform-pulse">${icon('shield',16)}<span>Trust & safety</span><b>03</b></a><a data-admin-nav href="#platform-pulse">${icon('payments',16)}<span>Transactions</span></a><a data-admin-nav href="#analytics">${icon('analytics',16)}<span>Platform analytics</span></a></nav><div class="admin-sidebar-bottom"><div class="admin-access-card"><span>${icon('lock',14)}</span><b>Master access</b><small>Full platform permissions</small></div><a class="admin-sidebar-link" href="/">${icon('chevron',15)} Back to Vibora site</a><a class="admin-sidebar-link" data-admin-signout href="/auth/master-admin/login">${icon('settings',15)} Sign out</a></div></aside><main class="admin-main"><header class="admin-topbar"><div><span class="admin-crumb">VIBORA PLATFORM</span><span class="admin-crumb-divider">/</span><b>Overview</b></div><div class="admin-topbar-right"><span class="admin-live-label"><i></i> SYSTEM OPERATIONAL</span><button class="admin-top-icon" aria-label="Notifications">${icon('bell',16)}<i></i></button><span class="admin-top-avatar">N</span></div></header><div class="admin-content"><div class="admin-page-title" id="overview"><div><span class="admin-kicker">MONDAY, DECEMBER 07, 2026 <i>·</i> MASTER CONTROL</span><h1>Good morning, Narvex<span>.</span></h1><p>A clear view of the people and projects moving Vibora forward.</p></div><button class="admin-date-button">${icon('clock',14)} Last 30 days <span>⌄</span></button></div>
-    <div class="admin-sample-data-note"><span>PREVIEW DATA</span> Freelancer profiles, project counts, revenue, and account controls below are sample content. Only sign-in and sign-up totals connect to MongoDB.</div><div class="admin-metrics"><article><div class="admin-metric-label">TOTAL FREELANCERS<span class="admin-metric-icon">${icon('leads',15)}</span></div><div class="admin-metric-value">48 <small>↗ 6 this month</small></div><div class="admin-metric-note">Across 9 creative disciplines</div></article><article><div class="admin-metric-label">ACTIVE PROJECTS<span class="admin-metric-icon admin-metric-icon--green">${icon('projects',15)}</span></div><div class="admin-metric-value">124 <small>↗ 14%</small></div><div class="admin-metric-note">Projects in progress across Vibora</div></article><article><div class="admin-metric-label">TOTAL REVENUE<span class="admin-metric-icon admin-metric-icon--amber">${icon('payments',15)}</span></div><div class="admin-metric-value">₹52.6L <small>↗ 12.8%</small></div><div class="admin-metric-note">₹8.42L generated this month</div></article><article><div class="admin-metric-label">PENDING PAYMENTS<span class="admin-metric-icon admin-metric-icon--rose">${icon('clock',15)}</span></div><div class="admin-metric-value">₹3.8L <small>08 pending</small></div><div class="admin-metric-note">Awaiting review or milestone release</div></article></div>
-    <section class="admin-analytics" id="analytics" aria-label="Advanced analytics"><div class="admin-analytics-heading"><div><span class="admin-section-kicker">THE PLATFORM, IN MOTION</span><h2>Advanced analytics</h2><p>Revenue, project health, and independent talent performance.</p></div><span class="admin-analytics-period">LAST 12 MONTHS <i>⌄</i></span></div><div class="admin-analytics-grid"><article class="admin-panel revenue-panel"><div class="admin-panel-head"><div><span class="admin-section-kicker">REVENUE OVER TIME</span><h3>Monthly revenue</h3></div><span class="analytics-trend">↗ 12.8% <small>vs last month</small></span></div><div class="revenue-total"><b>₹8.42L</b><span>October 2026</span></div><div class="revenue-chart-wrap"><svg class="revenue-chart" viewBox="0 0 720 210" role="img" aria-label="Monthly revenue graph from January to December"><defs><linearGradient id="revenue-fill" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#a5506a" stop-opacity=".28"/><stop offset="1" stop-color="#a5506a" stop-opacity="0"/></linearGradient></defs><path class="chart-gridline" d="M44 30H700M44 75H700M44 120H700M44 165H700"/><path class="chart-area" d="M44 158 C82 145 84 153 104 141 S149 135 164 142 S209 124 224 116 S265 132 284 111 S327 91 344 102 S389 79 404 83 S451 62 464 75 S512 66 524 56 S571 68 584 51 S633 42 644 49 S679 24 700 29 L700 180 L44 180Z"/><path class="chart-line" d="M44 158 C82 145 84 153 104 141 S149 135 164 142 S209 124 224 116 S265 132 284 111 S327 91 344 102 S389 79 404 83 S451 62 464 75 S512 66 524 56 S571 68 584 51 S633 42 644 49 S679 24 700 29"/><circle class="chart-point" cx="700" cy="29" r="5"/><g class="chart-labels"><text x="44" y="202">JAN</text><text x="162" y="202">MAR</text><text x="282" y="202">MAY</text><text x="402" y="202">JUL</text><text x="522" y="202">SEP</text><text x="667" y="202">NOV</text></g></svg></div><div class="revenue-legend"><span><i></i> Marketplace project value</span><span>Peak month <b>₹8.42L</b></span></div></article><article class="admin-panel completion-panel"><div class="admin-panel-head"><div><span class="admin-section-kicker">PROJECT HEALTH</span><h3>Completion rate</h3></div><span class="analytics-trend">↗ 4.2%</span></div><div class="completion-content"><div class="completion-ring"><svg viewBox="0 0 120 120" aria-hidden="true"><circle class="ring-track" cx="60" cy="60" r="48"/><circle class="ring-value" cx="60" cy="60" r="48"/></svg><div><b>86%</b><small>COMPLETED</small></div></div><div class="completion-stats"><span><i class="completion-dot completion-dot--done"></i>Completed <b>318</b></span><span><i class="completion-dot completion-dot--active"></i>In progress <b>42</b></span><span><i class="completion-dot completion-dot--late"></i>Needs attention <b>9</b></span></div></div><div class="analytics-footnote">Across 369 platform projects this year</div></article><article class="admin-panel performance-panel"><div class="admin-panel-head"><div><span class="admin-section-kicker">TALENT SPOTLIGHT</span><h3>Freelancer performance</h3></div><a href="#directory" class="analytics-link">View directory ↗</a></div><div class="performance-list"><div class="performance-row"><span class="performance-rank">01</span><span class="performance-avatar"><img src="https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=160&h=160&q=80" alt="" loading="lazy" onerror="this.style.display='none';this.nextElementSibling.style.display='grid'"><b>MC</b></span><span class="performance-person"><b>Maya Chen</b><small>12 projects · ★ 4.98</small></span><span class="performance-value"><b>₹2.4L</b><i><em style="width:92%"></em></i></span></div><div class="performance-row"><span class="performance-rank">02</span><span class="performance-avatar"><img src="https://images.unsplash.com/photo-1500648767791-00dcc994a43e?auto=format&fit=crop&w=160&h=160&q=80" alt="" loading="lazy" onerror="this.style.display='none';this.nextElementSibling.style.display='grid'"><b>AM</b></span><span class="performance-person"><b>Arjun Mehta</b><small>8 projects · ★ 4.96</small></span><span class="performance-value"><b>₹1.6L</b><i><em style="width:78%"></em></i></span></div><div class="performance-row"><span class="performance-rank">03</span><span class="performance-avatar"><img src="https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=160&h=160&q=80" alt="" loading="lazy" onerror="this.style.display='none';this.nextElementSibling.style.display='grid'"><b>NW</b></span><span class="performance-person"><b>Noah Williams</b><small>10 projects · ★ 4.97</small></span><span class="performance-value"><b>₹1.9L</b><i><em style="width:66%"></em></i></span></div></div></article><article class="admin-panel growth-panel"><div class="admin-panel-head"><div><span class="admin-section-kicker">MONTH OVER MONTH</span><h3>Monthly growth</h3></div><span class="growth-badge">+18.6%</span></div><div class="growth-value">+18.6<small>%</small></div><p>Platform revenue growth compared with September.</p><div class="growth-bars" aria-label="Monthly growth chart"><i style="--bar:36%;--bar-index:0"></i><i style="--bar:46%;--bar-index:1"></i><i style="--bar:42%;--bar-index:2"></i><i style="--bar:53%;--bar-index:3"></i><i style="--bar:49%;--bar-index:4"></i><i style="--bar:62%;--bar-index:5"></i><i style="--bar:57%;--bar-index:6"></i><i style="--bar:72%;--bar-index:7"></i><i style="--bar:68%;--bar-index:8"></i><i style="--bar:77%;--bar-index:9"></i><i style="--bar:86%;--bar-index:10"></i><i style="--bar:100%;--bar-index:11"></i></div><div class="growth-months"><span>JAN</span><span>APR</span><span>JUL</span><span>OCT</span></div><div class="growth-foot"><span>Active freelancers</span><b>+12.4% <i>↗</i></b></div></article></div></section>
-    <div class="admin-overview-grid"><section class="admin-panel freelancer-directory" id="directory"><div class="admin-panel-head"><div><span class="admin-section-kicker">THE PEOPLE BEHIND THE WORK</span><h2>Freelancer accounts <span>48</span></h2><p>Review, verify, and manage marketplace access.</p></div><button class="admin-export-button" data-admin-export>${icon('arrow',14)} Export list</button></div><div class="admin-directory-toolbar"><label class="admin-search">${icon('search',15)}<input type="search" id="freelancer-search" placeholder="Find a freelancer or studio…"></label><select id="freelancer-filter" aria-label="Filter account status"><option value="all">All accounts</option><option value="Active">Active</option><option value="Review">Needs review</option><option value="Paused">Paused</option></select></div><div class="admin-table-wrap"><table class="admin-table"><thead><tr><th>FREELANCER</th><th>ACCOUNT STATUS</th><th>PROJECTS</th><th>VALUE COMPLETED</th><th>JOINED</th><th></th></tr></thead><tbody>${accounts.map((a)=>`<tr data-admin-row="${a.id}" data-name="${`${a.name} ${a.studio} ${a.focus}`.toLowerCase()}" data-status="${getStatus(a)}"><td><div class="directory-person"><span class="directory-avatar directory-avatar--${a.tone}">${a.avatar}</span><span><b>${a.name}${a.verified?'<i title="Identity verified">✓</i>':''}</b><small>${a.studio} <em>·</em> ${a.focus}</small></span></div></td><td class="admin-status-cell">${badge(getStatus(a))}</td><td><b class="table-project-count">${a.projects}</b></td><td><b class="table-money">${a.earned}</b></td><td class="table-date">${a.joined}</td><td><button class="admin-row-menu" data-admin-account="${a.id}" aria-label="Manage ${a.name}">···</button></td></tr><tr class="admin-detail-row" data-detail-row="${a.id}" hidden><td colspan="6"><div class="admin-account-detail"><span><b>${a.email}</b><small>Focus: ${a.focus} · ${a.projects} completed projects · ${a.joined}</small></span><div>${getStatus(a)==='Review'?`<button class="admin-action admin-action--approve" data-admin-action="approve" data-id="${a.id}">Approve account</button>`:''}${getStatus(a)==='Paused'?`<button class="admin-action" data-admin-action="restore" data-id="${a.id}">Restore access</button>`:getStatus(a)==='Active'?`<button class="admin-action admin-action--pause" data-admin-action="pause" data-id="${a.id}">Pause account</button>`:''}<button class="admin-action admin-action--close" data-admin-action="close" data-id="${a.id}">Close</button></div></div></td></tr>`).join('')}</tbody></table><div class="admin-no-results" hidden>No freelancers match those filters.</div></div><div class="admin-directory-foot"><span>Showing 5 sample accounts <i>·</i> 48 total freelancer workspaces</span><button data-admin-more>View all accounts <span>→</span></button></div></section>
-    <aside class="admin-side-stack"><article class="admin-panel review-queue" id="platform-pulse"><div class="admin-panel-head"><div><span class="admin-section-kicker">YOUR ATTENTION</span><h2>Review queue <span class="review-queue-count">08</span></h2></div><button class="admin-more-button" aria-label="More review options">···</button></div><div class="review-queue-item"><span class="review-item-icon review-item-icon--peach">${icon('leads',15)}</span><span><b>New freelancer applications</b><small>8 profiles are ready for review</small></span><button data-queue-review>8 <i>→</i></button></div><div class="review-queue-item"><span class="review-item-icon review-item-icon--rose">${icon('shield',15)}</span><span><b>Trust & safety flags</b><small>2 conversations need a look</small></span><button data-queue-review>2 <i>→</i></button></div><div class="review-queue-item"><span class="review-item-icon review-item-icon--gold">${icon('payments',15)}</span><span><b>Disputes to resolve</b><small>1 response due in 24 hours</small></span><button data-queue-review>1 <i>→</i></button></div></article><article class="admin-panel platform-health"><div class="admin-panel-head"><div><span class="admin-section-kicker">AT A GLANCE</span><h2>Platform pulse</h2></div><span class="pulse-live"><i></i>LIVE</span></div><div class="pulse-chart-label"><b>Marketplace activity</b><span>Last 7 days <i>⌄</i></span></div><div class="pulse-chart">${[34,45,39,62,51,76,58,89,67,81,73,100,75,91].map((h,i)=>`<i style="height:${h}%;--i:${i}"></i>`).join('')}</div><div class="pulse-chart-days"><span>MON</span><span>WED</span><span>FRI</span><span>SUN</span></div><div class="pulse-health-bottom"><span>Projects started</span><b>124 <i>↗ 14%</i></b></div><div class="pulse-health-bottom"><span>Funded before kickoff</span><b>100% <i>Shield protected</i></b></div></article></aside></div><footer class="admin-footer"><span>VIBORA MASTER CONTROL <i>·</i> DEMO DATA</span><span>Account actions are saved in this browser only.</span></footer></div></main></div>`;
+  metricCards.forEach((card, index) => {
+    const value = card.querySelector('.admin-metric-value');
+    const note = card.querySelector('.admin-metric-note');
+    if (value) value.textContent = metricCopy[index]?.[0] ?? '—';
+    if (note) note.textContent = metricCopy[index]?.[1] ?? 'Not connected';
+  });
   const sidebar=app.querySelector('.admin-page');const sidebarToggle=app.querySelector('.admin-sidebar-toggle');const sidebarStorageKey='vibora:adminSidebarCollapsed';const setSidebarCollapsed=collapsed=>{sidebar.classList.toggle('admin-page--collapsed',collapsed);sidebarToggle?.setAttribute('aria-expanded',String(!collapsed));sidebarToggle?.setAttribute('aria-label',collapsed?'Expand sidebar':'Collapse sidebar');sidebarToggle?.setAttribute('title',collapsed?'Expand sidebar':'Collapse sidebar');};setSidebarCollapsed(localStorage.getItem(sidebarStorageKey)==='1');sidebarToggle?.addEventListener('click',()=>{const collapsed=!sidebar.classList.contains('admin-page--collapsed');setSidebarCollapsed(collapsed);localStorage.setItem(sidebarStorageKey,collapsed?'1':'0');});
   document.querySelectorAll('[data-admin-nav]').forEach(link=>link.addEventListener('click',()=>{document.querySelectorAll('[data-admin-nav]').forEach(item=>{item.classList.toggle('is-current',item===link);if(item===link)item.setAttribute('aria-current','page');else item.removeAttribute('aria-current');});}));
-  const statusSelect=document.querySelector('#freelancer-filter');statusSelect?.insertAdjacentHTML('beforeend','<option value="Frozen">Frozen</option>');
-  accounts.forEach(a=>{const detail=document.querySelector(`[data-detail-row="${a.id}"]`);const identity=detail?.querySelector('.admin-account-detail>span');const actions=detail?.querySelector('.admin-account-detail>div');const plan=read('adminPlans',{})[a.id]||a.plan;if(identity)identity.innerHTML=`<b>${a.email}</b><small>Focus: ${a.focus} · ${a.projects} completed projects · ${a.joined} · ★ ${a.rating||'New'}</small><small>Earnings: ${a.earned} lifetime · ${a.monthly} this month &nbsp;·&nbsp; Subscription: ${plan}</small><button class="admin-action" data-admin-profile data-id="${a.id}">View detailed profile ↗</button><button class="admin-action" data-admin-plan data-id="${a.id}">Change subscription plan ↻</button>`;if(actions){const status=getStatus(a);actions.innerHTML=status==='Review'?`<button class="admin-action admin-action--approve" data-admin-action="approve" data-id="${a.id}">Approve account</button><button class="admin-action admin-action--pause" data-admin-action="freeze" data-id="${a.id}">Freeze account</button>`:status==='Frozen'?`<button class="admin-action" data-admin-action="reactivate" data-id="${a.id}">Reactivate account</button>`:status==='Paused'?`<button class="admin-action" data-admin-action="restore" data-id="${a.id}">Reactivate account</button><button class="admin-action admin-action--pause" data-admin-action="freeze" data-id="${a.id}">Freeze account</button>`:`<button class="admin-action admin-action--pause" data-admin-action="pause" data-id="${a.id}">Pause account</button><button class="admin-action admin-action--pause" data-admin-action="freeze" data-id="${a.id}">Freeze account</button>`;}});
-  accounts.forEach(a=>{const row=document.querySelector(`[data-admin-row="${a.id}"]`);const portrait=row?.querySelector('.directory-avatar');const text=row?.querySelector('.directory-person>span:last-child small');if(portrait){portrait.innerHTML=`${a.photo?`<img src="${a.photo}" alt="${a.name}" loading="lazy" onerror="this.style.display='none';this.nextElementSibling.style.display='grid'"><b class="avatar-fallback">${a.avatar}</b>`:`<b class="avatar-fallback">${a.avatar}</b>`}`;}if(text)text.innerHTML=`${a.studio} <em>·</em> ${a.focus} <span class="directory-rating">★ ${a.rating||'New'}</span>`;});
-  const renderRows=()=>{let shown=0;const q=document.querySelector('#freelancer-search').value.toLowerCase();const filter=document.querySelector('#freelancer-filter').value;accounts.forEach(a=>{const row=document.querySelector(`[data-admin-row="${a.id}"]`),detail=document.querySelector(`[data-detail-row="${a.id}"]`);const status=getStatus(a);row.dataset.status=status;row.querySelector('.admin-status-cell').innerHTML=badge(status);const match=(filter==='all'||status===filter)&&(row.dataset.name.includes(q)||a.email.toLowerCase().includes(q));row.hidden=!match;detail.hidden=true;if(match)shown++;});document.querySelector('.admin-no-results').hidden=shown!==0;};
-  document.querySelector('#freelancer-search').addEventListener('input',renderRows);document.querySelector('#freelancer-filter').addEventListener('change',renderRows);
-  document.querySelectorAll('[data-admin-account]').forEach((button)=>button.addEventListener('click',()=>{const id=button.dataset.adminAccount;document.querySelectorAll('.admin-detail-row').forEach(r=>r.hidden=true);const detail=document.querySelector(`[data-detail-row="${id}"]`);detail.hidden=false;}));
-  document.querySelectorAll('[data-admin-profile]').forEach(button=>button.addEventListener('click',()=>{const person=accounts.find(account=>account.id===button.dataset.id);if(!person)return;const status=getStatus(person);openModal(`${person.name} · Freelancer profile`,`<div class="admin-profile-modal"><div class="admin-profile-photo">${person.photo?`<img src="${person.photo}" alt="${person.name}" onerror="this.style.display='none';this.nextElementSibling.style.display='grid'"><b>${person.avatar}</b>`:`<b>${person.avatar}</b>`}</div><div><span class="public-kicker">${person.verified?'VERIFIED FREELANCER':'FREELANCER PROFILE'}</span><h3>${person.name}</h3><p>${person.studio} · ${person.focus}</p><div class="profile-rating">★ <b>${person.rating||'New'}</b><span>· ${person.projects} completed projects</span></div><div class="profile-stat-grid"><span><small>LIFETIME EARNINGS</small><b>${person.earned}</b></span><span><small>THIS MONTH</small><b>${person.monthly}</b></span><span><small>ACCOUNT STATUS</small><b>${status}</b></span><span><small>SUBSCRIPTION</small><b>${read('adminPlans',{})[person.id]||person.plan}</b></span></div><p class="profile-email">${person.email}</p></div></div>`);}));
-  document.querySelectorAll('[data-admin-action]').forEach(button=>button.addEventListener('click',()=>{const id=button.dataset.id;const action=button.dataset.adminAction;const next=action==='approve'||action==='restore'||action==='reactivate'?'Active':action==='pause'?'Paused':action==='freeze'?'Frozen':action==='unfreeze'?'Paused':null;if(next){saved[id]=next;const managedAccount=accounts.find(account=>account.id===id);if(managedAccount)saved[managedAccount.email]=next;localStorage.setItem('vibora:adminAccounts',JSON.stringify(saved));}renderAdminDashboard();}));
-  document.querySelectorAll('[data-admin-plan]').forEach(button=>button.addEventListener('click',()=>{const id=button.dataset.id;const plans=read('adminPlans',{});const account=accounts.find(item=>item.id===id);if(!account)return;const sequence=['Starter · Trial','Pro · ₹799/mo','Studio · ₹1,499/mo'];const current=plans[id]||account.plan;plans[id]=sequence[(sequence.indexOf(current)+1+sequence.length)%sequence.length];persist('adminPlans',plans);renderAdminDashboard();document.querySelector(`[data-admin-account="${id}"]`)?.click();}));
-  document.querySelector('[data-admin-signout]')?.addEventListener('click',event=>{event.preventDefault();void supabase?.auth.signOut();sessionStorage.removeItem('vibora:account');masterPreviewAuthenticated=false;navigateTo('/login');});
-  document.querySelectorAll('[data-queue-review],[data-admin-more],[data-admin-export]').forEach(button=>button.addEventListener('click',()=>{const el=document.querySelector('.admin-inline-notice')||document.createElement('div');el.className='admin-inline-notice';el.textContent='This platform section is part of the admin interface preview. The directory above is interactive; remaining platform data is sample content.';if(!el.isConnected)document.querySelector('.admin-content').prepend(el);}));
+  document.querySelector('[data-admin-signout]')?.addEventListener('click', event => { event.preventDefault(); lockMasterAdminSession(true); });
   const isLiveDirectory = adminDirectoryStatus === 'live';
   setupAdminDashboardEnhancements(isLiveDirectory ? adminDirectoryAccounts : accounts, {
     live: isLiveDirectory,
@@ -368,10 +374,9 @@ function renderAdminDashboard() {
     error: adminDirectoryError,
   });
   if (adminDirectoryStatus === 'idle') void loadAdminFreelancers();
-  loadMongoAnalyticsPanel();
 }
 function adminStatusLabel(status) {
-  const value = ['Active', 'Review', 'Paused', 'Frozen'].includes(status) ? status : 'Active';
+  const value = ['Active', 'Review', 'Paused', 'Frozen', 'Removed'].includes(status) ? status : 'Active';
   const className = value.toLowerCase();
   const label = value === 'Review' ? 'NEEDS REVIEW' : value.toUpperCase();
   return `<span class="admin-status admin-status--${className}"><i></i>${label}</span>`;
@@ -404,13 +409,9 @@ function buildAdminProfileMarkup(account, status, live) {
   const complaintNote = live
     ? 'Client reviews and complaints are not connected to a project feedback record yet.'
     : 'This preview does not contain client complaint records.';
-  const actions = status === 'Frozen'
-    ? '<button class="profile-control-button profile-control-button--primary" data-profile-action="reactivate">Reactivate account</button>'
-    : status === 'Paused'
-      ? '<button class="profile-control-button profile-control-button--primary" data-profile-action="reactivate">Reactivate account</button><button class="profile-control-button profile-control-button--danger" data-profile-action="freeze">Freeze account</button>'
-      : status === 'Review'
-        ? '<button class="profile-control-button profile-control-button--primary" data-profile-action="approve">Approve account</button><button class="profile-control-button profile-control-button--danger" data-profile-action="freeze">Freeze account</button>'
-        : '<button class="profile-control-button" data-profile-action="pause">Pause account</button><button class="profile-control-button profile-control-button--danger" data-profile-action="freeze">Freeze account</button>';
+  const actions = status === 'Active' || status === 'Review'
+    ? `${status === 'Review' ? '<button class="profile-control-button profile-control-button--primary" data-profile-action="approve">Approve account</button>' : ''}<button class="profile-control-button" data-profile-action="pause">Pause account</button><button class="profile-control-button profile-control-button--danger" data-profile-action="freeze">Freeze account</button><button class="profile-control-button profile-control-button--danger" data-profile-action="remove">Remove from marketplace</button><button class="profile-control-button profile-control-button--delete" data-profile-action="delete">Delete account</button>`
+    : `<button class="profile-control-button profile-control-button--primary" data-profile-action="reactivate">Reactivate account</button><button class="profile-control-button profile-control-button--danger" data-profile-action="remove">Remove from marketplace</button><button class="profile-control-button profile-control-button--delete" data-profile-action="delete">Delete account</button>`;
 
   return `<div class="admin-profile-detail" data-profile-live="${live ? 'true' : 'false'}">
     <section class="admin-profile-showcase" data-profile-tilt>
@@ -429,6 +430,8 @@ function buildAdminProfileMarkup(account, status, live) {
 
 function statusActionDescription(action) {
   if (action === 'freeze') return ['Freeze freelancer account?', 'Sign-in will be blocked until you reactivate this account.'];
+  if (action === 'remove') return ['Remove freelancer from marketplace?', 'This account will be blocked and marked removed. You can reactivate it later.'];
+  if (action === 'delete') return ['Permanently delete freelancer?', 'This permanently deletes the freelancer login and profile. This cannot be undone.'];
   if (action === 'pause') return ['Pause freelancer account?', 'A temporary 30-day sign-in hold will be applied.'];
   if (action === 'approve') return ['Approve freelancer account?', 'This account will be marked active and any sign-in hold will be lifted.'];
   return ['Reactivate freelancer account?', 'This account will be marked active and can sign in again.'];
@@ -437,14 +440,20 @@ function statusActionDescription(action) {
 function showFreelancerActionConfirmation(account, action, live) {
   const [title, copy] = statusActionDescription(action);
   const safeId = escapeAdminHtml(account.id);
-  openModal(title, `<div class="admin-action-confirm"><span class="admin-action-confirm-icon">${icon(action === 'freeze' ? 'lock' : 'shield',18)}</span><p>${copy}</p><div class="modal-actions"><button type="button" class="button button--quiet" data-action="close-modal">Cancel</button><button type="button" class="button ${action === 'freeze' ? 'button--danger' : 'button--primary'}" data-confirm-account-action="${action}" data-id="${safeId}" data-live="${live ? 'true' : 'false'}">${action === 'freeze' ? 'Freeze account' : action === 'pause' ? 'Pause for 30 days' : action === 'approve' ? 'Approve account' : 'Reactivate account'}</button></div></div>`);
+  const destructiveCheck = action === 'delete' ? '<label class="delete-confirm-label">Type DELETE to confirm<input class="modal__input" data-delete-confirm autocomplete="off" spellcheck="false"></label>' : '';
+  const actionLabel = action === 'freeze' ? 'Freeze account' : action === 'pause' ? 'Pause for 30 days' : action === 'approve' ? 'Approve account' : action === 'remove' ? 'Remove from marketplace' : action === 'delete' ? 'Delete permanently' : 'Reactivate account';
+  openModal(title, `<div class="admin-action-confirm"><span class="admin-action-confirm-icon">${icon(action === 'freeze' || action === 'delete' ? 'lock' : 'shield',18)}</span><p>${copy}</p>${destructiveCheck}<div class="delete-confirm-error" role="alert" hidden>Enter DELETE exactly to continue.</div><div class="modal-actions"><button type="button" class="button button--quiet" data-action="close-modal">Cancel</button><button type="button" class="button ${action === 'freeze' || action === 'delete' ? 'button--danger' : 'button--primary'}" data-confirm-account-action="${action}" data-id="${safeId}" data-live="${live ? 'true' : 'false'}">${actionLabel}</button></div></div>`);
   modalLayer.querySelector('[data-confirm-account-action]')?.addEventListener('click', () => {
+    if (action === 'delete' && modalLayer.querySelector('[data-delete-confirm]')?.value !== 'DELETE') {
+      modalLayer.querySelector('.delete-confirm-error').hidden = false;
+      return;
+    }
     void commitFreelancerStatus(account, action, live);
   });
 }
 
 async function commitFreelancerStatus(account, action, live) {
-  const nextStatus = action === 'freeze' ? 'Frozen' : action === 'pause' ? 'Paused' : 'Active';
+  const nextStatus = action === 'freeze' ? 'Frozen' : action === 'pause' ? 'Paused' : action === 'remove' ? 'Removed' : 'Active';
   if (live) {
     try {
       const { data } = await supabase.auth.getSession();
@@ -455,10 +464,12 @@ async function commitFreelancerStatus(account, action, live) {
       });
       const result = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(result.error || 'The account could not be updated.');
-      adminDirectoryAccounts = adminDirectoryAccounts.map((item) => item.id === account.id ? { ...item, status: result.account.status } : item);
+      adminDirectoryAccounts = result.account.deleted
+        ? adminDirectoryAccounts.filter((item) => item.id !== account.id)
+        : adminDirectoryAccounts.map((item) => item.id === account.id ? { ...item, status: result.account.status } : item);
       closeModal();
       renderAdminDashboard();
-      showToast('Freelancer access updated', `${account.name} is now ${result.account.status.toLowerCase()}.`);
+      showToast(result.account.deleted ? 'Freelancer account deleted' : 'Freelancer access updated', result.account.deleted ? `${account.name}'s account and profile were deleted.` : `${account.name} is now ${result.account.status.toLowerCase()}.`);
     } catch (error) {
       closeModal();
       showToast('Account update failed', error?.message || 'Please try again.', 'warning');
@@ -600,7 +611,7 @@ function setupAdminDashboardEnhancements(accounts, { live, status, error }) {
   const previewStatuses = (() => { try { return JSON.parse(localStorage.getItem('vibora:adminAccounts') || '{}'); } catch { return {}; } })();
   const displayedAccounts = accounts.map((account) => {
     const savedStatus = live ? '' : previewStatuses[account.id] || previewStatuses[account.email];
-    const safeStatus = ['Active', 'Review', 'Paused', 'Frozen'].includes(savedStatus || account.status) ? (savedStatus || account.status) : 'Active';
+    const safeStatus = ['Active', 'Review', 'Paused', 'Frozen', 'Removed'].includes(savedStatus || account.status) ? (savedStatus || account.status) : 'Active';
     return { ...account, status: safeStatus };
   });
   const note = content.querySelector('.admin-sample-data-note');
@@ -608,24 +619,31 @@ function setupAdminDashboardEnhancements(accounts, { live, status, error }) {
     note.innerHTML = live
       ? '<span>LIVE DIRECTORY</span> Freelancer names and account access are loaded from Supabase. Project earnings, client ratings, and complaints are not connected yet.'
       : status === 'loading'
-        ? '<span>CONNECTING</span> Loading live freelancer workspaces. Preview rows are shown until the secure directory responds.'
-        : `<span>PREVIEW DATA</span> ${error ? `Live directory unavailable: ${escapeAdminHtml(error)}` : 'Only the five preview profiles below are examples.'} Live project, earnings, ratings, and complaint records are not connected.`;
+        ? '<span>CONNECTING</span> Loading live freelancer workspaces. Your account list will appear here.'
+      : status === 'unavailable'
+        ? `<span>DIRECTORY OFFLINE</span> ${escapeAdminHtml(error || 'Live freelancer accounts could not be loaded. Check the Supabase server settings in Vercel.')} <button type="button" class="admin-directory-retry" data-admin-directory-retry>Try again</button>`
+        : '<span>CONNECTING</span> Loading your live freelancer accounts from Supabase.';
+    note.querySelector('[data-admin-directory-retry]')?.addEventListener('click', () => {
+      adminDirectoryStatus = 'idle';
+      adminDirectoryError = '';
+      renderAdminDashboard();
+    });
   }
   const count = content.querySelector('.admin-metrics article:first-child .admin-metric-value');
-  if (count && live) count.innerHTML = `${displayedAccounts.length}<small>LIVE</small>`;
+  if (count) count.innerHTML = live ? `${displayedAccounts.length}<small>LIVE</small>` : `${status === 'loading' || status === 'idle' ? '…' : '0'}<small>${status === 'unavailable' ? 'OFFLINE' : 'LIVE'}</small>`;
   const countNote = content.querySelector('.admin-metrics article:first-child .admin-metric-note');
-  if (countNote && live) countNote.textContent = 'Freelancer-role accounts in Supabase';
+  if (countNote) countNote.textContent = live ? 'Freelancer-role accounts in Supabase' : status === 'unavailable' ? 'Could not load live accounts' : 'Loading live account count';
   const directoryHeading = content.querySelector('.freelancer-directory h2');
   if (directoryHeading) {
     const badge = directoryHeading.querySelector('span');
-    if (badge) badge.textContent = live ? String(displayedAccounts.length) : `${displayedAccounts.length} preview`;
+    if (badge) badge.textContent = live ? String(displayedAccounts.length) : status === 'loading' || status === 'idle' ? '…' : '0';
   }
   const navCount = page.querySelector('.admin-nav a[href="#directory"] b');
-  if (navCount) navCount.textContent = live ? String(displayedAccounts.length) : 'PREVIEW';
+  if (navCount) navCount.textContent = live ? String(displayedAccounts.length) : status === 'loading' || status === 'idle' ? '…' : '0';
   const foot = content.querySelector('.admin-directory-foot > span');
   if (foot) foot.textContent = live
     ? `Showing ${displayedAccounts.length} live freelancer ${displayedAccounts.length === 1 ? 'account' : 'accounts'} from Supabase`
-    : `Showing ${displayedAccounts.length} sample profiles · preview only`;
+    : status === 'unavailable' ? 'Live directory could not be reached' : status === 'loading' || status === 'idle' ? 'Loading live accounts…' : 'No freelancer accounts registered yet';
   const more = content.querySelector('[data-admin-more]');
   if (more) more.hidden = true;
 
@@ -659,8 +677,12 @@ function setupAdminDashboardEnhancements(accounts, { live, status, error }) {
 
   const statusFilter = content.querySelector('#freelancer-filter');
   if (statusFilter && !statusFilter.querySelector('option[value="Frozen"]')) statusFilter.insertAdjacentHTML('beforeend', '<option value="Frozen">Frozen</option>');
+  if (statusFilter && !statusFilter.querySelector('option[value="Removed"]')) statusFilter.insertAdjacentHTML('beforeend', '<option value="Removed">Removed</option>');
   const noResults = content.querySelector('.admin-no-results');
-  if (noResults) noResults.textContent = live && !displayedAccounts.length ? 'No freelancer accounts are registered yet.' : 'No freelancers match those filters.';
+  if (noResults) noResults.textContent = status === 'unavailable'
+    ? 'Live directory unavailable. Check the setup message above.'
+    : status === 'loading' || status === 'idle' ? 'Loading live freelancer accounts…'
+      : live && !displayedAccounts.length ? 'No freelancer accounts yet. New freelancer sign-ups will appear here.' : 'No freelancers match those filters.';
   const renderRows = () => {
     const query = (content.querySelector('#freelancer-search')?.value || '').trim().toLowerCase();
     const filter = statusFilter?.value || 'all';
@@ -812,31 +834,6 @@ async function updateMasterPassword(form) {
   }
 }
 
-async function loadMongoAnalyticsPanel() {
-  const content = document.querySelector('.admin-content');
-  if (!content || !supabase) return;
-  const notice = document.createElement('div');
-  notice.className = 'admin-inline-notice';
-  notice.setAttribute('role', 'status');
-  notice.textContent = 'Loading private MongoDB sign-in analytics…';
-  if (!notice.isConnected) content.prepend(notice);
-  try {
-    const { data } = await supabase.auth.getSession();
-    if (!data.session) throw new Error('Sign in again to view analytics.');
-    const response = await fetch('/api/analytics', { headers: { Authorization: `Bearer ${data.session.access_token}` } });
-    const result = await response.json();
-    if (!response.ok) throw new Error(result.error || 'Analytics is not configured.');
-    const totals = { clientSignups: 0, freelancerSignups: 0, signins: 0 };
-    for (const row of result.metrics || []) {
-      if (row._id.event === 'signup_completed' && row._id.role === 'client') totals.clientSignups += row.total;
-      if (row._id.event === 'signup_completed' && row._id.role === 'freelancer') totals.freelancerSignups += row.total;
-      if (row._id.event === 'login_completed') totals.signins += row.total;
-    }
-    notice.textContent = `Live MongoDB analytics · last 30 days: ${totals.clientSignups} client sign-ups, ${totals.freelancerSignups} freelancer sign-ups, ${totals.signins} sign-ins. No email addresses are stored.`;
-  } catch {
-    notice.textContent = 'Live analytics are not connected yet. Check Supabase and MongoDB environment variables in Vercel.';
-  }
-}
 function renderCustomerMarketplace() {
   document.title='Discover independent talent — Vibora';
   const people=[
@@ -945,6 +942,9 @@ function setupPublicInteractions() {
           return;
         }
         masterPreviewAuthenticated = true;
+        sessionStorage.setItem(masterAdminTabKey, '1');
+        adminDirectoryStatus = 'idle';
+        adminDirectoryError = '';
         sessionStorage.setItem('vibora:account', JSON.stringify({ name: user.user_metadata?.display_name || 'Vibora admin', email: user.email || email, role }));
         showAdminLoading();
         return;
@@ -970,9 +970,27 @@ function setupPublicInteractions() {
 }
 let masterPreviewAuthenticated = false;
 const configuredMasterAdminEmail = String(import.meta.env.VITE_MASTER_ADMIN_EMAIL || '').trim().toLowerCase();
+const masterAdminTabKey = 'vibora:masterAdminTab';
 function matchesConfiguredMasterEmail(user) {
   return Boolean(configuredMasterAdminEmail && user?.email?.trim().toLowerCase() === configuredMasterAdminEmail);
 }
+function lockMasterAdminSession(redirect = false) {
+  const hadMasterSession = masterPreviewAuthenticated || sessionStorage.getItem(masterAdminTabKey) === '1';
+  if (!hadMasterSession) return;
+  masterPreviewAuthenticated = false;
+  sessionStorage.removeItem(masterAdminTabKey);
+  sessionStorage.removeItem('vibora:account');
+  adminDirectoryAccounts = [];
+  adminDirectoryStatus = 'idle';
+  adminDirectoryError = '';
+  if (hadMasterSession && supabase) void supabase.auth.signOut({ scope: 'local' }).catch(() => {});
+  if (redirect && getRouteUrl().pathname === '/admin') navigateTo('/login?role=master-admin', true);
+}
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'hidden') lockMasterAdminSession(false);
+  else if (getRouteUrl().pathname === '/admin' && !masterPreviewAuthenticated) navigateTo('/login?role=master-admin', true);
+});
+window.addEventListener('pagehide', () => lockMasterAdminSession(false));
 async function bootstrapMasterAdmin(session) {
   if (!supabase || !session?.access_token) {
     throw new Error('Supabase sign-in is not ready. Check the VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY deployment variables.');
@@ -1001,7 +1019,7 @@ async function bootstrapMasterAdmin(session) {
 function showAdminLoading() {
   document.title = 'Opening your platform desk — Vibora';
   app.innerHTML = `<main class="admin-loader"><div class="loader-sky"><i></i><i></i><i></i><i></i><i></i></div><div class="loader-card"><div class="loader-mascot"><span class="mascot-ear mascot-ear--left"></span><span class="mascot-ear mascot-ear--right"></span><span class="mascot-face">☺</span><i class="mascot-blush mascot-blush--left"></i><i class="mascot-blush mascot-blush--right"></i><span class="mascot-heart">♥</span><span class="mascot-sparkle">✦</span></div><div class="loader-wordmark">${wordmark}</div><span class="loader-kicker">MASTER ADMIN · VERIFIED</span><h1>Your little corner<br>of <em>Vibora</em> is opening</h1><p>Waking up your workspace and gathering the good stuff…</p><div class="loader-progress"><i></i></div><div class="loader-status"><span><i></i> Preparing your platform desk</span><b class="loader-dots"><i></i><i></i><i></i></b></div></div><p class="loader-footer">A little patience. A lot of good work. <span>✿</span></p></main>`;
-  window.setTimeout(()=>{masterPreviewAuthenticated=true;navigateTo('/admin');},1750);
+  window.setTimeout(()=>{if(sessionStorage.getItem(masterAdminTabKey)!=='1')return;masterPreviewAuthenticated=true;navigateTo('/admin');},1750);
 }
 function getRouteUrl() {
   if (location.protocol === 'file:') {
@@ -1024,6 +1042,7 @@ function navigateTo(target, replace = false) {
 }
 function renderCurrentRoute() {
   const { pathname } = getRouteUrl();
+  if (masterPreviewAuthenticated && pathname !== '/admin') lockMasterAdminSession(false);
   if (pathname.startsWith('/auth/')) renderAuthPage();
   else if (pathname === '/admin') {
     if (masterPreviewAuthenticated) renderAdminDashboard();
@@ -1048,12 +1067,23 @@ async function hydrateSupabaseSession() {
   const { data } = await supabase.auth.getSession();
   const user = data.session?.user;
   if (!user) return;
+  const isMasterAdmin = matchesConfiguredMasterEmail(user) && user.app_metadata?.role === 'master_admin';
+  if (isMasterAdmin) {
+    if (sessionStorage.getItem(masterAdminTabKey) !== '1') {
+      await supabase.auth.signOut({ scope: 'local' });
+      sessionStorage.removeItem('vibora:account');
+      return;
+    }
+    masterPreviewAuthenticated = true;
+    sessionStorage.setItem('vibora:account', JSON.stringify({ name: user.user_metadata?.display_name || 'Vibora admin', email: user.email, role: 'master-admin' }));
+    return;
+  }
   const profile = await getWorkspaceProfile(user);
   if (profile) {
     sessionStorage.setItem('vibora:account', JSON.stringify({ name: profile.display_name, workspace: profile.workspace_name, email: user.email, role: profile.role }));
     if (profile.role === 'freelancer') sessionStorage.setItem('vibora:freelancerPreviewAuth', '1');
   }
-  masterPreviewAuthenticated = matchesConfiguredMasterEmail(user) && user.app_metadata?.role === 'master_admin';
+  masterPreviewAuthenticated = false;
 }
 
 async function bootVibora() {
