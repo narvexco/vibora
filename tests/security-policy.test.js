@@ -1,0 +1,82 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  extractBearerToken,
+  consumeRequestRateLimit,
+  getClientAddress,
+  hasMasterAdminAssurance,
+  isApprovedPublicFreelancer,
+  isConfiguredMasterAdmin,
+  parseFreelancerMutation,
+  requestBodyIsWithinLimit,
+  requestIsWithinLimit,
+} from '../api/security-policy.js';
+
+const owner = { email: 'owner@example.com', app_metadata: { role: 'master_admin' } };
+const uuid = 'bbd8d04c-1771-4f20-a618-cf3e1a155d9d';
+
+test('master authorization requires the configured email and protected app metadata role', () => {
+  assert.equal(isConfiguredMasterAdmin(owner, 'OWNER@example.com'), true);
+  assert.equal(isConfiguredMasterAdmin({ ...owner, user_metadata: { role: 'master_admin' }, app_metadata: {} }, owner.email), false);
+  assert.equal(isConfiguredMasterAdmin({ ...owner, email: 'attacker@example.com' }, owner.email), false);
+  assert.equal(isConfiguredMasterAdmin(owner, ''), false);
+});
+
+test('admin access requires the verified second-factor assurance level', () => {
+  assert.equal(hasMasterAdminAssurance({ aal: 'aal2' }), true);
+  assert.equal(hasMasterAdminAssurance({ aal: 'aal1' }), false);
+  assert.equal(hasMasterAdminAssurance(undefined), false);
+});
+
+test('admin routes accept bearer tokens and ignore cookie-only credentials', () => {
+  assert.equal(extractBearerToken('Bearer signed-token'), 'signed-token');
+  assert.equal(extractBearerToken('bearer signed-token'), 'signed-token');
+  assert.equal(extractBearerToken('Cookie: access_token=signed-token'), '');
+  assert.equal(extractBearerToken('Bearer signed-token extra'), '');
+});
+
+test('client address extraction uses bounded forwarded address data', () => {
+  assert.equal(getClientAddress({ 'x-forwarded-for': '203.0.113.9, 10.0.0.2' }), '203.0.113.9');
+  assert.equal(getClientAddress({ 'x-real-ip': '203.0.113.10' }), '203.0.113.10');
+  assert.equal(getClientAddress({}), 'unknown');
+});
+
+test('freelancer actions allow only known fields, IDs, actions, and plan values', () => {
+  assert.deepEqual(parseFreelancerMutation({ id: uuid, action: 'pause' }), { value: { id: uuid, action: 'pause' } });
+  assert.deepEqual(parseFreelancerMutation({ id: uuid, action: 'set_plan', plan: 'pro' }), { value: { id: uuid, action: 'set_plan', plan: 'pro' } });
+  assert.equal(Boolean(parseFreelancerMutation({ id: uuid, action: 'pause', app_metadata: { role: 'master_admin' } }).error), true);
+  assert.equal(Boolean(parseFreelancerMutation({ id: 'not-a-uuid', action: 'delete' }).error), true);
+  assert.equal(Boolean(parseFreelancerMutation({ id: uuid, action: 'delete-all' }).error), true);
+  assert.equal(Boolean(parseFreelancerMutation({ id: uuid, action: 'set_plan', plan: 'enterprise' }).error), true);
+  assert.equal(Boolean(parseFreelancerMutation({ id: uuid, action: 'pause', plan: 'pro' }).error), true);
+});
+
+test('only confirmed, approved freelancer profiles are exposed publicly', () => {
+  const profile = { role: 'freelancer' };
+  const confirmedAndApproved = { email_confirmed_at: '2026-12-08T00:00:00.000Z', app_metadata: { vibora_account_status: 'Active' } };
+  assert.equal(isApprovedPublicFreelancer(profile, confirmedAndApproved), true);
+  assert.equal(isApprovedPublicFreelancer({ role: 'client' }, confirmedAndApproved), false);
+  assert.equal(isApprovedPublicFreelancer(profile, { ...confirmedAndApproved, email_confirmed_at: null }), false);
+  assert.equal(isApprovedPublicFreelancer(profile, { ...confirmedAndApproved, app_metadata: { vibora_account_status: 'Review' } }), false);
+});
+
+test('account mutation payload size is capped', () => {
+  assert.equal(requestIsWithinLimit('4096'), true);
+  assert.equal(requestIsWithinLimit('4097'), false);
+  assert.equal(requestIsWithinLimit('-1'), false);
+  assert.equal(requestIsWithinLimit('not-a-size'), false);
+  assert.equal(requestIsWithinLimit(undefined), true);
+  assert.equal(requestBodyIsWithinLimit(undefined, { id: uuid, action: 'pause' }), true);
+  assert.equal(requestBodyIsWithinLimit(undefined, { note: 'x'.repeat(5000) }), false);
+  assert.equal(requestBodyIsWithinLimit(undefined, undefined), false);
+  assert.equal(requestBodyIsWithinLimit('10', { note: 'x'.repeat(5000) }), false);
+});
+
+test('request rate limits are isolated by user and endpoint, then expire', () => {
+  const key = 'test-rate-limit:user-a:PATCH';
+  assert.equal(consumeRequestRateLimit(key, 2, 1000, 10000), true);
+  assert.equal(consumeRequestRateLimit(key, 2, 1000, 10001), true);
+  assert.equal(consumeRequestRateLimit(key, 2, 1000, 10002), false);
+  assert.equal(consumeRequestRateLimit('test-rate-limit:user-a:GET', 2, 1000, 10002), true);
+  assert.equal(consumeRequestRateLimit(key, 2, 1000, 11000), true);
+});

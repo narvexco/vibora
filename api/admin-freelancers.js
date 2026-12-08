@@ -1,4 +1,5 @@
 import { createClient } from '@supabase/supabase-js';
+import { consumeRequestRateLimit, extractBearerToken, getClientAddress, hasMasterAdminAssurance, isConfiguredMasterAdmin, parseFreelancerMutation, requestBodyIsWithinLimit } from './security-policy.js';
 
 const authOptions = {
   auth: { autoRefreshToken: false, persistSession: false, detectSessionInUrl: false },
@@ -30,15 +31,21 @@ async function getAuthorizedClients(req) {
     return { error: { status: 503, message: `Admin service is missing ${missing.join(', ')} in Vercel Production.` } };
   }
 
-  const token = req.headers.authorization?.match(/^Bearer\s+(.+)$/i)?.[1];
+  const token = extractBearerToken(req.headers.authorization);
   if (!token) return { error: { status: 401, message: 'Sign in required.' } };
 
   const publicClient = createClient(url, publicKey, authOptions);
   const { data, error } = await publicClient.auth.getUser(token);
   const user = data?.user;
   if (error || !user) return { error: { status: 401, message: 'Your sign-in has expired. Sign in again.' } };
-  if (user.email?.trim().toLowerCase() !== ownerEmail || user.app_metadata?.role !== 'master_admin') {
+  if (!isConfiguredMasterAdmin(user, ownerEmail)) {
+    console.warn(JSON.stringify({ event: 'security.admin_permission_denied', route: 'freelancers', at: new Date().toISOString() }));
     return { error: { status: 403, message: 'Master admin access required.' } };
+  }
+  const { data: claimsData, error: claimsError } = await publicClient.auth.getClaims(token);
+  if (claimsError || !hasMasterAdminAssurance(claimsData?.claims)) {
+    console.warn(JSON.stringify({ event: 'security.admin_mfa_required', route: 'freelancers', at: new Date().toISOString() }));
+    return { error: { status: 403, message: 'Complete master admin multi-factor verification.' } };
   }
 
   return {
@@ -48,11 +55,18 @@ async function getAuthorizedClients(req) {
 }
 
 function normalizeStatus(value) {
-  return accountStatuses.has(value) ? value : 'Active';
+  return accountStatuses.has(value) ? value : 'Review';
 }
 
 function safePhoto(value) {
-  return typeof value === 'string' && /^https:\/\/[^\s"'<>]+$/i.test(value) ? value : '';
+  if (typeof value !== 'string' || value.length > 2048) return '';
+  try {
+    const url = new URL(value);
+    const allowedHosts = new Set(['images.unsplash.com', 'lh3.googleusercontent.com', 'avatars.githubusercontent.com']);
+    return url.protocol === 'https:' && allowedHosts.has(url.hostname.toLowerCase()) ? url.toString() : '';
+  } catch {
+    return '';
+  }
 }
 
 async function listFreelancers(admin) {
@@ -116,21 +130,39 @@ export default async function handler(req, res) {
     res.setHeader('Allow', 'GET, PATCH');
     return json(res, 405, { error: 'Method not allowed.' });
   }
+  if (!consumeRequestRateLimit(`admin-ip:${getClientAddress(req.headers)}:freelancers`, 120)) {
+    res.setHeader('Retry-After', '60');
+    return json(res, 429, { error: 'Too many requests. Wait a minute and try again.' });
+  }
+
+  if (req.method === 'PATCH') {
+    const rawLength = req.headers['content-length'];
+    if (!requestBodyIsWithinLimit(rawLength, req.body)) {
+      return json(res, 413, { error: 'Request is too large or invalid.' });
+    }
+    if (!String(req.headers['content-type'] || '').toLowerCase().startsWith('application/json')) {
+      return json(res, 415, { error: 'Send account changes as JSON.' });
+    }
+  }
 
   try {
     const access = await getAuthorizedClients(req);
     if (access.error) return json(res, access.error.status, { error: access.error.message });
     const { admin } = access;
+    const requestBudget = req.method === 'GET' ? 60 : 20;
+    if (!consumeRequestRateLimit(`admin-freelancers:${access.owner.id}:${req.method}`, requestBudget)) {
+      res.setHeader('Retry-After', '60');
+      return json(res, 429, { error: 'Too many admin requests. Wait a minute and try again.' });
+    }
 
     if (req.method === 'GET') {
       const accounts = await listFreelancers(admin);
       return json(res, 200, { accounts, source: 'supabase' });
     }
 
-    const { id, action, plan } = req.body || {};
-    if (typeof id !== 'string' || !/^[0-9a-f-]{36}$/i.test(id)) {
-      return json(res, 400, { error: 'Choose a valid freelancer account.' });
-    }
+    const mutation = parseFreelancerMutation(req.body);
+    if (mutation.error) return json(res, 400, { error: mutation.error });
+    const { id, action, plan } = mutation.value;
     const { data: profile, error: profileError } = await admin
       .from('profiles')
       .select('id, role')
@@ -145,6 +177,7 @@ export default async function handler(req, res) {
     if (action === 'delete') {
       const { error: deleteError } = await admin.auth.admin.deleteUser(id);
       if (deleteError) throw deleteError;
+      console.info(JSON.stringify({ event: 'master_admin.freelancer_action', action, outcome: 'success', actorId: access.owner.id, targetId: id, at: new Date().toISOString() }));
       return json(res, 200, { account: { id, deleted: true } });
     }
     const nextMetadata = { ...(target.app_metadata || {}) };
@@ -170,6 +203,7 @@ export default async function handler(req, res) {
 
     const { error: updateError } = await admin.auth.admin.updateUserById(id, update);
     if (updateError) throw updateError;
+    console.info(JSON.stringify({ event: 'master_admin.freelancer_action', action, outcome: 'success', actorId: access.owner.id, targetId: id, at: new Date().toISOString() }));
     return json(res, 200, {
       account: {
         id,

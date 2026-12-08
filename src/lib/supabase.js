@@ -10,6 +10,9 @@ export const supabase = supabaseConfigured
         autoRefreshToken: true,
         persistSession: true,
         detectSessionInUrl: true,
+        // Keep browser sessions scoped to the tab. Closing the tab clears the
+        // refresh token and prevents a later visit from reopening the admin.
+        storage: window.sessionStorage,
       },
     })
   : null;

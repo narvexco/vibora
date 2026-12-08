@@ -1,6 +1,7 @@
 import { createClient } from '@supabase/supabase-js';
 import { attachDatabasePool } from '@vercel/functions';
 import { MongoClient } from 'mongodb';
+import { consumeRequestRateLimit, extractBearerToken, getClientAddress, hasMasterAdminAssurance, requestBodyIsWithinLimit } from './security-policy.js';
 
 let mongoPromise;
 let authClient;
@@ -29,7 +30,7 @@ async function getEventsCollection() {
 
 async function authenticatedUser(req, res) {
   const client = getAuthClient();
-  const token = req.headers.authorization?.match(/^Bearer\s+(.+)$/i)?.[1];
+  const token = extractBearerToken(req.headers.authorization);
   if (!client || !token) {
     res.status(401).json({ error: 'Sign in required.' });
     return null;
@@ -49,9 +50,30 @@ export default async function handler(req, res) {
     return res.status(405).json({ error: 'Method not allowed.' });
   }
 
+  if (!consumeRequestRateLimit(`analytics-ip:${getClientAddress(req.headers)}`, 120)) {
+    res.setHeader('Retry-After', '60');
+    return res.status(429).json({ error: 'Too many requests. Wait a minute and try again.' });
+  }
+  if (req.method === 'POST') {
+    if (!requestBodyIsWithinLimit(req.headers['content-length'], req.body, 2048)) {
+      return res.status(413).json({ error: 'Request is too large or invalid.' });
+    }
+    if (!String(req.headers['content-type'] || '').toLowerCase().startsWith('application/json')) {
+      return res.status(415).json({ error: 'Send analytics as JSON.' });
+    }
+    if (!req.body || typeof req.body !== 'object' || Array.isArray(req.body)
+      || Object.keys(req.body).some((key) => !['event', 'role'].includes(key))) {
+      return res.status(400).json({ error: 'Unsupported analytics event.' });
+    }
+  }
+
   try {
     const user = await authenticatedUser(req, res);
     if (!user) return;
+    if (!consumeRequestRateLimit(`analytics:${user.id}:${req.method}`, req.method === 'GET' ? 60 : 30)) {
+      res.setHeader('Retry-After', '60');
+      return res.status(429).json({ error: 'Too many analytics requests. Wait a minute and try again.' });
+    }
     if (req.method === 'POST') {
       const { event, role } = req.body || {};
       if (!['signup_completed', 'login_completed'].includes(event)) {
@@ -70,6 +92,12 @@ export default async function handler(req, res) {
       && user.email?.trim().toLowerCase() === allowedAdminEmail
       && user.app_metadata?.role === 'master_admin';
     if (!isAdmin) return res.status(403).json({ error: 'Master admin access required.' });
+    const { data: claimsData, error: claimsError } = await getAuthClient().auth.getClaims(
+      extractBearerToken(req.headers.authorization),
+    );
+    if (claimsError || !hasMasterAdminAssurance(claimsData?.claims)) {
+      return res.status(403).json({ error: 'Complete master admin multi-factor verification.' });
+    }
 
     const collection = await getEventsCollection();
     const since = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);

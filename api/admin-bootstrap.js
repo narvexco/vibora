@@ -1,4 +1,5 @@
 import { createClient } from '@supabase/supabase-js';
+import { consumeRequestRateLimit, extractBearerToken, getClientAddress, hasMasterAdminAssurance, isConfiguredMasterAdmin, requestIsWithinLimit } from './security-policy.js';
 
 export default async function handler(req, res) {
   res.setHeader('Cache-Control', 'no-store');
@@ -6,12 +7,19 @@ export default async function handler(req, res) {
     res.setHeader('Allow', 'POST');
     return res.status(405).json({ error: 'Method not allowed.' });
   }
+  if (!requestIsWithinLimit(req.headers['content-length'], 0) || req.body !== undefined) {
+    return res.status(400).json({ error: 'This verification request does not accept a body.' });
+  }
+  if (!consumeRequestRateLimit(`admin-ip:${getClientAddress(req.headers)}:bootstrap`, 20)) {
+    res.setHeader('Retry-After', '60');
+    return res.status(429).json({ error: 'Too many requests. Wait a minute and try again.' });
+  }
 
   const url = process.env.SUPABASE_URL;
   const publicKey = process.env.SUPABASE_ANON_KEY;
   const adminKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
   const allowedEmail = process.env.MASTER_ADMIN_EMAIL?.trim().toLowerCase();
-  const token = req.headers.authorization?.match(/^Bearer\s+(.+)$/i)?.[1];
+  const token = extractBearerToken(req.headers.authorization);
 
   if (!url || !publicKey || !adminKey || !allowedEmail) {
     const missing = [
@@ -35,10 +43,20 @@ export default async function handler(req, res) {
     const user = data?.user;
     if (error || !user) return res.status(401).json({ error: 'Your sign-in has expired. Sign in again.' });
     if (user.email?.trim().toLowerCase() !== allowedEmail) {
+      console.warn(JSON.stringify({ event: 'security.admin_permission_denied', route: 'bootstrap', at: new Date().toISOString() }));
       return res.status(403).json({ error: 'This email is not the configured master administrator.' });
     }
+    const { data: claimsData, error: claimsError } = await publicClient.auth.getClaims(token);
+    if (claimsError || !hasMasterAdminAssurance(claimsData?.claims)) {
+      console.warn(JSON.stringify({ event: 'security.admin_mfa_required', route: 'bootstrap', at: new Date().toISOString() }));
+      return res.status(403).json({ error: 'Complete master admin multi-factor verification.' });
+    }
+    if (!consumeRequestRateLimit(`admin-bootstrap:${user.id}`, 10, 60 * 60 * 1000)) {
+      res.setHeader('Retry-After', '3600');
+      return res.status(429).json({ error: 'Too many master setup requests. Try again later.' });
+    }
 
-    if (user.app_metadata?.role === 'master_admin') {
+    if (isConfiguredMasterAdmin(user, allowedEmail)) {
       return res.status(200).json({ authorized: true });
     }
 
@@ -53,6 +71,7 @@ export default async function handler(req, res) {
       return res.status(503).json({ error: 'Could not enable master admin access. Check the server-side Supabase key.' });
     }
 
+    console.info(JSON.stringify({ event: 'master_admin.role_assigned', outcome: 'success', at: new Date().toISOString() }));
     return res.status(200).json({ authorized: true, roleAssigned: true });
   } catch {
     console.error('Master admin bootstrap is unavailable.');

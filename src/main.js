@@ -1,5 +1,26 @@
 import './style.scss';
+import './premium-motion.scss';
 import { getWorkspaceProfile, recordAuthEvent, supabase, supabaseConfigured } from './lib/supabase.js';
+
+async function assertPasswordNotBreached(password) {
+  if (password.length < 12) throw new Error('Use a password with at least 12 characters.');
+  if (password.length > 256) throw new Error('Choose a shorter password.');
+  if (!globalThis.crypto?.subtle) throw new Error('Secure password screening is unavailable in this browser.');
+  const digest = new Uint8Array(await crypto.subtle.digest('SHA-1', new TextEncoder().encode(password)));
+  const hash = [...digest].map((byte) => byte.toString(16).padStart(2, '0')).join('').toUpperCase();
+  const response = await fetch(`https://api.pwnedpasswords.com/range/${hash.slice(0, 5)}`, {
+    headers: { 'Add-Padding': 'true' },
+    cache: 'no-store',
+    referrerPolicy: 'no-referrer',
+  });
+  if (!response.ok) throw new Error('Password safety could not be checked. Try again in a moment.');
+  const suffix = hash.slice(5);
+  const compromised = (await response.text()).split(/\r?\n/).some((line) => {
+    const [candidate, count] = line.trim().split(':');
+    return candidate?.toUpperCase() === suffix && Number(count) > 0;
+  });
+  if (compromised) throw new Error('Choose a password that has not appeared in known data breaches.');
+}
 
 const icons = {
   overview: '<rect x="3" y="3" width="7" height="7" rx="1.4"/><rect x="14" y="3" width="7" height="7" rx="1.4"/><rect x="3" y="14" width="7" height="7" rx="1.4"/><rect x="14" y="14" width="7" height="7" rx="1.4"/>',
@@ -42,101 +63,96 @@ const navItems = [
 const app = document.querySelector('#app');
 let toastRegion = document.querySelector('.toast-region');
 let modalLayer = document.querySelector('.modal-layer');
+let pendingMasterMfaReject = null;
+
+async function renderFreelancerLaunchWorkspace() {
+  document.title = 'Your studio — Vibora';
+  let account = { name: 'Your studio', workspace: '', email: '', role: 'freelancer' };
+  try { account = { ...account, ...JSON.parse(sessionStorage.getItem('vibora:account') || '{}') }; } catch { /* Use the signed-in profile below. */ }
+  const safeName = escapeAdminHtml(account.name || 'Your studio');
+  const initials = escapeAdminHtml(String(account.name || 'V').trim().split(/\s+/).map((part) => part[0]).join('').slice(0, 2).toUpperCase() || 'V');
+  app.innerHTML = `<main class="freelancer-launch"><header class="freelancer-launch-nav">${wordmark}<span class="freelancer-launch-secure">${icon('lock',13)} PRIVATE WORKSPACE</span><button type="button" class="freelancer-signout" data-freelancer-signout>Sign out ${icon('arrow',13)}</button></header>
+    <section class="freelancer-launch-hero"><span class="public-kicker"><i></i> YOUR INDEPENDENT PRACTICE</span><h1>Your studio<br><em>starts here.</em></h1><p>A clear place to introduce your work, meet a good-fit client, and make the next step feel simple.</p><div class="freelancer-launch-actions"><button type="button" class="public-button" data-profile-edit>Complete your profile <span>↗</span></button><span class="freelancer-account-status" data-freelancer-status>${icon('clock',13)} PROFILE IN REVIEW</span></div></section>
+    <section class="freelancer-launch-grid"><article class="freelancer-studio-card"><div class="freelancer-studio-card__head"><span class="public-kicker">YOUR STUDIO CARD</span><button type="button" class="freelancer-edit-link" data-profile-edit>Edit profile ${icon('arrow',12)}</button></div><div class="freelancer-studio-identity"><span class="freelancer-studio-avatar" data-freelancer-avatar>${initials}</span><div><h2 data-freelancer-name>${safeName}</h2><p data-freelancer-workspace>${escapeAdminHtml(account.workspace || 'Add your studio name')}</p></div></div><p class="freelancer-studio-focus" data-freelancer-focus>Choose the skills you want clients to find.</p><p class="freelancer-studio-bio" data-freelancer-bio>Your introduction will appear here after you add it.</p><div class="freelancer-studio-foot"><span>${icon('shield',13)} Your private details stay private</span><span data-freelancer-profile-state>PROFILE NEEDS DETAILS</span></div></article>
+      <article class="freelancer-first-work"><span class="freelancer-orbit" aria-hidden="true"><i></i><b></b><strong>V</strong></span><div><span class="public-kicker">YOUR NEXT GOOD THING</span><h2>No projects yet.</h2><p>When a client chooses you, your project scope, milestones, and conversation will have a clear home here.</p><span class="freelancer-data-note">VIBORA IS OPENING ITS FIRST COHORT</span></div></article>
+    </section><footer class="freelancer-launch-footer">${wordmark}<span>INDEPENDENT WORK, HELD WITH CARE.</span><a href="/">Visit Vibora ↗</a></footer></main>`;
+
+  app.querySelector('[data-freelancer-signout]')?.addEventListener('click', async () => {
+    await supabase?.auth.signOut({ scope: 'local' });
+    sessionStorage.removeItem('vibora:account');
+    sessionStorage.removeItem('vibora:freelancerPreviewAuth');
+    navigateTo('/login?role=freelancer');
+  });
+  const openProfileEditor = (profile, user) => {
+    openModal('Shape your public profile', `<form id="freelancer-profile-form" class="freelancer-profile-form"><p class="freelancer-profile-intro">Set the details clients can use to find and understand your work. Your email and private account information stay hidden.</p><label>Display name<input class="modal__input" name="display_name" maxlength="72" required value="${escapeAdminHtml(profile.display_name || user.user_metadata?.display_name || '')}"></label><label>Studio name<input class="modal__input" name="workspace_name" maxlength="80" value="${escapeAdminHtml(profile.workspace_name || user.user_metadata?.workspace_name || '')}"></label><label>Skills clients should find<input class="modal__input" name="primary_skill" maxlength="90" required placeholder="e.g. Brand design, Web development" value="${escapeAdminHtml(user.user_metadata?.primary_skill || '')}"></label><label>Short introduction<textarea class="modal__input" name="public_bio" rows="4" maxlength="280" placeholder="A few lines about the work you do and how you approach it.">${escapeAdminHtml(user.user_metadata?.public_bio || '')}</textarea><small>Up to 280 characters</small></label><div class="freelancer-profile-feedback" aria-live="polite" hidden></div><button type="submit" class="button button--primary">Save profile ${icon('arrow',14)}</button></form>`, true);
+    const form = modalLayer.querySelector('#freelancer-profile-form');
+    form?.addEventListener('submit', async (event) => {
+      event.preventDefault();
+      const values = Object.fromEntries(new FormData(form).entries());
+      const nextProfile = {
+        display_name: String(values.display_name || '').trim().slice(0, 72),
+        workspace_name: String(values.workspace_name || '').trim().slice(0, 80),
+        primary_skill: String(values.primary_skill || '').trim().slice(0, 90),
+        public_bio: String(values.public_bio || '').trim().slice(0, 280),
+      };
+      const feedback = form.querySelector('.freelancer-profile-feedback');
+      const submit = form.querySelector('[type="submit"]');
+      submit.disabled = true;
+      submit.textContent = 'Saving securely…';
+      try {
+        const { error: authError } = await supabase.auth.updateUser({ data: { primary_skill: nextProfile.primary_skill, public_bio: nextProfile.public_bio } });
+        if (authError) throw authError;
+        const { error: profileError } = await supabase.from('profiles').update({ display_name: nextProfile.display_name, workspace_name: nextProfile.workspace_name }).eq('id', user.id);
+        if (profileError) throw profileError;
+        sessionStorage.setItem('vibora:account', JSON.stringify({ name: nextProfile.display_name, workspace: nextProfile.workspace_name, email: user.email, role: 'freelancer' }));
+        closeModal();
+        await renderFreelancerLaunchWorkspace();
+        showToast('Profile saved', 'Your profile is ready for admin review.');
+      } catch {
+        feedback.hidden = false;
+        feedback.textContent = 'We could not save your profile. Check your connection and try again.';
+        submit.disabled = false;
+        submit.innerHTML = `Save profile ${icon('arrow',14)}`;
+      }
+    });
+  };
+
+  app.querySelectorAll('[data-profile-edit]').forEach((button) => button.addEventListener('click', async () => {
+    if (!supabase) return showToast('Profile unavailable', 'Supabase authentication is not configured.', 'warning');
+    const { data, error } = await supabase.auth.getUser();
+    if (error || !data.user) return navigateTo('/login?role=freelancer', true);
+    const profile = await getWorkspaceProfile(data.user);
+    if (!profile || profile.role !== 'freelancer') return showToast('Profile unavailable', 'This account is not a freelancer workspace.', 'warning');
+    openProfileEditor(profile, data.user);
+  }));
+
+  if (supabase) {
+    const { data } = await supabase.auth.getUser();
+    const user = data?.user;
+    if (user && getRouteUrl().pathname === '/app') {
+      const profile = await getWorkspaceProfile(user);
+      if (!profile || profile.role !== 'freelancer') return navigateTo('/login?role=freelancer', true);
+      const freshName = profile.display_name || user.user_metadata?.display_name || account.name || 'Your studio';
+      const workspace = profile.workspace_name || user.user_metadata?.workspace_name || '';
+      const focus = user.user_metadata?.primary_skill || '';
+      const bio = user.user_metadata?.public_bio || '';
+      const status = user.app_metadata?.vibora_account_status || 'Review';
+      app.querySelector('[data-freelancer-name]').textContent = freshName;
+      app.querySelector('[data-freelancer-avatar]').textContent = freshName.trim().split(/\s+/).map((part) => part[0]).join('').slice(0, 2).toUpperCase() || 'F';
+      app.querySelector('[data-freelancer-workspace]').textContent = workspace || 'Add your studio name';
+      app.querySelector('[data-freelancer-focus]').textContent = focus || 'Choose the skills you want clients to find.';
+      app.querySelector('[data-freelancer-bio]').textContent = bio || 'Your introduction will appear here after you add it.';
+      app.querySelector('[data-freelancer-profile-state]').textContent = focus && bio ? 'PROFILE COMPLETE' : 'PROFILE NEEDS DETAILS';
+      const statusNode = app.querySelector('[data-freelancer-status]');
+      statusNode.innerHTML = status === 'Active' ? `${icon('check',13)} APPROVED FOR DISCOVERY` : `${icon('clock',13)} PROFILE IN REVIEW`;
+      statusNode.classList.toggle('is-approved', status === 'Active');
+    }
+  }
+  renderPremiumInteractions(app);
+}
 
 function renderFreelancerWorkspace() {
-  const signedInAccount = (() => { try { return JSON.parse(sessionStorage.getItem('vibora:account') || 'null'); } catch { return null; } })();
-  const workspaceName = signedInAccount?.name || 'Shan';
-  const workspaceInitial = workspaceName.split(/\s+/).map((part) => part[0]).join('').slice(0, 1).toUpperCase();
-  const workspaceStudio = signedInAccount?.workspace || `${workspaceName}'s workspace`;
-  document.title = 'Vibora Workspace — Independent work, protected';
-  app.innerHTML = `
-  <aside class="sidebar" id="sidebar">
-    <a href="#overview" class="brand" data-route="overview" aria-label="Vibora home"><span class="brand__mark"><i></i><i></i><i></i></span><span>vibora<span class="brand__dot">.</span></span></a>
-    <button class="workspace-select"><span class="workspace-avatar">${workspaceInitial}</span><span><b>${workspaceStudio}</b><small>Freelancer account</small></span><span class="workspace-caret">⌄</span></button>
-    <div class="nav-caption">WORKSPACE</div>
-    <nav class="primary-nav" aria-label="Workspace navigation">
-      ${navItems.map(([id, label, badge]) => `<button class="nav-item ${id === 'overview' ? 'is-active' : ''}" data-route="${id}">${icon(id)}<span>${label}</span>${badge ? `<b class="nav-badge">${badge}</b>` : ''}</button>`).join('')}
-    </nav>
-    <div class="sidebar__spacer"></div>
-    <div class="shield-mini"><div class="shield-mini__icon">${icon('shield', 17)}</div><div><b>Shield is watching</b><span>Your work is protected</span></div><span class="online-dot"></span></div>
-    <button class="nav-item nav-item--bottom" data-route="settings">${icon('settings')}<span>Settings</span></button>
-    <div class="sidebar-user"><div class="user-avatar">${workspaceInitial}</div><div><b>${workspaceName}</b><small>Independent studio</small></div><button class="user-menu" aria-label="Open account menu">···</button></div>
-  </aside>
-
-  <div class="mobile-topbar"><button class="mobile-menu" aria-label="Open navigation">${icon('menu')}</button><a href="#overview" class="brand" data-route="overview"><span class="brand__mark"><i></i><i></i><i></i></span><span>vibora<span class="brand__dot">.</span></span></a><button class="mobile-avatar" aria-label="Account">${workspaceInitial}</button></div>
-
-  <div class="app-frame">
-    <header class="topbar"><div class="breadcrumbs"><span>Workspace</span>${icon('chevron',13)}<b class="route-label">Overview</b></div><div class="topbar__actions"><label class="search-box">${icon('search',16)}<input id="global-search" type="search" placeholder="Search anything..." aria-label="Search workspace"><kbd>⌘ K</kbd></label><button class="icon-button notification-button" aria-label="Notifications">${icon('bell',17)}<i></i></button><span class="topbar-divider"></span><div class="avatar-stack"><span class="user-avatar user-avatar--small">${workspaceInitial}</span><b>${workspaceName}</b></div></div></header>
-
-    <main class="main-content">
-      <section class="route-panel is-visible" data-panel="overview" aria-label="Overview dashboard">
-        <div class="page-heading"><div><p class="overline"><span class="live-dot"></span> <span class="workspace-today"></span> <span class="overline-divider">/</span> INDEPENDENT WORK, PROTECTED</p><h1>Good morning, ${workspaceName}<span class="heading-period">.</span></h1><p class="page-subtitle">Your work is moving. Your payments are protected.</p></div><button class="button button--primary" data-action="open-intake">${icon('plus',16)} New project</button></div>
-
-        <div class="metrics-grid">
-          <article class="metric-card"><div class="metric-card__head"><span>Revenue this month</span><span class="metric-icon metric-icon--rose">${icon('payments',16)}</span></div><div class="metric-value">₹8,42,000<span class="metric-trend">↗ 12.8%</span></div><div class="metric-card__foot"><span>Compared to last month</span><span class="mini-bars"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span></div></article>
-          <article class="metric-card"><div class="metric-card__head"><span>Protected in Shield</span><span class="metric-icon metric-icon--mauve">${icon('shield',16)}</span></div><div class="metric-value">₹58,000</div><div class="metric-card__foot"><span>1 funded milestone</span><span class="metric-secure">${icon('lock',12)} SECURED</span></div></article>
-          <article class="metric-card"><div class="metric-card__head"><span>Active projects</span><span class="metric-icon metric-icon--blue">${icon('projects',16)}</span></div><div class="metric-value">03<span class="metric-context">projects</span></div><div class="metric-card__foot"><span>2 on track · 1 needs attention</span><span class="status-dot status-dot--amber"></span></div></article>
-          <article class="metric-card"><div class="metric-card__head"><span>Lead conversion</span><span class="metric-icon metric-icon--gold">${icon('analytics',16)}</span></div><div class="metric-value">38<span class="metric-context">%</span><span class="metric-trend">↗ 6.2%</span></div><div class="metric-card__foot"><span>7 of 18 leads this month</span><span class="sparkline">⌁</span></div></article>
-        </div>
-
-        <div class="dashboard-grid">
-          <div class="dashboard-main-column">
-            <article class="lead-card" id="lead-card">
-              <div class="lead-card__top"><div class="lead-card__eyebrow"><span class="lead-pulse"></span> ${state.lead === 'new' ? 'NEW LEAD' : state.lead.toUpperCase()}</div><span class="ai-label">${icon('copilot',14)} COPILOT SUMMARY <i>DEMO</i></span></div>
-              <div class="lead-card__identity"><div class="client-avatar client-avatar--peach">P</div><div class="client-meta"><h2>${state.lead === 'new' ? 'Priya Mehta' : 'Priya Mehta'} <span>· Solace Health</span></h2><p>Verified payment method <span class="identity-check">${icon('check',11)}</span><span class="identity-separator">·</span> Member since 2023</p></div><div class="reliability reliability--high"><i></i><span><b>HIGH</b><small>PAYMENT RELIABILITY</small></span></div></div>
-              <div class="lead-divider"></div>
-              <div class="lead-summary-layout"><div class="lead-summary"><span class="field-label">THE PROJECT</span><h3>Website refresh for a growing care clinic</h3><p>Solace needs a warm, modern clinic website that makes it easier for patients to understand their care and request appointments.</p><div class="deliverable-chips"><span>6-page website</span><span>Appointment request flow</span><span>Mobile-first design</span></div></div><div class="lead-quote"><span class="field-label">BUDGET & MATCH</span><div class="quote-range"><b>₹1.2–1.6L</b><span>client range</span></div><div class="quote-match"><div class="match-bar"><i></i></div><span><b>Good match</b> · 91%</span></div><div class="quote-estimate"><span>Your estimate</span><b>₹${Number(state.quote).toLocaleString('en-IN')}</b></div></div></div>
-              <div class="lead-facts"><div><span class="field-label">TIMELINE</span><p><span class="fact-status fact-status--good">${icon('check',12)} FEASIBLE</span> 4–5 weeks</p></div><div><span class="field-label">DELIVERABLES</span><p>Design system, 6 pages, booking flow</p></div><div><span class="field-label">SCOPE FLAGS</span><p><span class="fact-status fact-status--watch">2 TO CLARIFY</span> Content & hosting</p></div></div>
-              <div class="lead-card__footer"><span class="recommendation-tag">${icon('copilot',13)} <b>RECOMMENDATION</b> Accept or clarify content ownership</span><div class="lead-actions"><button class="button button--quiet" data-action="decline-lead">Decline</button><button class="button button--outline" data-action="ask-more">Ask client more</button><button class="button button--primary" data-action="accept-lead">${state.lead === 'accepted' ? 'Quote sent' : 'Accept lead'} ${icon('arrow',14)}</button><button class="icon-button icon-button--more" data-action="counter-lead" aria-label="Counter this quote">···</button></div></div>
-              <div class="lead-expanders"><details><summary>Show full brief <span>+</span></summary><div class="detail-body"><p><b>Goal</b> Make it simple for families to learn about services and request an appointment.</p><p><b>Audience</b> Patients and caregivers in the local community.</p><p><b>References</b> Calm editorial layouts, accessible type, warm neutral palette.</p><p><b>Assumptions</b> Client supplies approved copy, photography, and hosting access.</p><p><b>Needs clarification</b> Is copywriting included? Who manages hosting and domain?</p></div></details><details><summary>Show quotation <span>+</span></summary><div class="detail-body quote-detail"><p>UI/UX discovery <b>₹25,000</b></p><p>Visual system & page design <b>₹55,000</b></p><p>Responsive implementation <b>₹50,000</b></p><p>QA & handover <b>₹15,000</b></p><p class="quote-total"><span>Estimated total</span><b>₹${Number(state.quote).toLocaleString('en-IN')}</b></p><small>AI-assisted draft · Review and edit before sending</small></div></details><details><summary>Show conversation <span>+</span></summary><div class="detail-body conversation-detail"><p><span>PRIYA · 10:42 AM</span> We need a new website before our next clinic opens. It should feel less clinical and make booking easier.</p><p><span>COPILOT · DRAFT</span> Do you already have approved copy and photography for the new site?</p><button class="text-button" data-action="open-chat">Open conversation ↗</button></div></details></div>
-              <div class="lead-response" aria-live="polite"></div>
-            </article>
-
-            <article class="panel projects-panel"><div class="panel-heading"><div><p class="overline">YOUR WORK, IN MOTION</p><h2>Active projects <span class="count-badge">3</span></h2></div><button class="text-button" data-route="projects">View all projects ${icon('arrow',13)}</button></div><div class="project-list">
-              <div class="project-row"><div class="project-brand project-brand--rose">S</div><div class="project-row__info"><div class="project-row__title"><b>Solace Health — Website</b><span class="status-pill status-pill--progress">IN PROGRESS</span></div><p>Priya Mehta <span>·</span> Milestone 2 of 3</p><div class="project-progress"><i style="width:62%"></i></div></div><div class="project-row__money"><b>₹58,000</b><small>${icon('lock',11)} FUNDED & SECURED</small></div><button class="row-chevron" data-route="shield" aria-label="Open Solace project">${icon('chevron',16)}</button></div>
-              <div class="project-row"><div class="project-brand project-brand--sand">N</div><div class="project-row__info"><div class="project-row__title"><b>Northstar — Brand refresh</b><span class="status-pill status-pill--waiting">AWAITING FUNDING</span></div><p>Jamie Chen <span>·</span> Milestone 1 of 3</p><div class="project-progress"><i style="width:10%"></i></div></div><div class="project-row__money"><b>₹72,000</b><small class="unfunded-label">${icon('lock',11)} NOT YET FUNDED</small></div><button class="row-chevron" data-route="shield" aria-label="Open Northstar project">${icon('chevron',16)}</button></div>
-              <div class="project-row"><div class="project-brand project-brand--lilac">A</div><div class="project-row__info"><div class="project-row__title"><b>Atelier No. 8 — Storefront</b><span class="status-pill status-pill--review">IN REVIEW</span></div><p>Marcus Reed <span>·</span> Milestone 3 of 3</p><div class="project-progress"><i style="width:91%"></i></div></div><div class="project-row__money"><b>$920</b><small>${icon('lock',11)} FUNDED & SECURED</small></div><button class="row-chevron" data-route="projects" aria-label="Open Atelier project">${icon('chevron',16)}</button></div>
-            </div></article>
-          </div>
-
-          <aside class="dashboard-side-column"><article class="shield-card"><div class="shield-card__header"><div class="shield-emblem">${icon('shield',19)}</div><div><span class="overline">VIBORA SHIELD</span><h3>Your work. Protected.</h3></div><span class="shield-status"><i></i> ACTIVE</span></div><p class="shield-card__copy">Work only moves forward when the next milestone is funded and secured.</p><div class="shield-timeline"><div class="shield-step is-done"><span>${icon('check',12)}</span><div><b>Milestone 1 released</b><small>Discovery · ₹43,500</small></div><time>OCT 18</time></div><div class="shield-step is-done"><span>${icon('check',12)}</span><div><b>Milestone 2 funded</b><small>Design · ₹58,000</small></div><time>OCT 29</time></div><div class="shield-step is-current"><span>3</span><div><b>Milestone 2 in progress</b><small>Funds held by payment partner</small></div><time>NOW</time></div><div class="shield-step is-upcoming"><span>4</span><div><b>Development</b><small>Next milestone · ₹43,500</small></div><time>LOCKED</time></div></div><button class="shield-card__link" data-route="shield">Open Shield dashboard ${icon('arrow',13)}</button></article>
-            <article class="copilot-teaser"><div class="copilot-teaser__top"><span class="copilot-icon">${icon('copilot',17)}</span><span class="ai-label">AI-ASSISTED <i>DEMO</i></span></div><h3>Your quiet<br>co-pilot.</h3><p>Turn a client conversation into a clear brief, fair quote, and next step.</p><button class="button button--light" data-route="copilot">Explore Copilot ${icon('arrow',14)}</button><div class="copilot-glow"></div></article>
-            <article class="activity-card"><div class="panel-heading panel-heading--compact"><div><p class="overline">JUST NOW</p><h3>Recent activity</h3></div><button class="icon-button" aria-label="More activity">···</button></div><div class="activity-item"><span class="activity-icon activity-icon--green">${icon('payments',13)}</span><div><b>Milestone funded</b><p>₹58,000 secured for Solace</p><small>12 min ago</small></div></div><div class="activity-item"><span class="activity-icon activity-icon--rose">${icon('copilot',13)}</span><div><b>New lead summarized</b><p>Priya Mehta · Solace Health</p><small>38 min ago</small></div></div><div class="activity-item"><span class="activity-icon activity-icon--blue">${icon('check',13)}</span><div><b>Delivery approved</b><p>Brand guidelines · Northstar</p><small>Yesterday</small></div></div></article>
-          </aside>
-        </div>
-        <footer class="page-footer"><span>VIBORA WORKSPACE <i>·</i> DEMO MODE</span><span>${icon('shield',12)} Payments stay with our licensed partners. Vibora never holds your funds.</span></footer>
-      </section>
-
-      <section class="route-panel" data-panel="leads" aria-label="Leads"><div class="page-heading"><div><p class="overline"><span class="live-dot"></span> COPILOT-ASSISTED INTAKE</p><h1>Every good thing starts somewhere<span class="heading-period">.</span></h1><p class="page-subtitle">A clear view of who's reaching out and what they're looking for.</p></div><button class="button button--primary" data-action="open-intake">${icon('plus',16)} Start client intake</button></div><div class="lead-toolbar"><div class="segmented-control"><button class="is-active" data-lead-filter="all">All leads <span>04</span></button><button data-lead-filter="new">New <span>02</span></button><button data-lead-filter="quoted">Quoted <span>01</span></button><button data-lead-filter="cold">Cold <span>01</span></button></div><button class="button button--outline" data-action="open-intake">${icon('plus',14)} New intake</button></div><div class="leads-list"><article class="lead-table-card" data-stage="new"><div class="lead-table-avatar avatar--peach">P</div><div class="lead-table-main"><div class="lead-table-title"><b>Website refresh for a care clinic</b><span class="stage-tag stage-tag--new">NEW</span><span class="reliability reliability--high"><i></i> HIGH RELIABILITY</span></div><p>Priya Mehta <span>·</span> Solace Health <span>·</span> Received 38m ago</p><div class="lead-table-foot"><span>6-page website</span><span>₹1.2–1.6L budget</span><span>4–5 weeks</span></div></div><button class="button button--outline" data-action="open-summary">Review lead ${icon('arrow',13)}</button></article><article class="lead-table-card" data-stage="new"><div class="lead-table-avatar avatar--lilac">D</div><div class="lead-table-main"><div class="lead-table-title"><b>Portfolio site for an architecture practice</b><span class="stage-tag stage-tag--new">NEW</span><span class="reliability reliability--medium"><i></i> MEDIUM</span></div><p>Dev Patel <span>·</span> Form & Field Studio <span>·</span> Received 2h ago</p><div class="lead-table-foot"><span>5-page site + CMS</span><span>₹80k–1.2L budget</span><span>6 weeks</span></div></div><button class="button button--outline" data-action="open-summary">Review lead ${icon('arrow',13)}</button></article><article class="lead-table-card" data-stage="quoted"><div class="lead-table-avatar avatar--sand">J</div><div class="lead-table-main"><div class="lead-table-title"><b>Brand identity for a food startup</b><span class="stage-tag stage-tag--quoted">QUOTE SENT</span><span class="reliability reliability--high"><i></i> HIGH</span></div><p>Jamie Chen <span>·</span> Northstar Foods <span>·</span> Updated yesterday</p><div class="lead-table-foot"><span>Identity system</span><span>$2.4k quoted</span><span>Awaiting reply</span></div></div><button class="button button--quiet" data-action="toast-quote">View quote ${icon('arrow',13)}</button></article><article class="lead-table-card" data-stage="cold"><div class="lead-table-avatar avatar--slate">A</div><div class="lead-table-main"><div class="lead-table-title"><b>Online store for a homeware label</b><span class="stage-tag stage-tag--cold">COLD</span><span class="reliability reliability--new"><i></i> NEW CLIENT</span></div><p>Alex Morgan <span>·</span> Stillwater Objects <span>·</span> No reply for 9 days</p><div class="lead-table-foot"><span>E-commerce</span><span>Budget unclear</span><span>Follow-up overdue</span></div></div><button class="button button--quiet" data-action="followup">Follow up ${icon('arrow',13)}</button></article></div><div class="inline-note">${icon('copilot',15)} <span>Copilot keeps every lead moving. Your CRM updates as the conversation changes.</span><button data-route="copilot">See how it works ↗</button></div></section>
-
-      <section class="route-panel" data-panel="projects" aria-label="Projects"><div class="page-heading"><div><p class="overline">YOUR CLIENT WORKSPACE</p><h1>Projects, with no surprises<span class="heading-period">.</span></h1><p class="page-subtitle">Every milestone, approval, and payment in one considered place.</p></div><button class="button button--primary" data-action="open-intake">${icon('plus',16)} New project</button></div><div class="project-summary-strip"><span>${icon('projects',15)} 03 ACTIVE PROJECTS</span><span>${icon('lock',15)} ₹58,000 SECURED</span><span>${icon('clock',15)} 01 AWAITING CLIENT FUNDING</span></div><div class="large-project-list"><article class="large-project"><div class="large-project__head"><div class="project-brand project-brand--rose">S</div><div><span class="status-pill status-pill--progress">IN PROGRESS</span><h2>Solace Health — Website refresh</h2><p>Priya Mehta · Solace Health</p></div><span class="project-money">₹1,45,000 <small>PROJECT TOTAL</small></span></div><div class="project-milestones"><div class="milestone is-complete"><span>${icon('check',12)}</span><div><b>Discovery & direction</b><small>₹25,000 · Released Oct 22</small></div></div><div class="milestone is-active"><span>02</span><div><b>Visual system & page design</b><small>₹55,000 · ${state.projectStarted ? 'In progress' : 'Funded and secured'}</small></div><button data-action="start-work" class="button ${state.projectStarted ? 'button--quiet' : 'button--primary'}">${state.projectStarted ? 'In progress' : 'Start work'} ${icon(state.projectStarted ? 'check' : 'arrow',13)}</button></div><div class="milestone is-locked"><span>${icon('lock',12)}</span><div><b>Responsive development</b><small>₹50,000 · Unlocks after milestone 2</small></div></div><div class="milestone is-locked"><span>${icon('lock',12)}</span><div><b>QA & handover</b><small>₹15,000 · Unlocks after milestone 3</small></div></div></div><div class="large-project__foot"><span>${icon('shield',14)} Only approved work is released for payment.</span><button class="text-button" data-route="shield">Open payment protection ${icon('arrow',13)}</button></div></article><article class="large-project"><div class="large-project__head"><div class="project-brand project-brand--sand">N</div><div><span class="status-pill status-pill--waiting">AWAITING FUNDING</span><h2>Northstar — Brand refresh</h2><p>Jamie Chen · Northstar Foods</p></div><span class="project-money">₹2,40,000 <small>PROJECT TOTAL</small></span></div><div class="funding-lock-banner">${icon('lock',16)} <div><b>Work is safely locked</b><p>Your first milestone must be funded by the client before you can start.</p></div><button class="button button--outline" data-action="funding-info">Funding details ${icon('arrow',13)}</button></div><div class="milestone-compact"><span class="milestone-step">01</span><div><b>Strategy & positioning</b><small>₹72,000 · 30% of project</small></div><span class="status-pill status-pill--waiting">NOT FUNDED</span></div></article></div></section>
-
-      <section class="route-panel" data-panel="shield" aria-label="Vibora Shield dashboard"><div class="page-heading"><div><p class="overline"><span class="live-dot"></span> FUNDING-GATED BY DESIGN</p><h1>Your work should never be at risk<span class="heading-period">.</span></h1><p class="page-subtitle">The next milestone is funded before work begins. Every time.</p></div><span class="shield-hero-badge">${icon('shield',15)} SHIELD ACTIVE</span></div><div class="shield-metrics"><article><span class="field-label">HELD SECURELY</span><b>₹58,000</b><small>Across 1 funded milestone</small></article><article><span class="field-label">AWAITING RELEASE</span><b>₹58,000</b><small>Client has 5 days to review</small></article><article><span class="field-label">AUTO-APPROVAL</span><b>5 <small>days</small></b><small>Reminders on days 1, 3, and 4</small></article><article><span class="field-label">PAYMENT RELIABILITY</span><b class="score-word">HIGH <i>·</i> 94</b><small>Verified method · on-time history</small></article></div><div class="shield-content-grid"><article class="panel shield-rules-panel"><div class="panel-heading"><div><p class="overline">RULES, ENFORCED</p><h2>Protection by default</h2></div>${icon('shield',20)}</div><div class="protection-rule"><span class="rule-check">${icon('check',13)}</span><div><b>No funding, no work</b><p>The next milestone must be secured by a licensed payment partner before you can begin.</p></div><span class="rule-status">ON</span></div><div class="protection-rule"><span class="rule-check">${icon('check',13)}</span><div><b>Deliverables stay protected</b><p>Final source files unlock after the milestone payment is approved and released.</p></div><span class="rule-status">ON</span></div><div class="protection-rule"><span class="rule-check">${icon('check',13)}</span><div><b>Revision limits are in the contract</b><p>Extra rounds become a funded change order before additional work starts.</p></div><span class="rule-status">ON</span></div><div class="protection-rule"><span class="rule-check">${icon('check',13)}</span><div><b>Everything leaves a record</b><p>Milestone decisions and delivery timestamps are logged for both parties.</p></div><span class="rule-status">ON</span></div><div class="shield-fineprint">Funds are processed and held by a licensed payment partner. Vibora never holds client funds.</div></article><article class="panel payment-timeline-panel"><div class="panel-heading"><div><p class="overline">SOLACE HEALTH · WEBSITE</p><h2>Payment timeline</h2></div><span class="status-pill status-pill--progress">ACTIVE</span></div><div class="payment-timeline"><div class="timeline-event is-released"><i>${icon('check',12)}</i><span class="timeline-line"></span><div><b>Funds released</b><p>Discovery approved · ₹43,500 paid out</p><small>Oct 22, 2026 · 11:42 AM</small></div></div><div class="timeline-event is-funded"><i>${icon('lock',12)}</i><span class="timeline-line"></span><div><b>Milestone 2 funded</b><p>₹58,000 secured before work began</p><small>Oct 29, 2026 · Payment partner confirmed</small></div></div><div class="timeline-event is-current"><i>3</i><span class="timeline-line"></span><div><b>Design submitted for review</b><p>Client review window · 5 days remaining</p><small>Submitted Nov 02, 2026 · Reminder Nov 03</small></div></div><div class="timeline-event is-upcoming"><i>4</i><div><b>Milestone approved</b><p>Funds release after approval or review window</p><small>Waiting on client</small></div></div></div><button class="button button--outline button--full" data-action="delivery-log">View delivery log ${icon('arrow',14)}</button></article></div><article class="panel protection-fund-note"><div class="fund-note-icon">✳</div><div><span class="overline">OPTIONAL · NOT ENABLED</span><h3>Freelancer Protection Fund</h3><p>A platform-fee contribution concept for verified non-payment cases. Business and legal review required before launch.</p></div><span class="review-tag">NEEDS LEGAL REVIEW</span></article></section>
-
-      <section class="route-panel" data-panel="copilot" aria-label="Vibora Copilot"><div class="page-heading"><div><p class="overline"><span class="live-dot"></span> YOUR HUMAN-IN-THE-LOOP ASSISTANT</p><h1>Less admin. More good work<span class="heading-period">.</span></h1><p class="page-subtitle">Copilot does the prep. You make every decision that matters.</p></div><button class="button button--primary" data-action="open-intake">${icon('plus',16)} Start new intake</button></div><div class="copilot-layout"><div class="copilot-lead-wrap"><div class="section-bar"><div><span class="overline">READY FOR YOUR REVIEW</span><h2>The short version</h2></div><span class="ai-label">${icon('copilot',14)} AI-ASSISTED <i>DEMO MODE</i></span></div><article class="lead-card lead-card--standalone"><div class="lead-card__top"><div class="lead-card__eyebrow"><span class="lead-pulse"></span> NEW LEAD · 38 MIN AGO</div><span class="status-pill status-pill--new">REVIEW NEEDED</span></div><div class="lead-card__identity"><div class="client-avatar client-avatar--peach">P</div><div class="client-meta"><h2>Priya Mehta <span>· Solace Health</span></h2><p>Verified payment method · Client since 2023</p></div><div class="reliability reliability--high"><i></i><span><b>HIGH</b><small>RELIABILITY</small></span></div></div><div class="copilot-summary-block"><span class="field-label">NEED IN 3 LINES</span><p>Solace Health is opening a new clinic and needs a calmer, more welcoming website. Patients should understand services and request an appointment without calling. Priya wants a first launch in four to five weeks.</p></div><div class="copilot-summary-grid"><div><span class="field-label">DELIVERABLES</span><p>6 pages · responsive design · request form</p></div><div><span class="field-label">TIMELINE</span><p><span class="fact-status fact-status--good">FEASIBLE</span> 4–5 weeks</p></div><div><span class="field-label">BUDGET</span><p>₹1.2–1.6L <span class="fact-status fact-status--good">GOOD MATCH</span></p></div><div><span class="field-label">SCOPE RISKS</span><p><span class="fact-status fact-status--watch">CLARIFY</span> Copy & hosting</p></div></div><div class="safety-strip">${icon('shield',15)} <span><b>PAYMENT SAFETY</b> · Verified method · First milestone must be funded through Shield</span><span class="safety-confidence">HIGH</span></div><div class="ai-recommendation"><div><span class="field-label">COPILOT SUGGESTS</span><p><b>Accept or ask one clarifying question.</b> Budget and timeline align with your rate card.</p></div><span class="recommendation-check">${icon('check',16)}</span></div><div class="lead-card__footer"><span class="ai-edit-note">AI-assisted draft · You’re always in control</span><div class="lead-actions"><button class="button button--quiet" data-action="decline-lead">Decline</button><button class="button button--outline" data-action="ask-more">Ask client more</button><button class="button button--primary" data-action="accept-lead">Accept & prepare quote ${icon('arrow',14)}</button></div></div><div class="lead-expanders"><details><summary>Full requirement object <span>+</span></summary><div class="detail-body requirement-json"><code>{ "summary": "Warm, modern clinic site with online appointment requests",<br>"deliverables": ["6 pages", "appointment flow", "responsive UI"],<br>"assumptions": ["Client supplies approved copy and photos"],<br>"missing_info": ["Hosting owner", "Copywriting scope"],<br>"complexity": "Medium", "client_intent_score": 91 }</code></div></details><details><summary>Quotation & milestones <span>+</span></summary><div class="detail-body quote-detail"><p>Discovery & direction · 20% <b>₹43,500</b></p><p>Visual system & design · 40% <b>₹58,000</b></p><p>Development & handover · 30% <b>₹43,500</b></p><p class="quote-total"><span>Estimated total</span><b>₹${Number(state.quote).toLocaleString('en-IN')}</b></p></div></details><details><summary>Conversation history <span>+</span></summary><div class="detail-body conversation-detail"><p><span>PRIYA · CLIENT</span> We need a new website before our next clinic opens. It should feel less clinical and make booking easier.</p><p><span>COPILOT · DRAFT, NOT SENT</span> Do you already have approved copy and photography for the new site?</p></div></details></div><div class="lead-response" aria-live="polite"></div></article></div><aside class="copilot-side"><article class="panel rate-card"><div class="panel-heading"><div><p class="overline">YOUR RULES, YOUR RATES</p><h3>Rate card</h3></div><button class="text-button" data-route="settings">Edit ${icon('arrow',12)}</button></div><div class="rate-row"><span>Hourly floor</span><b>₹${Number(state.hourlyRate).toLocaleString('en-IN')}/hr</b></div><div class="rate-row"><span>Minimum project</span><b>₹40,000</b></div><div class="rate-row"><span>Revision rounds</span><b>2 included</b></div><div class="rate-row"><span>Preferred split</span><b>30 / 40 / 30</b></div><div class="rate-guardrail">${icon('lock',13)} Copilot never quotes below your floor.</div></article><article class="panel trust-card"><p class="overline">CLIENT PAYMENT RELIABILITY</p><h3>Signals before you say yes.</h3><div class="trust-score-row"><div class="trust-ring"><b>94</b><small>/100</small></div><div><span class="reliability reliability--high"><i></i> HIGH</span><p>Strong payment history<br>and verified method</p></div></div><div class="trust-signal"><span>Payment method</span><b>${icon('check',13)} VERIFIED</b></div><div class="trust-signal"><span>On-time approvals</span><b>9 / 10</b></div><div class="trust-signal"><span>Dispute rate</span><b>0%</b></div><small class="trust-disclaimer">Signals are informational. Always review the project terms.</small></article><article class="copilot-human-note">${icon('settings',15)} <span>Copilot drafts. <b>You decide.</b><br>No quote is sent without your approval.</span></article></aside></div></section>
-
-      <section class="route-panel" data-panel="payments" aria-label="Payments"><div class="page-heading"><div><p class="overline">TRANSPARENT BY DESIGN</p><h1>Know where every rupee goes<span class="heading-period">.</span></h1><p class="page-subtitle">A clear record of what’s secured, released, and on its way.</p></div><button class="button button--outline" data-action="invoices">${icon('payments',15)} Invoices & receipts</button></div><div class="payments-summary"><article class="metric-card"><span class="field-label">AVAILABLE TO WITHDRAW</span><b>₹43,500</b><small>Last payout · Oct 22</small></article><article class="metric-card"><span class="field-label">HELD IN SHIELD</span><b>₹58,000</b><small>Funds secured with payment partners</small></article><article class="metric-card"><span class="field-label">PENDING REVIEW</span><b>₹58,000</b><small>Client review · 5-day window</small></article></div><article class="panel ledger-panel"><div class="panel-heading"><div><p class="overline">PROJECT LEDGER</p><h2>Recent payments</h2></div><button class="button button--quiet" data-action="invoices">Download statement ${icon('arrow',13)}</button></div><div class="ledger-table"><div class="ledger-head"><span>PROJECT / MILESTONE</span><span>DATE</span><span>AMOUNT</span><span>STATUS</span></div><div><b>Solace Health · Discovery</b><span>Oct 22, 2026</span><b>₹43,500</b><span class="status-pill status-pill--released">RELEASED</span></div><div><b>Solace Health · Visual design</b><span>Oct 29, 2026</span><b>₹58,000</b><span class="status-pill status-pill--progress">HELD SECURELY</span></div><div><b>Atelier No. 8 · Storefront polish</b><span>Nov 01, 2026</span><b>₹92,000</b><span class="status-pill status-pill--progress">HELD SECURELY</span></div><div><b>Northstar · Strategy</b><span>Awaiting client</span><b>₹72,000</b><span class="status-pill status-pill--waiting">NOT FUNDED</span></div></div></article><div class="payment-safety-note">${icon('shield',15)} <b>Vibora never holds your money.</b><span>Licensed payment partners process funds, releases, and payouts. This workspace displays demo data.</span></div></section>
-
-      <section class="route-panel" data-panel="analytics" aria-label="Analytics"><div class="page-heading"><div><p class="overline">A THOUGHTFUL LOOK BACK</p><h1>Make space for better work<span class="heading-period">.</span></h1><p class="page-subtitle">Your freelance practice, at a glance.</p></div><button class="button button--outline" data-action="range">This month⌄</button></div><div class="analytics-grid"><article class="panel analytics-revenue"><div class="panel-heading"><div><p class="overline">REVENUE GENERATED</p><h2>₹8,42,000</h2></div><span class="metric-trend">↗ 12.8%</span></div><div class="chart-bars">${[36,48,41,60,50,72,64,82,67,91,76,100].map((v,i)=>`<div><i style="height:${v}%"></i><span>${['J','F','M','A','M','J','J','A','S','O','N','D'][i]}</span></div>`).join('')}</div></article><article class="panel analytics-leads"><p class="overline">LEAD HEALTH</p><h3>38% <span>conversion</span></h3><div class="lead-health-bar"><i></i></div><div class="health-legend"><span><i class="dot--rose"></i>Won · 7</span><span><i class="dot--mauve"></i>Open · 6</span><span><i class="dot--muted"></i>Cold · 5</span></div><p class="analytics-insight">${icon('copilot',13)} Your response time is down 18% this month.</p></article><article class="panel analytics-shield"><p class="overline">SHIELD PERFORMANCE</p><h3>100% <span>funded starts</span></h3><div class="shield-stats"><div><b>0</b><small>Unfunded starts</small></div><div><b>2.4d</b><small>Avg. release time</small></div><div><b>0</b><small>Open disputes</small></div></div><div class="analytics-insight">${icon('shield',13)} Every active project started with funds secured.</div></article><article class="panel weekly-digest"><div class="panel-heading"><div><p class="overline">COPILOT WEEKLY DIGEST</p><h3>This week, in focus</h3></div><span class="ai-label">AI-ASSISTED <i>DEMO</i></span></div><div class="digest-row"><b>2</b><span>New leads worth reviewing</span></div><div class="digest-row"><b>₹3.1L</b><span>Estimated pipeline revenue</span></div><div class="digest-row"><b>1</b><span>Quote to follow up on</span></div><button class="text-button" data-route="leads">Open your pipeline ${icon('arrow',13)}</button></article></div></section>
-
-      <section class="route-panel" data-panel="settings" aria-label="Settings"><div class="page-heading"><div><p class="overline">SET YOUR GUARDRAILS</p><h1>Your business, your terms<span class="heading-period">.</span></h1><p class="page-subtitle">Give Copilot the rules it needs to quote with care.</p></div><button class="button button--primary" data-action="save-rates">Save changes ${icon('check',14)}</button></div><div class="settings-grid"><article class="panel settings-panel"><p class="overline">COPILOT · RATE CARD</p><h2>Pricing rules</h2><p class="settings-intro">Your Copilot uses these values as boundaries. It won’t invent rates or quote below your floor.</p><label class="settings-field"><span>Hourly floor rate <small>Your minimum working rate</small></span><span class="input-affix"><b>₹</b><input id="hourly-rate" type="number" value="${state.hourlyRate}" min="1"><small>/ hour</small></span></label><label class="settings-field"><span>Minimum project price <small>Lowest total project value you accept</small></span><span class="input-affix"><b>₹</b><input id="minimum-price" type="number" value="40000"><small>INR</small></span></label><label class="settings-field"><span>Rush fee <small>For timelines shorter than 2 weeks</small></span><span class="input-affix"><input type="number" value="20"><small>%</small></span></label><div class="settings-field"><span>Default payment split <small>Each upcoming milestone funds before work starts</small></span><span class="split-inputs"><b>30%</b><b>40%</b><b>30%</b></span></div><label class="settings-field"><span>Included revision rounds <small>Extra work becomes a funded change order</small></span><span class="input-affix"><input type="number" value="2"><small>rounds</small></span></label><label class="settings-field"><span>Quote validity <small>Time before a quote expires</small></span><span class="input-affix"><input type="number" value="7"><small>days</small></span></label></article><div class="settings-secondary"><article class="panel safety-settings"><div class="shield-emblem">${icon('shield',18)}</div><p class="overline">VIBORA SHIELD · DEFAULTS</p><h3>Protection that stays on.</h3><div class="toggle-setting"><span><b>Funding gate</b><small>Require next milestone before work</small></span><span class="toggle is-on"><i></i></span></div><div class="toggle-setting"><span><b>Deliverable lock</b><small>Release source files after payout</small></span><span class="toggle is-on"><i></i></span></div><div class="toggle-setting"><span><b>5-day auto-approval</b><small>Reminders on days 1, 3, and 4</small></span><span class="toggle is-on"><i></i></span></div><div class="settings-guardrail">${icon('lock',13)} These platform protections cannot be turned off per project.</div></article><article class="panel ai-settings"><p class="overline">COPILOT · HUMAN OVERRIDE</p><h3>Autopilot, on your terms.</h3><p>Let Copilot send routine follow-ups, while keeping all prices and project decisions yours to make.</p><div class="toggle-setting"><span><b>Draft follow-ups</b><small>Prepare messages for review</small></span><span class="toggle is-on"><i></i></span></div><div class="toggle-setting"><span><b>Auto-send quotes</b><small>Only for rules you approve</small></span><span class="toggle"><i></i></span></div></article></div></div><button class="button button--quiet reset-demo" data-action="reset-demo">Reset demo workspace</button></section>
-    </main>
-  </div>
-
-  <nav class="mobile-nav" aria-label="Mobile navigation">${[['overview','Home'],['leads','Leads'],['projects','Projects'],['shield','Shield'],['copilot','Copilot']].map(([id,label])=>`<button data-route="${id}" class="${id==='overview'?'is-active':''}">${icon(id,18)}<span>${label}</span></button>`).join('')}</nav>
-`;
-
-  toastRegion = document.querySelector('.toast-region');
-  modalLayer = document.querySelector('.modal-layer');
-  document.querySelector('.workspace-today').textContent = new Intl.DateTimeFormat('en-US', { weekday: 'long', month: 'short', day: '2-digit' }).format(new Date()).toUpperCase();
-  document.querySelector('#global-search')?.addEventListener('keydown', (event) => {
-    if (event.key === 'Enter') {
-      const value = event.currentTarget.value.toLowerCase();
-      const match = navItems.find(([id, label]) => `${id} ${label}`.toLowerCase().includes(value));
-      if (match) setRoute(match[0]); else if (value.includes('solace') || value.includes('priya')) setRoute('leads');
-      else showToast('No matches yet', 'Try leads, projects, Shield, Copilot, or payments.', 'info');
-    }
-  });
+  void renderFreelancerLaunchWorkspace();
 }
 let toastTimer;
 function showToast(title, message = '', type = 'success') {
@@ -154,10 +170,18 @@ function showToast(title, message = '', type = 'success') {
 function openModal(title, content, wide = false) {
   const safeTitle = escapeAdminHtml(title);
   modalLayer.innerHTML = `<div class="modal-backdrop" data-action="close-modal"><section class="modal ${wide ? 'modal--wide' : ''}" role="dialog" aria-modal="true" aria-label="${safeTitle}"><div class="modal__head"><div><p class="overline">VIBORA WORKSPACE</p><h2>${safeTitle}</h2></div><button class="icon-button modal-close" data-action="close-modal" aria-label="Close dialog">×</button></div>${content}</section></div>`;
+  modalLayer.querySelectorAll('a, button, [role="button"]').forEach((element) => { element.dataset.touchFx = 'true'; });
   modalLayer.setAttribute('aria-hidden', 'false'); document.body.classList.add('modal-open');
   modalLayer.querySelector('.modal__input')?.focus();
 }
-function closeModal() { modalLayer.setAttribute('aria-hidden', 'true'); modalLayer.innerHTML = ''; document.body.classList.remove('modal-open'); }
+function closeModal() {
+  const cancelMfa = pendingMasterMfaReject;
+  pendingMasterMfaReject = null;
+  modalLayer.setAttribute('aria-hidden', 'true');
+  modalLayer.innerHTML = '';
+  document.body.classList.remove('modal-open');
+  if (cancelMfa) cancelMfa(new Error('Master verification was cancelled.'));
+}
 function setRoute(route) {
   state.route = route;
   document.querySelectorAll('.route-panel').forEach((panel) => panel.classList.toggle('is-visible', panel.dataset.panel === route));
@@ -281,14 +305,29 @@ const wordmark = '<a class="public-brand" href="/"><span class="brand__mark"><i>
 function renderLanding() {
   document.title = 'Vibora — Make independent work feel effortless';
   app.innerHTML = `<div class="public-site"><header class="public-nav">${wordmark}<nav aria-label="Main navigation"><a href="#platform">Platform</a><a href="#appledeck">AppleDeck</a><a href="#safety">Shield</a></nav><div class="public-nav__actions"><a class="public-login" href="/login">Sign in</a><a class="public-button public-button--small" href="/signup?role=client">Get started <span>↗</span></a></div></header>
-    <main><section class="public-hero" id="platform"><div class="hero-grain"></div><div class="hero-copy"><span class="public-kicker"><i></i> THE WORKSPACE FOR INDEPENDENT WORK</span><h1>Make room<br>for <em>great work.</em></h1><p>Meet the right people. Make the scope clear. Keep every milestone protected from first hello to final handoff.</p><div class="hero-actions"><a class="public-button" href="/signup?role=client">Find your people <span>↗</span></a><a class="hero-text-link" href="/signup?role=freelancer">Build your freelance practice <span>→</span></a></div><div class="hero-proof"><div class="proof-avatars"><i>J</i><i>M</i><i>A</i><b>+</b></div><span><b>Independent by nature.</b><br>Better together by design.</span><span class="proof-separator"></span><span class="proof-secure">${icon('shield',15)} Work protected at every step</span></div></div>
-    <div class="hero-product" aria-label="Vibora workspace product preview"><div class="orbit orbit--one"></div><div class="orbit orbit--two"></div><div class="product-window"><div class="product-top"><span class="product-brand">${wordmark}</span><span class="product-live"><i></i> YOUR STUDIO, IN FLOW</span><button aria-label="More options">···</button></div><div class="product-greeting"><div><span>MONDAY / YOUR WORKSPACE</span><h2>Good work<br>is in motion<span>.</span></h2></div><div class="greeting-stamp">V<span>✳</span></div></div><div class="product-stats"><div><small>PROJECT VALUE</small><b>₹8.4<span>L</span></b><i>↗ 12.8%</i></div><div><small>SHIELD PROTECTED</small><b>₹58<span>K</span></b><i class="stat-lock">${icon('lock',12)} SECURED</i></div></div><div class="product-lead"><div class="lead-topline"><span><i></i> NEW OPPORTUNITY</span><small>AI-ASSISTED · DEMO</small></div><div class="lead-person"><div class="person-avatar">P</div><div><b>Priya Mehta</b><small>Solace Health · Website refresh</small></div><span>HIGH FIT <i>91</i></span></div><div class="lead-quote-row"><span>6-page website · 4–5 weeks</span><b>₹1,45,000</b></div><div class="product-decision"><button>Review brief</button><span>${icon('shield',12)} HUMAN-LED. SHIELD-BACKED.</span></div></div><div class="product-bottom"><span>${icon('copilot',14)} COPILOT FOUND THE SIGNAL</span><span>01 — 04</span></div></div><div class="floating-note floating-note--top"><span>${icon('check',13)}</span><b>First milestone secured</b></div><div class="floating-note floating-note--bottom"><span class="pulse-ring"></span><div><b>Clear scope. Calm start.</b><small>Everyone knows what comes next.</small></div></div><div class="hero-orb"></div></div>
+    <main><section class="public-hero" id="platform"><div class="hero-grain"></div><div class="hero-copy"><span class="public-kicker"><i></i> THE WORKSPACE FOR INDEPENDENT WORK</span><h1>Make room<br>for <em>great work.</em></h1><p>Meet the right people. Make the scope clear. Keep every important detail clear from first hello to final handoff.</p><div class="hero-actions"><a class="public-button" href="/signup?role=client">Find your people <span>↗</span></a><a class="hero-text-link" href="/signup?role=freelancer">Build your freelance practice <span>→</span></a></div><div class="hero-proof"><div class="proof-avatars"><i>J</i><i>M</i><i>A</i><b>+</b></div><span><b>Independent by nature.</b><br>Better together by design.</span><span class="proof-separator"></span><span class="proof-secure">${icon('shield',15)} Clear work, at every step</span></div></div>
+    <div class="hero-product" aria-label="Vibora first cohort preview"></div>
     <div class="hero-bottomline"><span>BUILT FOR THE PEOPLE WHO MAKE THINGS HAPPEN</span><span>INDEPENDENT TALENT <i>✳</i> THOUGHTFUL CLIENTS <i>✳</i> BETTER PROJECTS</span></div></section>
-    <section class="public-intro" id="safety"><p class="public-kicker">A BETTER WAY TO WORK, TOGETHER</p><h2>Less chasing.<br><em>More making.</em></h2><p class="intro-aside">Vibora brings trust, clear agreements, and thoughtful tools into one workspace, so good work can start with confidence.</p><div class="intro-rule"></div><div class="value-grid"><article><span>01 / FIND YOUR FIT</span><div>${icon('projects',19)}</div><h3>Good people.<br>Right projects.</h3><p>A considered marketplace helps clients discover independent talent who match the work and the way they want to work.</p></article><article><span>02 / GET ON THE SAME PAGE</span><div>${icon('copilot',19)}</div><h3>Clarity before<br>the kickoff.</h3><p>Copilot shapes conversations into a useful brief, a grounded estimate, and the questions worth asking early.</p></article><article><span>03 / DO YOUR BEST WORK</span><div>${icon('shield',19)}</div><h3>Safe milestones.<br>Clear handoffs.</h3><p>Shield keeps the next milestone funded before work begins and makes approvals, delivery, and handoff easy to follow.</p></article></div></section>
-    <section class="deck-section" id="appledeck"><div class="deck-kicker"><span>THE VIBORA TOOLKIT</span><span>PRODUCT STORY / 01—03</span></div><div class="deck-heading"><div><p class="public-kicker">MEET YOUR NEW WORKFLOW</p><h2>Smart tools.<br><em>Human choices.</em></h2></div><p>Everything helpful about a great studio manager, built right into the way you work.</p></div><div class="appledeck-stage"><button class="deck-arrow deck-arrow--prev" data-deck="prev" aria-label="Previous feature">←</button><div class="deck-cards"><article class="deck-feature deck-feature--active"><div class="deck-feature__meta"><span>01 / LISTEN CLOSELY</span><span>${icon('copilot',16)}</span></div><div class="deck-feature__art art--copilot"><div class="signal-ring signal-ring--a"></div><div class="signal-ring signal-ring--b"></div><div class="signal-core">${icon('copilot',26)}</div><span class="signal-tag signal-tag--one">THE REAL NEED</span><span class="signal-tag signal-tag--two">NEXT RIGHT STEP</span><span class="signal-tag signal-tag--three">YOUR CALL</span></div><div class="deck-feature__copy"><span>01 — COPILOT</span><h3>Find the signal<br>in every brief.</h3><p>From first conversation to considered quote, Copilot helps you get to the heart of a project.</p><a href="/signup?role=freelancer">See how it works ↗</a></div></article><article class="deck-feature"><div class="deck-feature__meta"><span>02 / PROTECT THE WORK</span><span>${icon('shield',16)}</span></div><div class="deck-feature__art art--shield"><div class="shield-halo"></div><div class="shield-crystal">${icon('lock',29)}</div><span class="shield-orbit-label shield-orbit-label--a">FUNDED</span><span class="shield-orbit-label shield-orbit-label--b">REVIEWED</span><span class="shield-orbit-label shield-orbit-label--c">RELEASED</span></div><div class="deck-feature__copy"><span>02 — SHIELD</span><h3>Security for<br>every milestone.</h3><p>Make the next step visible and funded before work moves ahead. Keep the finish line clear for everyone.</p><a href="/signup?role=freelancer">Discover Shield ↗</a></div></article><article class="deck-feature"><div class="deck-feature__meta"><span>03 / FIND YOUR PEOPLE</span><span>${icon('leads',16)}</span></div><div class="deck-feature__art art--market"><div class="market-tiles"><span>IDEAS</span><b>✳</b><span>PEOPLE</span><b>↗</b><span>PROJECTS</span><b>∞</b><span>IN MOTION</span></div><span class="market-caption">INDEPENDENT, TOGETHER</span></div><div class="deck-feature__copy"><span>03 — MARKETPLACE</span><h3>Good work<br>finds a way.</h3><p>Connect the people with the vision to the people with the craft. Make the first introduction count.</p><a href="/signup?role=client">Explore the marketplace ↗</a></div></article></div><button class="deck-arrow deck-arrow--next" data-deck="next" aria-label="Next feature">→</button><div class="deck-pagination"><div class="deck-dots"><button class="is-active" data-deck-index="0" aria-label="Feature 1"></button><button data-deck-index="1" aria-label="Feature 2"></button><button data-deck-index="2" aria-label="Feature 3"></button></div><span class="deck-count">01 <i>/</i> 03</span></div></div></section>
+    <section class="public-intro" id="safety"><p class="public-kicker">A BETTER WAY TO WORK, TOGETHER</p><h2>Less chasing.<br><em>More making.</em></h2><p class="intro-aside">Vibora brings trust, clear agreements, and thoughtful tools into one workspace, so good work can start with confidence.</p><div class="intro-rule"></div><div class="value-grid"><article><span>01 / FIND YOUR FIT</span><div>${icon('projects',19)}</div><h3>Good people.<br>Right projects.</h3><p>A considered marketplace helps clients discover independent talent who match the work and the way they want to work.</p></article><article><span>02 / GET ON THE SAME PAGE</span><div>${icon('copilot',19)}</div><h3>Clarity before<br>the kickoff.</h3><p>Copilot shapes conversations into a useful brief, a grounded estimate, and the questions worth asking early.</p></article><article><span>03 / DO YOUR BEST WORK</span><div>${icon('shield',19)}</div><h3>Safe milestones.<br>Clear handoffs.</h3><p>Shield keeps scope, approvals, delivery, and handoff visible so everyone knows what happens next.</p></article></div></section>
+    <section class="deck-section" id="appledeck"><div class="deck-kicker"><span>THE VIBORA TOOLKIT</span><span>PRODUCT STORY / 01—03</span></div><div class="deck-heading"><div><p class="public-kicker">MEET YOUR NEW WORKFLOW</p><h2>Smart tools.<br><em>Human choices.</em></h2></div><p>Everything helpful about a great studio manager, built right into the way you work.</p></div><div class="appledeck-stage"><button class="deck-arrow deck-arrow--prev" data-deck="prev" aria-label="Previous feature">←</button><div class="deck-cards"><article class="deck-feature deck-feature--active"><div class="deck-feature__meta"><span>01 / LISTEN CLOSELY</span><span>${icon('copilot',16)}</span></div><div class="deck-feature__art art--copilot"><div class="signal-ring signal-ring--a"></div><div class="signal-ring signal-ring--b"></div><div class="signal-core">${icon('copilot',26)}</div><span class="signal-tag signal-tag--one">THE REAL NEED</span><span class="signal-tag signal-tag--two">NEXT RIGHT STEP</span><span class="signal-tag signal-tag--three">YOUR CALL</span></div><div class="deck-feature__copy"><span>01 — COPILOT</span><h3>Find the signal<br>in every brief.</h3><p>From first conversation to considered quote, Copilot helps you get to the heart of a project.</p><a href="/signup?role=freelancer">See how it works ↗</a></div></article><article class="deck-feature"><div class="deck-feature__meta"><span>02 / PROTECT THE WORK</span><span>${icon('shield',16)}</span></div><div class="deck-feature__art art--shield"><div class="shield-halo"></div><div class="shield-crystal">${icon('lock',29)}</div><span class="shield-orbit-label shield-orbit-label--a">FUNDED</span><span class="shield-orbit-label shield-orbit-label--b">REVIEWED</span><span class="shield-orbit-label shield-orbit-label--c">RELEASED</span></div><div class="deck-feature__copy"><span>02 — SHIELD</span><h3>Security for<br>every milestone.</h3><p>Keep the next step visible before work moves ahead. Keep the finish line clear for everyone.</p><a href="/signup?role=freelancer">Discover Shield ↗</a></div></article><article class="deck-feature"><div class="deck-feature__meta"><span>03 / FIND YOUR PEOPLE</span><span>${icon('leads',16)}</span></div><div class="deck-feature__art art--market"><div class="market-tiles"><span>IDEAS</span><b>✳</b><span>PEOPLE</span><b>↗</b><span>PROJECTS</span><b>∞</b><span>IN MOTION</span></div><span class="market-caption">INDEPENDENT, TOGETHER</span></div><div class="deck-feature__copy"><span>03 — MARKETPLACE</span><h3>Good work<br>finds a way.</h3><p>Connect the people with the vision to the people with the craft. Make the first introduction count.</p><a href="/signup?role=client">Explore the marketplace ↗</a></div></article></div><button class="deck-arrow deck-arrow--next" data-deck="next" aria-label="Next feature">→</button><div class="deck-pagination"><div class="deck-dots"><button class="is-active" data-deck-index="0" aria-label="Feature 1"></button><button data-deck-index="1" aria-label="Feature 2"></button><button data-deck-index="2" aria-label="Feature 3"></button></div><span class="deck-count">01 <i>/</i> 03</span></div></div></section>
     <section class="closing-cta"><div class="closing-glow"></div><span class="public-kicker">YOUR NEXT CHAPTER STARTS HERE</span><h2>Make good work<br><em>feel good, too.</em></h2><p>A thoughtful workspace for the people who care about what they make.</p><div><a class="public-button" href="/signup?role=client">I’m looking to hire <span>↗</span></a><a class="public-button public-button--glass" href="/signup?role=freelancer">I’m an independent <span>↗</span></a></div></section></main>
     <footer class="public-footer">${wordmark}<span>INDEPENDENT WORK, HELD WITH CARE.</span><div><a href="/login">Sign in</a><a href="/signup?role=client">Create a client account</a></div><small>© 2026 VIBORA STUDIO</small></footer><div class="apple-dock" role="navigation" aria-label="AppleDeck quick navigation"><a href="#platform" aria-label="Home" title="Home">⌂</a><a href="#safety" aria-label="Platform" title="Platform">✳</a><a class="dock-apple" href="#appledeck" aria-label="AppleDeck" title="AppleDeck">◈</a><a href="/signup?role=freelancer" aria-label="Freelancer" title="Freelancers">↗</a><a href="/signup?role=client" aria-label="Client" title="Clients">◎</a></div></div>`;
+  const proof = app.querySelector('.hero-proof');
+  if (proof) proof.innerHTML = `<span class="launch-proof-mark">${icon('copilot',16)}</span><span><b>Opening the doors.</b><br>For the people who make things.</span><span class="proof-separator"></span><span class="proof-secure">${icon('shield',15)} One thoughtful first cohort</span>`;
+  const heroProduct = app.querySelector('.hero-product');
+  if (heroProduct) {
+    heroProduct.innerHTML = [
+      '<div class="launch-product-orbit launch-product-orbit--one"></div>',
+      '<div class="launch-product-orbit launch-product-orbit--two"></div>',
+      '<div class="launch-product-glass"><div class="launch-product-top"><span>' + wordmark + '</span><span class="launch-product-live"><i></i> FIRST COHORT</span></div>',
+      '<div class="launch-product-core"><div class="launch-product-sigil">✳<i></i></div><span>AN INDEPENDENT WORKSPACE</span><h2>Good work<br><em>starts here.</em></h2><p>Vibora is preparing a thoughtful first chapter for clients and independent talent.</p></div>',
+      '<div class="launch-product-foot"><span><i></i> OPENING VIBORA</span><span>BUILT FOR REAL PEOPLE</span></div></div>',
+      '<span class="floating-note floating-note--top"><span>✳</span><b>Room to do your best work</b></span>',
+      '<span class="floating-note floating-note--bottom"><span class="pulse-ring"></span><span><b>Clarity before the kickoff.</b><small>One good step at a time.</small></span></span>',
+    ].join('');
+  }
   setupPublicInteractions();
+  renderPremiumInteractions(app);
 }
 let adminDirectoryStatus = 'idle';
 let adminDirectoryAccounts = [];
@@ -333,7 +372,7 @@ function renderAdminDashboard() {
   if (!masterPreviewAuthenticated) { navigateTo('/auth/master-admin/login', true); return; }
   document.title = 'Master Admin — Vibora Platform';
   const accounts = [];
-  app.innerHTML=`<div class="admin-page"><aside class="admin-sidebar"><div class="admin-brandline">${wordmark}<span class="admin-workspace-chip">PLATFORM</span><button class="admin-sidebar-toggle" type="button" aria-label="Collapse sidebar" aria-expanded="true" title="Collapse sidebar">${icon('menu',15)}</button></div><div class="admin-profile"><div class="admin-profile-avatar">N</div><div><b>Narvex Admin</b><small>Master administrator</small></div><span class="admin-online"></span></div><div class="admin-nav-label">PLATFORM</div><nav class="admin-nav"><a class="is-current" data-admin-nav href="#overview" aria-current="page">${icon('overview',16)}<span>Overview</span><i>1</i></a><a data-admin-nav href="#directory">${icon('leads',16)}<span>Freelancers</span><b>0</b></a><a data-admin-nav href="#platform-pulse">${icon('shield',16)}<span>Trust & safety</span><b>03</b></a><a data-admin-nav href="#platform-pulse">${icon('payments',16)}<span>Transactions</span></a><a data-admin-nav href="#analytics">${icon('analytics',16)}<span>Platform analytics</span></a></nav><div class="admin-sidebar-bottom"><div class="admin-access-card"><span>${icon('lock',14)}</span><b>Master access</b><small>Full platform permissions</small></div><a class="admin-sidebar-link" href="/">${icon('chevron',15)} Back to Vibora site</a><a class="admin-sidebar-link" data-admin-signout href="/auth/master-admin/login">${icon('settings',15)} Sign out</a></div></aside><main class="admin-main"><header class="admin-topbar"><div><span class="admin-crumb">VIBORA PLATFORM</span><span class="admin-crumb-divider">/</span><b>Overview</b></div><div class="admin-topbar-right"><span class="admin-live-label"><i></i> SYSTEM OPERATIONAL</span><button class="admin-top-icon" aria-label="Notifications">${icon('bell',16)}<i></i></button><span class="admin-top-avatar">N</span></div></header><div class="admin-content"><div class="admin-page-title" id="overview"><div><span class="admin-kicker">MONDAY, DECEMBER 07, 2026 <i>·</i> MASTER CONTROL</span><h1>Good morning, Narvex<span>.</span></h1><p>A clear view of the people and projects moving Vibora forward.</p></div><button class="admin-date-button">${icon('clock',14)} Last 30 days <span>⌄</span></button></div>
+  app.innerHTML=`<div class="admin-page"><aside class="admin-sidebar"><div class="admin-brandline">${wordmark}<span class="admin-workspace-chip">PLATFORM</span><button class="admin-sidebar-toggle" type="button" aria-label="Collapse sidebar" aria-expanded="true" title="Collapse sidebar">${icon('menu',15)}</button></div><div class="admin-profile"><div class="admin-profile-avatar">M</div><div><b>Master Admin</b><small>Master administrator</small></div><span class="admin-online"></span></div><div class="admin-nav-label">PLATFORM</div><nav class="admin-nav"><a class="is-current" data-admin-nav href="#overview" aria-current="page">${icon('overview',16)}<span>Overview</span><i>1</i></a><a data-admin-nav href="#directory">${icon('leads',16)}<span>Freelancers</span><b>0</b></a><a data-admin-nav href="#platform-pulse">${icon('shield',16)}<span>Trust & safety</span><b>03</b></a><a data-admin-nav href="#platform-pulse">${icon('payments',16)}<span>Transactions</span></a><a data-admin-nav href="#analytics">${icon('analytics',16)}<span>Platform analytics</span></a></nav><div class="admin-sidebar-bottom"><div class="admin-access-card"><span>${icon('lock',14)}</span><b>Master access</b><small>Full platform permissions</small></div><a class="admin-sidebar-link" href="/">${icon('chevron',15)} Back to Vibora site</a><a class="admin-sidebar-link" data-admin-signout href="/auth/master-admin/login">${icon('settings',15)} Sign out</a></div></aside><main class="admin-main"><header class="admin-topbar"><div><span class="admin-crumb">VIBORA PLATFORM</span><span class="admin-crumb-divider">/</span><b>Overview</b></div><div class="admin-topbar-right"><span class="admin-live-label"><i></i> SYSTEM OPERATIONAL</span><button class="admin-top-icon" aria-label="Notifications">${icon('bell',16)}<i></i></button><span class="admin-top-avatar">M</span></div></header><div class="admin-content"><div class="admin-page-title" id="overview"><div><span class="admin-kicker">MONDAY, DECEMBER 07, 2026 <i>·</i> MASTER CONTROL</span><h1>Good morning, Narvex<span>.</span></h1><p>A clear view of the people and projects moving Vibora forward.</p></div><button class="admin-date-button">${icon('clock',14)} Last 30 days <span>⌄</span></button></div>
     <div class="admin-sample-data-note"><span>LIVE WORKSPACE</span> Freelancer accounts and controls load securely from Supabase.</div><div class="admin-metrics"><article><div class="admin-metric-label">TOTAL FREELANCERS<span class="admin-metric-icon">${icon('leads',15)}</span></div><div class="admin-metric-value">0</div><div class="admin-metric-note">Loading freelancer accounts</div></article><article><div class="admin-metric-label">ACTIVE PROJECTS<span class="admin-metric-icon admin-metric-icon--green">${icon('projects',15)}</span></div><div class="admin-metric-value">—</div><div class="admin-metric-note">Project data not connected</div></article><article><div class="admin-metric-label">TOTAL REVENUE<span class="admin-metric-icon admin-metric-icon--amber">${icon('payments',15)}</span></div><div class="admin-metric-value">—</div><div class="admin-metric-note">Payment data not connected</div></article><article><div class="admin-metric-label">PENDING PAYMENTS<span class="admin-metric-icon admin-metric-icon--rose">${icon('clock',15)}</span></div><div class="admin-metric-value">—</div><div class="admin-metric-note">Payment data not connected</div></article></div>
 
     <div class="admin-overview-grid"><section class="admin-panel freelancer-directory" id="directory"><div class="admin-panel-head"><div><span class="admin-section-kicker">THE PEOPLE BEHIND THE WORK</span><h2>Freelancer accounts <span>0</span></h2><p>Review, verify, and manage marketplace access.</p></div><button class="admin-export-button" data-admin-export>${icon('arrow',14)} Export list</button></div><div class="admin-directory-toolbar"><label class="admin-search">${icon('search',15)}<input type="search" id="freelancer-search" placeholder="Find a freelancer or studio…"></label><select id="freelancer-filter" aria-label="Filter account status"><option value="all">All accounts</option><option value="Active">Active</option><option value="Review">Needs review</option><option value="Paused">Paused</option></select></div><div class="admin-table-wrap"><table class="admin-table"><thead><tr><th>FREELANCER</th><th>ACCOUNT STATUS</th><th>PROJECTS</th><th>VALUE COMPLETED</th><th>JOINED</th><th></th></tr></thead><tbody></tbody></table><div class="admin-no-results" hidden>No freelancers match those filters.</div></div><div class="admin-directory-foot"><span>Loading live freelancer accounts</span><button data-admin-more>View all accounts <span>→</span></button></div></section>
@@ -345,19 +384,31 @@ function renderAdminDashboard() {
   dashboardContent?.querySelector('.admin-overview-grid')?.classList.add('admin-overview-grid--directory-only');
   dashboardContent?.querySelector('.admin-date-button')?.remove();
   app.querySelector('.admin-top-icon')?.remove();
+  const metricStrip = dashboardContent?.querySelector('.admin-metrics');
+  if (metricStrip) {
+    metricStrip.classList.add('admin-launch-snapshot');
+    metricStrip.querySelectorAll('article:not(:first-child)').forEach((card) => card.remove());
+    const label = metricStrip.querySelector('.admin-metric-label');
+    if (label) label.firstChild.textContent = 'FREELANCER WORKSPACES';
+  }
+  const directory = dashboardContent?.querySelector('.freelancer-directory');
+  const tableWrap = directory?.querySelector('.admin-table-wrap');
+  if (tableWrap) {
+    const emptyState = document.createElement('section');
+    emptyState.className = 'admin-launch-empty';
+    emptyState.id = 'admin-launch-empty';
+    emptyState.hidden = true;
+    emptyState.innerHTML = `<div class="admin-launch-empty-art" aria-hidden="true"><span>V</span><i></i><b></b></div><div class="admin-launch-empty-copy"><span class="admin-section-kicker">THE FIRST COHORT</span><h3>No freelancer accounts yet.</h3><p>Your directory is ready. New accounts will appear here for review; only approved freelancers show up in the public marketplace.</p><a href="/" class="admin-empty-link">Preview the public launch ${icon('arrow',13)}</a></div>`;
+    tableWrap.after(emptyState);
+  }
   app.querySelectorAll('.admin-nav a[href="#platform-pulse"], .admin-nav a[href="#analytics"]').forEach(link => link.remove());
   app.querySelector('.admin-nav a[href="#overview"] i')?.remove();
   const adminLiveLabel = app.querySelector('.admin-live-label');
-  if (adminLiveLabel) adminLiveLabel.innerHTML = '<i></i> MASTER ACCESS';
+  if (adminLiveLabel) adminLiveLabel.innerHTML = '<i></i> PRIVATE CONTROL ROOM';
   const liveNote = dashboardContent?.querySelector('.admin-sample-data-note');
-  if (liveNote) liveNote.innerHTML = '<span>LIVE WORKSPACE</span> Freelancer accounts and access controls load from Supabase. Earnings, reviews, and complaints will appear when those records are connected.';
+  if (liveNote) liveNote.innerHTML = '<span>LIVE DIRECTORY</span> Freelancer profiles enter review first. Only approved accounts become discoverable.';
   const metricCards = [...(dashboardContent?.querySelectorAll('.admin-metrics article') || [])];
-  const metricCopy = [
-    ['0', 'Loading freelancer accounts'],
-    ['—', 'Project data not connected'],
-    ['—', 'Payment data not connected'],
-    ['—', 'Payment data not connected'],
-  ];
+  const metricCopy = [['0', 'Loading your live directory']];
   metricCards.forEach((card, index) => {
     const value = card.querySelector('.admin-metric-value');
     const note = card.querySelector('.admin-metric-note');
@@ -393,6 +444,13 @@ function adminPlanLabel(key) {
   return ({ starter: 'Starter · Trial', pro: 'Pro · ₹799/mo', studio: 'Studio · ₹1,499/mo' })[key] || 'Starter · Trial';
 }
 
+function bindAvatarFallbacks(root) {
+  root.querySelectorAll('img[data-fallback-avatar]').forEach((image) => image.addEventListener('error', () => {
+    image.hidden = true;
+    if (image.nextElementSibling) image.nextElementSibling.hidden = false;
+  }, { once: true }));
+}
+
 function buildAdminProfileMarkup(account, status, live) {
   const safeName = escapeAdminHtml(account.name || 'Freelancer');
   const studio = escapeAdminHtml(account.studio || 'Independent studio');
@@ -416,7 +474,7 @@ function buildAdminProfileMarkup(account, status, live) {
   return `<div class="admin-profile-detail" data-profile-live="${live ? 'true' : 'false'}">
     <section class="admin-profile-showcase" data-profile-tilt>
       <div class="profile-showcase-orbit profile-showcase-orbit--one"></div><div class="profile-showcase-orbit profile-showcase-orbit--two"></div>
-      <div class="profile-showcase-person"><div class="profile-showcase-photo">${photo ? `<img src="${photo}" alt="${safeName}" loading="lazy" onerror="this.style.display='none';this.nextElementSibling.hidden=false">` : ''}<span ${photo ? 'hidden' : ''}>${initials}</span></div><div><span class="profile-live-state"><i></i>${profileType}</span><h3>${safeName}</h3><p>${studio} <i>·</i> ${focus}</p><div class="profile-contact-line">${email}</div></div></div>
+      <div class="profile-showcase-person"><div class="profile-showcase-photo">${photo ? `<img src="${photo}" alt="${safeName}" loading="lazy" data-fallback-avatar>` : ''}<span ${photo ? 'hidden' : ''}>${initials}</span></div><div><span class="profile-live-state"><i></i>${profileType}</span><h3>${safeName}</h3><p>${studio} <i>·</i> ${focus}</p><div class="profile-contact-line">${email}</div></div></div>
       <div class="profile-showcase-badges">${adminStatusLabel(status)}${account.emailVerified ? '<span class="profile-email-badge">EMAIL CONFIRMED</span>' : account.verified ? '<span class="profile-email-badge">VERIFIED PREVIEW</span>' : ''}</div>
       <div class="profile-showcase-foot"><span>MEMBER SINCE <b>${escapeAdminHtml(account.joined || '—')}</b></span><span>ACCOUNT ID <b>${escapeAdminHtml(String(account.id || '').slice(0, 8).toUpperCase() || '—')}</b></span></div>
     </section>
@@ -520,6 +578,7 @@ function openAdminFreelancerProfile(account, status, live) {
   const title = `${account.name || 'Freelancer'} · Profile`;
   openModal(title, buildAdminProfileMarkup(account, status, live), true);
   modalLayer.querySelector('.modal')?.classList.add('admin-profile-dialog');
+  bindAvatarFallbacks(modalLayer);
 
   const tabButtons = [...modalLayer.querySelectorAll('[data-profile-tab]')];
   tabButtons.forEach((button) => button.addEventListener('click', () => {
@@ -632,7 +691,7 @@ function setupAdminDashboardEnhancements(accounts, { live, status, error }) {
   const count = content.querySelector('.admin-metrics article:first-child .admin-metric-value');
   if (count) count.innerHTML = live ? `${displayedAccounts.length}<small>LIVE</small>` : `${status === 'loading' || status === 'idle' ? '…' : '0'}<small>${status === 'unavailable' ? 'OFFLINE' : 'LIVE'}</small>`;
   const countNote = content.querySelector('.admin-metrics article:first-child .admin-metric-note');
-  if (countNote) countNote.textContent = live ? 'Freelancer-role accounts in Supabase' : status === 'unavailable' ? 'Could not load live accounts' : 'Loading live account count';
+  if (countNote) countNote.textContent = live ? displayedAccounts.length ? 'Accounts in your protected directory' : 'Ready for your first freelancer' : status === 'unavailable' ? 'Live directory unavailable' : 'Loading your live directory';
   const directoryHeading = content.querySelector('.freelancer-directory h2');
   if (directoryHeading) {
     const badge = directoryHeading.querySelector('span');
@@ -646,6 +705,17 @@ function setupAdminDashboardEnhancements(accounts, { live, status, error }) {
     : status === 'unavailable' ? 'Live directory could not be reached' : status === 'loading' || status === 'idle' ? 'Loading live accounts…' : 'No freelancer accounts registered yet';
   const more = content.querySelector('[data-admin-more]');
   if (more) more.hidden = true;
+  const isFreshLaunch = live && displayedAccounts.length === 0;
+  const freshLaunchState = content.querySelector('#admin-launch-empty');
+  if (freshLaunchState) freshLaunchState.hidden = !isFreshLaunch;
+  const toolbar = content.querySelector('.admin-directory-toolbar');
+  if (toolbar) toolbar.hidden = isFreshLaunch;
+  const tableWrap = content.querySelector('.admin-table-wrap');
+  if (tableWrap) tableWrap.hidden = isFreshLaunch;
+  const exportList = content.querySelector('[data-admin-export]');
+  if (exportList) exportList.hidden = isFreshLaunch;
+  const directoryFoot = content.querySelector('.admin-directory-foot');
+  if (directoryFoot) directoryFoot.hidden = isFreshLaunch;
 
   const tableBody = content.querySelector('.admin-table tbody');
   if (tableBody) {
@@ -670,9 +740,10 @@ function setupAdminDashboardEnhancements(accounts, { live, status, error }) {
         : account.status === 'Frozen' || account.status === 'Paused'
           ? `<button class="admin-action admin-action--approve" data-admin-action="reactivate" data-id="${id}">Reactivate account</button>${account.status === 'Paused' ? `<button class="admin-action admin-action--pause" data-admin-action="freeze" data-id="${id}">Freeze account</button>` : ''}`
           : `<button class="admin-action admin-action--pause" data-admin-action="pause" data-id="${id}">Pause account</button><button class="admin-action admin-action--pause" data-admin-action="freeze" data-id="${id}">Freeze account</button>`;
-      return `<tr data-admin-row="${id}" data-name="${escapeAdminHtml(`${account.name || ''} ${account.studio || ''} ${account.focus || ''}`.toLowerCase())}" data-status="${escapeAdminHtml(account.status)}" tabindex="0" aria-label="Open ${name}'s freelancer profile"><td><button type="button" class="directory-profile-trigger" data-admin-profile data-id="${id}" aria-label="Open ${name}'s profile"><span class="directory-avatar directory-avatar--${tone}">${photo ? `<img src="${photo}" alt="" loading="lazy" onerror="this.style.display='none';this.nextElementSibling.hidden=false"><b class="avatar-fallback" hidden>${avatar}</b>` : `<b class="avatar-fallback">${avatar}</b>`}</span><span class="directory-person-copy"><b>${name}${verified}</b><small>${studio} <em>·</em> ${focus} ${rating}</small></span></button></td><td class="admin-status-cell">${statusBadge}</td><td><b class="table-project-count">${projects}</b></td><td><b class="table-money">${earned}</b></td><td class="table-date">${joined}</td><td><button class="admin-row-menu" data-admin-account="${id}" aria-label="Manage ${name}">···</button></td></tr><tr class="admin-detail-row" data-detail-row="${id}" hidden><td colspan="6"><div class="admin-account-detail"><span><b>${email}</b><small>${focus} · ${projects} completed projects · ${joined}</small><small>Account plan: ${plan} · billing connection not active</small></span><div><button class="admin-action" data-admin-profile data-id="${id}">Open full profile ↗</button><button class="admin-action" data-admin-plan data-id="${id}">Change plan</button>${actions}</div></div></td></tr>`;
+      return `<tr data-admin-row="${id}" data-name="${escapeAdminHtml(`${account.name || ''} ${account.studio || ''} ${account.focus || ''}`.toLowerCase())}" data-status="${escapeAdminHtml(account.status)}" tabindex="0" aria-label="Open ${name}'s freelancer profile"><td><button type="button" class="directory-profile-trigger" data-admin-profile data-id="${id}" aria-label="Open ${name}'s profile"><span class="directory-avatar directory-avatar--${tone}">${photo ? `<img src="${photo}" alt="" loading="lazy" data-fallback-avatar><b class="avatar-fallback" hidden>${avatar}</b>` : `<b class="avatar-fallback">${avatar}</b>`}</span><span class="directory-person-copy"><b>${name}${verified}</b><small>${studio} <em>·</em> ${focus} ${rating}</small></span></button></td><td class="admin-status-cell">${statusBadge}</td><td><b class="table-project-count">${projects}</b></td><td><b class="table-money">${earned}</b></td><td class="table-date">${joined}</td><td><button class="admin-row-menu" data-admin-account="${id}" aria-label="Manage ${name}">···</button></td></tr><tr class="admin-detail-row" data-detail-row="${id}" hidden><td colspan="6"><div class="admin-account-detail"><span><b>${email}</b><small>${focus} · ${projects} completed projects · ${joined}</small><small>Account plan: ${plan} · billing connection not active</small></span><div><button class="admin-action" data-admin-profile data-id="${id}">Open full profile ↗</button><button class="admin-action" data-admin-plan data-id="${id}">Change plan</button>${actions}</div></div></td></tr>`;
     }).join('');
     tableBody.innerHTML = rowMarkup;
+    bindAvatarFallbacks(tableBody);
   }
 
   const statusFilter = content.querySelector('#freelancer-filter');
@@ -787,13 +858,18 @@ function setupAdminDashboardEnhancements(accounts, { live, status, error }) {
   const currentDate = content.querySelector('.admin-kicker');
   if (currentDate) {
     const date = new Intl.DateTimeFormat('en-IN', { weekday: 'long', month: 'long', day: '2-digit', year: 'numeric' }).format(new Date()).toUpperCase();
-    currentDate.innerHTML = `${date} <i>·</i> MASTER CONTROL`;
+    currentDate.innerHTML = `${date} <i>·</i> VIBORA CONTROL ROOM`;
   }
+  const pageHeading = content.querySelector('.admin-page-title h1');
+  if (pageHeading) pageHeading.innerHTML = 'Your platform, at day one<span>.</span>';
+  const pageIntro = content.querySelector('.admin-page-title p');
+  if (pageIntro) pageIntro.textContent = 'Your freelancer space is ready. New accounts will arrive here for review.';
   setupAdminScrollExperience();
+  renderPremiumInteractions(app);
 }
 
 function openAdminPasswordModal() {
-  openModal('Change master password', `<form id="admin-password-form" class="admin-password-form"><p class="admin-password-intro">Update the password for your master administrator sign-in. The new password is sent directly to Supabase and is never saved in Vibora.</p><label>Current password<input name="currentPassword" type="password" autocomplete="current-password" required class="modal__input" placeholder="Confirm your current password"></label><label>New password<input name="newPassword" type="password" autocomplete="new-password" minlength="8" required class="modal__input" placeholder="At least 8 characters"></label><label>Confirm new password<input name="confirmPassword" type="password" autocomplete="new-password" minlength="8" required class="modal__input" placeholder="Enter it once more"></label><div class="admin-password-feedback" aria-live="polite" hidden></div><button class="button button--primary admin-password-submit" type="submit">Update password <span>↗</span></button><p class="admin-password-foot">Only the signed-in master account can change its own password. Freelancer passwords are never visible to admins.</p></form>`);
+  openModal('Change master password', `<form id="admin-password-form" class="admin-password-form"><p class="admin-password-intro">Update the password for your master administrator sign-in. The new password is sent directly to Supabase and is never saved in Vibora.</p><label>Current password<input name="currentPassword" type="password" autocomplete="current-password" required class="modal__input" placeholder="Confirm your current password"></label><label>New password<input name="newPassword" type="password" autocomplete="new-password" minlength="12" required class="modal__input" placeholder="At least 12 characters"></label><label>Confirm new password<input name="confirmPassword" type="password" autocomplete="new-password" minlength="8" required class="modal__input" placeholder="Enter it once more"></label><div class="admin-password-feedback" aria-live="polite" hidden></div><button class="button button--primary admin-password-submit" type="submit">Update password <span>↗</span></button><p class="admin-password-foot">Only the signed-in master account can change its own password. Freelancer passwords are never visible to admins.</p></form>`);
 }
 
 async function updateMasterPassword(form) {
@@ -811,17 +887,19 @@ async function updateMasterPassword(form) {
   feedback.hidden = true;
   feedback.classList.remove('is-error');
   if (!supabase) return showError('Supabase authentication is not configured.');
-  if (newPassword.length < 8) return showError('Choose a password with at least 8 characters.');
+  if (newPassword.length < 12) return showError('Choose a password with at least 12 characters.');
   if (newPassword !== confirmPassword) return showError('The new passwords do not match.');
 
   submit.disabled = true;
   submit.textContent = 'Updating securely…';
   try {
+    await assertPasswordNotBreached(newPassword);
     const { data: sessionData } = await supabase.auth.getSession();
     const email = sessionData.session?.user?.email;
     if (!email) throw new Error('Your admin session expired. Sign in again.');
     const { error: reauthError } = await supabase.auth.signInWithPassword({ email, password: currentPassword });
     if (reauthError) throw new Error('The current password is incorrect.');
+    await enforceMasterAdminMfa();
     const { error } = await supabase.auth.updateUser({ password: newPassword });
     if (error) throw error;
     form.reset();
@@ -834,23 +912,122 @@ async function updateMasterPassword(form) {
   }
 }
 
-function renderCustomerMarketplace() {
-  document.title='Discover independent talent — Vibora';
-  const people=[
-    {initials:'MC',tone:'rose',name:'Maya Chen',studio:'Morrow Studio',category:'Design',tags:'Brand identity · Digital design · Art direction',about:'Warm, unmistakable visual identities for ambitious people building something useful.',rating:'4.98',jobs:'28 projects',rate:'From ₹8,000 / day',verified:true},
-    {initials:'AM',tone:'blue',name:'Arjun Mehta',studio:'A. Mehta Interactive',category:'Development',tags:'Product design · Web apps · React',about:'Thoughtful digital products, from first user flow through a polished launch.',rating:'4.96',jobs:'19 projects',rate:'From ₹10,000 / day',verified:true},
-    {initials:'ER',tone:'peach',name:'Elena Rossi',studio:'Rossi & Form',category:'Branding',tags:'Art direction · Editorial · Packaging',about:'A good idea, shaped into a brand language with detail, feeling, and clarity.',rating:'New',jobs:'New to Vibora',rate:'Projects from ₹45,000',verified:false},
-    {initials:'SO',tone:'gold',name:'Sam Okafor',studio:'Good Measure',category:'Motion',tags:'Illustration · Motion · Campaigns',about:'Characterful illustrations and small moving worlds for brands with a story.',rating:'4.94',jobs:'14 projects',rate:'From ₹7,500 / day',verified:true},
-  ];
-  app.innerHTML=`<main class="marketplace-page"><header class="marketplace-nav">${wordmark}<div class="marketplace-nav__links"><a href="#talent-grid">Find talent</a><a href="#how-it-works">How it works</a></div><div class="marketplace-nav__right"><span>CLIENT SPACE <i>· DEMO</i></span><a href="/login?role=client" data-role-signout>Sign out</a><button class="public-button public-button--small" data-client-brief>Share a project brief <span>↗</span></button></div></header><section class="marketplace-hero"><span class="public-kicker"><i></i> A GOOD PROJECT STARTS WITH THE RIGHT PEOPLE</span><h1>Find your people.<br>Make <em>something matter.</em></h1><p>Independent talent, considered craft, and a clear way to bring your next idea to life.</p><div class="marketplace-search"><span>${icon('search',17)}</span><input id="talent-search" type="search" placeholder="Try “brand identity”, “website” or “illustration”…" aria-label="Search talent"><select id="talent-category" aria-label="Filter by discipline"><option value="all">All disciplines</option><option>Design</option><option>Development</option><option>Branding</option><option>Motion</option></select><button data-client-brief>Find my match ${icon('arrow',14)}</button></div><div class="marketplace-trust"><span>${icon('check',13)} Thoughtful independent talent</span><span>${icon('shield',13)} Milestone protection with Shield</span><span>${icon('copilot',13)} A clearer brief with Copilot</span></div></section><section class="talent-section" id="talent-grid"><div class="talent-section-head"><div><span class="public-kicker">A FEW GOOD PEOPLE TO MEET</span><h2>Considered work.<br><em>Independent minds.</em></h2></div><span class="sample-talent-note">${icon('sparkle',13)} Sample profiles · demo preview</span></div><div class="talent-chips"><button class="is-active" data-talent-chip="all">All talent <span>04</span></button><button data-talent-chip="Design">Design</button><button data-talent-chip="Development">Development</button><button data-talent-chip="Branding">Branding</button><button data-talent-chip="Motion">Motion</button></div><div class="talent-grid">${people.map(p=>`<article class="talent-card" data-category="${p.category}" data-search="${`${p.name} ${p.studio} ${p.tags} ${p.about}`.toLowerCase()}"><div class="talent-card__top"><span class="talent-avatar talent-avatar--${p.tone}">${p.initials}</span><button class="talent-save" aria-label="Save ${p.name}" data-save-talent>♡</button></div><div class="talent-card__identity"><h3>${p.name}${p.verified?'<i title="Verified freelancer">✓</i>':''}</h3><span>${p.studio}</span></div><div class="talent-card__tags">${p.tags.split(' · ').map(t=>`<span>${t}</span>`).join('')}</div><p class="talent-card__about">${p.about}</p><div class="talent-card__proof"><span>★ <b>${p.rating}</b> <i>·</i> ${p.jobs}</span><span>${p.rate}</span></div><div class="talent-card__actions"><button class="talent-profile-button" data-profile="${p.name}">View profile</button><button class="talent-contact-button" data-client-brief aria-label="Start a project with ${p.name}">${icon('arrow',14)}</button></div></article>`).join('')}</div><div class="talent-empty" hidden>No profiles match that search yet. Try another skill or discipline.</div></section><section class="marketplace-how" id="how-it-works"><div><span class="public-kicker">LESS GUESSWORK. BETTER WORK.</span><h2>Start with a conversation.<br><em>Get to a clear plan.</em></h2></div><div class="marketplace-how__steps"><article><span>01</span><b>Tell us what you need</b><p>Share your goal, timeline, and budget. A few simple prompts help shape a useful brief.</p></article><article><span>02</span><b>Meet a good-fit freelancer</b><p>Look through the skills, examples, and approach of independent professionals.</p></article><article><span>03</span><b>Move forward with clarity</b><p>Agree the scope and fund milestones through a licensed payment partner.</p></article></div></section><footer class="marketplace-footer">${wordmark}<span>DEMO TALENT DIRECTORY · NO REAL PROFILES CONNECTED YET</span><a href="/">Back to Vibora ↗</a></footer></main>`;
-  document.querySelector('[data-role-signout]')?.addEventListener('click',event=>{event.preventDefault();void supabase?.auth.signOut();sessionStorage.removeItem('vibora:account');navigateTo('/login?role=client');});
-  const filterTalent=()=>{const query=document.querySelector('#talent-search').value.toLowerCase();const category=document.querySelector('#talent-category').value;let count=0;document.querySelectorAll('.talent-card').forEach(card=>{const match=(category==='all'||card.dataset.category===category)&&card.dataset.search.includes(query);card.hidden=!match;if(match)count++;});document.querySelector('.talent-empty').hidden=count>0;};
-  document.querySelector('#talent-search').addEventListener('input',filterTalent);document.querySelector('#talent-category').addEventListener('change',filterTalent);
-  document.querySelectorAll('[data-talent-chip]').forEach(button=>button.addEventListener('click',()=>{document.querySelectorAll('[data-talent-chip]').forEach(b=>b.classList.toggle('is-active',b===button));document.querySelector('#talent-category').value=button.dataset.talentChip;filterTalent();}));
-  document.querySelectorAll('[data-client-brief]').forEach(button=>button.addEventListener('click',()=>openIntake()));
-  document.querySelectorAll('[data-save-talent]').forEach(button=>button.addEventListener('click',()=>{button.classList.toggle('is-saved');button.textContent=button.classList.contains('is-saved')?'♥':'♡';}));
-  document.querySelectorAll('[data-profile]').forEach(button=>button.addEventListener('click',()=>{const person=people.find(p=>p.name===button.dataset.profile);openModal(`${person.name} · ${person.studio}`,`<div class="talent-profile-modal"><span class="talent-avatar talent-avatar--${person.tone}">${person.initials}</span><p>${person.about}</p><b>${person.tags}</b><small>${person.rating} · ${person.jobs} · ${person.rate}</small><button class="button button--primary" data-action="close-modal">Sounds like a fit ${icon('arrow',14)}</button><span class="demo-ai-note">${icon('sparkle',13)} Demo profile · Real freelancer connections will appear here.</span></div>`);}));
+function renderCustomerMarketplaceLaunch() {
+  document.title = 'Find independent talent — Vibora';
+  app.innerHTML = '<main class="marketplace-page marketplace-launch-page">'
+    + '<header class="marketplace-nav">' + wordmark + '<div class="marketplace-nav__links"><a href="#talent-grid">Freelancers</a><a href="#how-it-works">How it works</a></div><div class="marketplace-nav__right"><span>CLIENT SPACE</span><a href="/login?role=client" data-role-signout>Sign out</a></div></header>'
+    + '<section class="marketplace-hero"><span class="public-kicker"><i></i> THE FIRST VIBORA COHORT</span><h1>Find your people.<br>Make <em>something matter.</em></h1><p>Meet independent talent, find a good fit, and bring your next idea into focus. Approved freelancer profiles appear here as they join.</p><div class="marketplace-search"><span>' + icon('search', 17) + '</span><input id="talent-search" type="search" placeholder="Search by name, studio, or skill…" aria-label="Search approved freelancers"><span class="marketplace-search-note">APPROVED TALENT</span></div><div class="marketplace-trust"><span>' + icon('check', 13) + ' Profiles reviewed before discovery</span><span>' + icon('shield', 13) + ' Private account details stay private</span><span>' + icon('copilot', 13) + ' A clear start for every project</span></div></section>'
+    + '<section class="talent-section" id="talent-grid"><div class="talent-section-head"><div><span class="public-kicker">THE VIBORA DIRECTORY</span><h2>Independent minds.<br><em>Real profiles.</em></h2></div><span class="talent-live-count" data-talent-count>LOADING</span></div><div class="talent-grid" data-public-freelancers></div>'
+    + '<div class="marketplace-empty" data-directory-empty hidden><span class="marketplace-empty-mark">' + icon('leads', 25) + '</span><span class="public-kicker">A GOOD THING IS TAKING SHAPE</span><h3>Our first freelancer profiles are on their way.</h3><p>Vibora is opening with a thoughtful first cohort. Once freelancers complete their profiles and you approve them, they will appear here. There are no sample accounts or made-up ratings.</p></div>'
+    + '<div class="marketplace-empty marketplace-empty--error" data-directory-error hidden><span class="marketplace-empty-mark">' + icon('shield', 25) + '</span><span class="public-kicker">DIRECTORY TEMPORARILY UNAVAILABLE</span><h3>We could not load freelancer profiles.</h3><p>Try again in a moment.</p><button class="public-button public-button--small" type="button" data-directory-retry>Try again <span>↻</span></button></div><div class="talent-empty" hidden>No approved profiles match that search. Try another name or skill.</div></section>'
+    + '<section class="marketplace-how" id="how-it-works"><div><span class="public-kicker">A THOUGHTFUL WAY TO BEGIN</span><h2>Good work begins<br><em>with good people.</em></h2><p>Vibora is in its first chapter. The directory will grow as independent professionals join and complete their profiles.</p></div><div class="marketplace-how__steps"><article><span>01</span><b>Independent talent joins</b><p>Freelancers create an account and shape a clear profile around their work.</p></article><article><span>02</span><b>Profiles are reviewed</b><p>The master administrator approves profiles before they become discoverable.</p></article><article><span>03</span><b>Clients find a fit</b><p>Search real profiles and choose the independent talent that fits your project.</p></article></div></section>'
+    + '<footer class="marketplace-footer">' + wordmark + '<span>EARLY ACCESS · A NEW HOME FOR INDEPENDENT WORK</span><a href="/">Back to Vibora ↗</a></footer></main>';
+
+  app.querySelector('[data-role-signout]')?.addEventListener('click', (event) => {
+    event.preventDefault();
+    void supabase?.auth.signOut();
+    sessionStorage.removeItem('vibora:account');
+    navigateTo('/login?role=client');
+  });
+
+  const list = app.querySelector('[data-public-freelancers]');
+  const empty = app.querySelector('[data-directory-empty]');
+  const error = app.querySelector('[data-directory-error]');
+  const count = app.querySelector('[data-talent-count]');
+  const search = app.querySelector('#talent-search');
+  const searchBar = search.closest('.marketplace-search');
+  const noMatch = app.querySelector('.talent-empty');
+  const renderPeople = (people) => {
+    list.innerHTML = people.map((person, index) => {
+      const name = escapeAdminHtml(person.name || 'Independent freelancer');
+      const studio = escapeAdminHtml(person.studio || 'Independent studio');
+      const focus = escapeAdminHtml(person.focus || 'Independent freelancer');
+      const about = escapeAdminHtml(person.about || 'A new independent profile, ready to be discovered.');
+      const initials = escapeAdminHtml(person.initials || 'F');
+      const searchText = escapeAdminHtml([person.name, person.studio, person.focus, person.about].join(' ').toLowerCase());
+      return '<button class="talent-card talent-card--live" type="button" data-public-profile data-search="' + searchText + '" style="--talent-order:' + index + '">'
+        + '<span class="talent-card__top"><span class="talent-avatar talent-avatar--rose">' + initials + '</span><span class="talent-profile-state"><i></i> APPROVED</span></span>'
+        + '<span class="talent-card__identity"><b>' + name + '</b><small>' + studio + '</small></span><span class="talent-card__tags"><span>' + focus + '</span></span>'
+        + '<span class="talent-card__about">' + about + '</span><span class="talent-card__proof"><span>New to Vibora</span><b>Meet this freelancer ↗</b></span></button>';
+    }).join('');
+    list.querySelectorAll('[data-public-profile]').forEach((card, index) => card.addEventListener('click', () => {
+      const person = people[index];
+      openModal(person.name || 'Freelancer profile', '<div class="public-profile-modal"><span class="talent-avatar talent-avatar--rose">' + escapeAdminHtml(person.initials || 'F') + '</span><p class="public-profile-modal__studio">' + escapeAdminHtml(person.studio || 'Independent studio') + '</p><h3>' + escapeAdminHtml(person.focus || 'Independent freelancer') + '</h3><p>' + escapeAdminHtml(person.about || 'A new independent profile, ready to be discovered.') + '</p><span class="profile-data-state">APPROVED FOR DISCOVERY · NEW TO VIBORA</span></div>', true);
+    }));
+    const updateSearch = () => {
+      const term = search.value.trim().toLowerCase();
+      let visible = 0;
+      list.querySelectorAll('.talent-card').forEach((card) => {
+        const matches = card.dataset.search.includes(term);
+        card.hidden = !matches;
+        if (matches) visible += 1;
+      });
+      noMatch.hidden = visible > 0;
+    };
+    search.addEventListener('input', updateSearch);
+    count.textContent = people.length + ' ' + (people.length === 1 ? 'PROFILE' : 'PROFILES');
+    empty.hidden = people.length > 0;
+    searchBar.hidden = people.length === 0;
+    renderPremiumInteractions(app);
+  };
+
+  const load = async () => {
+    empty.hidden = true;
+    error.hidden = true;
+    count.textContent = 'LOADING';
+    try {
+      const response = await fetch('/api/freelancers', { headers: { Accept: 'application/json' }, cache: 'no-store' });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok || !Array.isArray(result.people)) throw new Error('Directory unavailable');
+      renderPeople(result.people);
+    } catch {
+      count.textContent = '';
+      error.hidden = false;
+      searchBar.hidden = true;
+    }
+  };
+  app.querySelector('[data-directory-retry]')?.addEventListener('click', load);
+  load();
+  setupPublicInteractions();
+  renderPremiumInteractions(app);
 }
+
+function renderCustomerMarketplace() {
+  return renderCustomerMarketplaceLaunch();
+}
+function renderPasswordReset() {
+  document.title = 'Choose a new password — Vibora';
+  app.innerHTML = `<main class="auth-page auth-page--reset"><section class="auth-panel"><div class="auth-panel__top">${wordmark}<a href="/login">Back to sign in</a></div><div class="auth-form-wrap"><div class="auth-form-heading"><span class="public-kicker">ACCOUNT RECOVERY</span><h2>Choose a new password<i>.</i></h2><p>Use a long, unique password you have not used on another site.</p></div><form id="reset-password-form" class="auth-form"><label class="auth-field"><span>New password</span><input name="password" type="password" autocomplete="new-password" minlength="12" maxlength="256" required></label><label class="auth-field"><span>Confirm new password</span><input name="confirmPassword" type="password" autocomplete="new-password" minlength="12" maxlength="256" required></label><button class="public-button auth-submit" type="submit">Update password <span>↗</span></button><div class="auth-feedback" aria-live="polite" hidden></div></form></div></section></main>`;
+  const form = app.querySelector('#reset-password-form');
+  form?.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const data = new FormData(form);
+    const password = String(data.get('password') || '');
+    const confirmPassword = String(data.get('confirmPassword') || '');
+    const feedback = form.querySelector('.auth-feedback');
+    const submit = form.querySelector('[type="submit"]');
+    const message = (text, isError = false) => {
+      feedback.hidden = false;
+      feedback.textContent = text;
+      form.classList.toggle('auth-form--error', isError);
+    };
+    if (password !== confirmPassword) return message('The new passwords do not match.', true);
+    if (!supabase) return message('Password recovery is unavailable. Try again later.', true);
+    submit.disabled = true;
+    try {
+      await assertPasswordNotBreached(password);
+      const { error } = await supabase.auth.updateUser({ password });
+      if (error) throw error;
+      await supabase.auth.signOut({ scope: 'local' });
+      navigateTo('/login?role=' + (new URLSearchParams(getRouteUrl().search).get('role') === 'master-admin' ? 'master-admin' : 'client'), true);
+      showToast('Password updated', 'Sign in with your new password.');
+    } catch (error) {
+      message(error?.message || 'This recovery link has expired. Request a new one and try again.', true);
+      submit.disabled = false;
+    }
+  });
+}
+
 function renderAuthPage() {
   const { pathname, search } = getRouteUrl();
   if(pathname.startsWith('/auth/')){
@@ -866,8 +1043,12 @@ function renderAuthPage() {
   const roleTitle=isMasterLogin?'Master admin dashboard':role==='client'?'Client workspace':'Freelancer workspace';
   const roleDescription=isMasterLogin?'Restricted platform access.':role==='client'?'Find independent talent, share a brief, and keep every project in one clear place.':'Meet better clients, protect milestones, and manage your independent work.';
   document.title=`${isSignup?'Create account':'Sign in'} — Vibora`;
-  const field=(label,name,type='text',placeholder='')=>`<label class="auth-field"><span>${label}</span><input name="${name}" type="${type}" placeholder="${placeholder}" required autocomplete="${name==='email'?'email':name==='password'?(isSignup?'new-password':'current-password'):name==='name'?'name':'organization'}"></label>`;
-  app.innerHTML=`<main class="auth-page"><section class="auth-visual"><div class="auth-visual__wash"></div><header>${wordmark}<a href="/" class="back-home">${icon('chevron',14)} <span>Back to Vibora</span></a></header><div class="auth-story"><span class="public-kicker"><i></i> ONE VIBORA ACCOUNT · THE RIGHT ACCESS</span><div class="auth-symbol">✳<span>V</span></div><h1>Work moves<br>better <em>together.</em></h1><p>One account for clients and independent talent, with a workspace shaped around your role.</p><div class="auth-story__quote"><span>“</span><p>Good work deserves a place that takes it seriously.</p><small>THE VIBORA PRINCIPLE</small></div></div><div class="auth-visual__foot"><span>01 — PEOPLE FIRST</span><span>VIBORA WORKSPACE · 2026</span></div></section><section class="auth-panel"><div class="auth-panel__top"><span>✳ &nbsp; ${isSignup?'Create a Vibora account':'Vibora account'}</span><a href="${isSignup?'/login':'/signup'}">${isSignup?'Already have an account?':'New to Vibora?'} <b>${isSignup?'Sign in':'Create account'}</b></a></div><div class="auth-form-wrap"><div class="auth-form-heading"><span class="public-kicker">${isSignup?'YOUR NEXT CHAPTER':'ONE ACCOUNT · DIFFERENT WORKSPACES'}</span><h2>${isSignup?'Create your account':'Welcome back'}<i>.</i></h2><p>${isSignup?'Choose how you’ll use Vibora. You can explore a different workspace after signing in.':'Sign in once. Your role determines which workspace and tools you can access.'}</p></div><div class="auth-role-picker" role="group" aria-label="Choose account type" ${isMasterLogin?'hidden':''}><button type="button" data-account-role="client" class="${role==='client'?'is-active':''}">I’m hiring</button><button type="button" data-account-role="freelancer" class="${role==='freelancer'?'is-active':''}">I’m a freelancer</button></div><form class="auth-form" id="auth-form" data-role="${role}" data-mode="${isSignup?'signup':'login'}">${isSignup?field('Your name','name','text','e.g. Alex Morgan'):''}${isSignup&&role==='freelancer'?field('Studio or workspace name','workspace','text','e.g. North Studio'):''}${field(isMasterLogin?'Admin email':'Email address','email','email',isMasterLogin?'admin@example.com':'you@example.com')}${field('Password','password','password',isSignup?'At least 8 characters':'Enter your password')}<div class="auth-options"><label><input type="checkbox"><span>Keep me signed in</span></label>${isSignup?'<span>One account, role-based access</span>':'<a href="#forgot">Forgot password?</a>'}</div><button class="public-button auth-submit" type="submit">${isSignup?'Create account':`Continue to ${roleTitle}`} <span>↗</span></button><div class="auth-feedback" aria-live="polite" hidden></div></form><div class="auth-divider"><span>OR CONTINUE WITH</span></div><button type="button" class="social-signin" data-social-demo>${icon('arrow',15)} Continue with Google</button><p class="auth-demo-note">${icon('lock',12)} Client and freelancer workspaces share this account entry.</p><div class="auth-switch-role"><span>Workspace access follows your account role.</span><div><span>${roleDescription}</span></div></div></div><footer class="auth-panel__foot"><span>SECURE BY DESIGN <i>·</i> HUMAN BY DEFAULT</span><span>© VIBORA 2026</span></footer></section></main>`;
+  const field=(label,name,type='text',placeholder='')=>`<label class="auth-field"><span>${label}</span><input name="${name}" type="${type}" placeholder="${placeholder}" required ${name==='password'?`minlength="${isSignup?'12':'1'}" maxlength="256"`:''} autocomplete="${name==='email'?'email':name==='password'?(isSignup?'new-password':'current-password'):name==='name'?'name':'organization'}"></label>`;
+  app.innerHTML=`<main class="auth-page"><section class="auth-visual"><div class="auth-visual__wash"></div><header>${wordmark}<a href="/" class="back-home">${icon('chevron',14)} <span>Back to Vibora</span></a></header><div class="auth-story"><span class="public-kicker"><i></i> ONE VIBORA ACCOUNT · THE RIGHT ACCESS</span><div class="auth-symbol">✳<span>V</span></div><h1>Work moves<br>better <em>together.</em></h1><p>One account for clients and independent talent, with a workspace shaped around your role.</p><div class="auth-story__quote"><span>“</span><p>Good work deserves a place that takes it seriously.</p><small>THE VIBORA PRINCIPLE</small></div></div><div class="auth-visual__foot"><span>01 — PEOPLE FIRST</span><span>VIBORA WORKSPACE · 2026</span></div></section><section class="auth-panel"><div class="auth-panel__top"><span>✳ &nbsp; ${isSignup?'Create a Vibora account':'Vibora account'}</span><a href="${isSignup?'/login':'/signup'}">${isSignup?'Already have an account?':'New to Vibora?'} <b>${isSignup?'Sign in':'Create account'}</b></a></div><div class="auth-form-wrap"><div class="auth-form-heading"><span class="public-kicker">${isSignup?'YOUR NEXT CHAPTER':'ONE ACCOUNT · DIFFERENT WORKSPACES'}</span><h2>${isSignup?'Create your account':'Welcome back'}<i>.</i></h2><p>${isSignup?'Choose how you’ll use Vibora. You can explore a different workspace after signing in.':'Sign in once. Your role determines which workspace and tools you can access.'}</p></div><div class="auth-role-picker" role="group" aria-label="Choose account type" ${isMasterLogin?'hidden':''}><button type="button" data-account-role="client" class="${role==='client'?'is-active':''}">I’m hiring</button><button type="button" data-account-role="freelancer" class="${role==='freelancer'?'is-active':''}">I’m a freelancer</button></div><form class="auth-form" id="auth-form" data-role="${role}" data-mode="${isSignup?'signup':'login'}">${isSignup?field('Your name','name','text','e.g. Alex Morgan'):''}${isSignup&&role==='freelancer'?field('Studio or workspace name','workspace','text','e.g. North Studio'):''}${field(isMasterLogin?'Admin email':'Email address','email','email',isMasterLogin?'admin@example.com':'you@example.com')}${field('Password','password','password',isSignup?'At least 12 characters':'Enter your password')}<div class="auth-options"><label><input type="checkbox"><span>Keep me signed in</span></label>${isSignup?'<span>One account, role-based access</span>':'<a href="#forgot">Forgot password?</a>'}</div><button class="public-button auth-submit" type="submit">${isSignup?'Create account':`Continue to ${roleTitle}`} <span>↗</span></button><div class="auth-feedback" aria-live="polite" hidden></div></form><div class="auth-divider"><span>OR CONTINUE WITH</span></div><button type="button" class="social-signin" data-social-demo>${icon('arrow',15)} Continue with Google</button><p class="auth-demo-note">${icon('lock',12)} Client and freelancer workspaces share this account entry.</p><div class="auth-switch-role"><span>Workspace access follows your account role.</span><div><span>${roleDescription}</span></div></div></div><footer class="auth-panel__foot"><span>SECURE BY DESIGN <i>·</i> HUMAN BY DEFAULT</span><span>© VIBORA 2026</span></footer></section></main>`;
+  app.querySelector('.auth-divider')?.remove();
+  app.querySelector('.social-signin')?.remove();
+  app.querySelector('.auth-demo-note')?.remove();
+  app.querySelector('.auth-options label')?.remove();
   document.querySelectorAll('[data-account-role]').forEach(button=>button.addEventListener('click',()=>{
     const selected=button.dataset.accountRole;
     const params=new URLSearchParams(search); params.set('role',selected);
@@ -881,6 +1062,31 @@ function setupPublicInteractions() {
   document.querySelectorAll('[data-deck-index]').forEach((button)=>button.addEventListener('click',()=>updateDeck(Number(button.dataset.deckIndex))));
   const cardStage=document.querySelector('.deck-cards'); let startX=0; cardStage?.addEventListener('touchstart',(e)=>startX=e.touches[0].clientX,{passive:true}); cardStage?.addEventListener('touchend',(e)=>{const dx=e.changedTouches[0].clientX-startX;if(Math.abs(dx)>45)updateDeck(activeCard+(dx<0?1:-1));},{passive:true});
   document.querySelectorAll('[data-social-demo]').forEach((button)=>button.addEventListener('click',()=>{const feedback=document.querySelector('.auth-feedback');feedback.hidden=false;feedback.textContent='Google sign-in is not enabled yet. Use email, or enable the Google provider in Supabase.';}));
+  document.querySelector('.auth-options a[href="#forgot"]')?.addEventListener('click', (event) => {
+    event.preventDefault();
+    openModal('Reset your password', '<form id="password-reset-request" class="admin-password-form"><p class="admin-password-intro">We will send a single-use recovery link if an account exists for that email address.</p><label>Email address<input name="email" type="email" autocomplete="email" required class="modal__input" placeholder="you@example.com"></label><div class="admin-password-feedback" aria-live="polite" hidden></div><button class="button button--primary" type="submit">Send recovery link <span>↗</span></button></form>');
+    const form = modalLayer.querySelector('#password-reset-request');
+    form?.addEventListener('submit', async (submitEvent) => {
+      submitEvent.preventDefault();
+      const email = String(new FormData(form).get('email') || '').trim().toLowerCase();
+      const feedback = form.querySelector('.admin-password-feedback');
+      const button = form.querySelector('[type="submit"]');
+      button.disabled = true;
+      try {
+        if (!supabase) throw new Error('');
+        const role = new URLSearchParams(getRouteUrl().search).get('role') === 'master-admin' ? 'master-admin' : 'client';
+        const { error } = await supabase.auth.resetPasswordForEmail(email, { redirectTo: new URL('/reset-password?role=' + role, location.origin).toString() });
+        if (error) throw error;
+      } catch {
+        // Keep the response generic so the form cannot reveal whether an account exists.
+      }
+      feedback.hidden = false;
+      feedback.classList.remove('is-error');
+      feedback.textContent = 'If an account exists for that address, a single-use recovery link is on its way.';
+      button.disabled = true;
+      button.textContent = 'Email requested';
+    });
+  });
   document.querySelector('#auth-form')?.addEventListener('submit', async (event) => {
     event.preventDefault();
     const form = event.currentTarget;
@@ -904,6 +1110,7 @@ function setupPublicInteractions() {
     submit.disabled = true;
     try {
       if (form.dataset.mode === 'signup') {
+        await assertPasswordNotBreached(password);
         const { data: result, error } = await supabase.auth.signUp({
           email,
           password,
@@ -935,7 +1142,9 @@ function setupPublicInteractions() {
       let user = result.user;
       if (role === 'master-admin') {
         try {
-          user = await bootstrapMasterAdmin(result.session);
+          await enforceMasterAdminMfa();
+          const { data: verifiedSession } = await supabase.auth.getSession();
+          user = await bootstrapMasterAdmin(verifiedSession.session);
         } catch (bootstrapError) {
           await supabase.auth.signOut();
           showFeedback(bootstrapError?.message || 'This account does not have master administrator access.', true);
@@ -943,6 +1152,8 @@ function setupPublicInteractions() {
         }
         masterPreviewAuthenticated = true;
         sessionStorage.setItem(masterAdminTabKey, '1');
+        sessionStorage.setItem(masterAdminStartedKey, String(Date.now()));
+        sessionStorage.setItem(masterAdminActivityKey, String(Date.now()));
         adminDirectoryStatus = 'idle';
         adminDirectoryError = '';
         sessionStorage.setItem('vibora:account', JSON.stringify({ name: user.user_metadata?.display_name || 'Vibora admin', email: user.email || email, role }));
@@ -968,17 +1179,132 @@ function setupPublicInteractions() {
   });
   const observer = new IntersectionObserver((entries)=>entries.forEach((entry)=>{if(entry.isIntersecting){entry.target.classList.add('is-revealed');observer.unobserve(entry.target);}}),{threshold:.02}); document.querySelectorAll('.public-intro,.deck-section,.closing-cta').forEach((el)=>observer.observe(el));
 }
-let masterPreviewAuthenticated = false;
-const configuredMasterAdminEmail = String(import.meta.env.VITE_MASTER_ADMIN_EMAIL || '').trim().toLowerCase();
-const masterAdminTabKey = 'vibora:masterAdminTab';
-function matchesConfiguredMasterEmail(user) {
-  return Boolean(configuredMasterAdminEmail && user?.email?.trim().toLowerCase() === configuredMasterAdminEmail);
+
+let premiumInteractionController = null;
+let premiumRevealObserver = null;
+function renderPremiumInteractions(root = app) {
+  premiumInteractionController?.abort();
+  premiumRevealObserver?.disconnect();
+  document.querySelector('#vibora-cursor')?.remove();
+  document.body.classList.remove('has-premium-cursor');
+  if (!root) return;
+  premiumInteractionController = new AbortController();
+  const { signal } = premiumInteractionController;
+  const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const desktopPointer = matchMedia('(hover: hover) and (pointer: fine)').matches;
+
+  root.querySelectorAll('a, button, [role="button"], .talent-card').forEach((element) => {
+    element.dataset.touchFx = 'true';
+  });
+
+  if (desktopPointer && !reducedMotion) {
+    const cursor = document.createElement('div');
+    cursor.id = 'vibora-cursor';
+    cursor.className = 'vibora-cursor';
+    cursor.setAttribute('aria-hidden', 'true');
+    cursor.innerHTML = '<span class="vibora-cursor__label"></span>';
+    document.body.append(cursor);
+    document.body.classList.add('has-premium-cursor');
+    const label = cursor.querySelector('.vibora-cursor__label');
+    let targetX = -100;
+    let targetY = -100;
+    let currentX = targetX;
+    let currentY = targetY;
+    let frame = 0;
+    const moveCursor = () => {
+      currentX += (targetX - currentX) * .22;
+      currentY += (targetY - currentY) * .22;
+      cursor.style.transform = 'translate3d(' + currentX + 'px,' + currentY + 'px,0) translate(-50%,-50%)';
+      if (Math.abs(targetX - currentX) > .25 || Math.abs(targetY - currentY) > .25) frame = requestAnimationFrame(moveCursor);
+      else frame = 0;
+    };
+    document.addEventListener('pointermove', (event) => {
+      if (event.pointerType !== 'mouse') return;
+      targetX = event.clientX;
+      targetY = event.clientY;
+      cursor.classList.add('is-visible');
+      if (!frame) frame = requestAnimationFrame(moveCursor);
+    }, { signal, passive: true });
+    document.addEventListener('pointerover', (event) => {
+      if (event.pointerType !== 'mouse') return;
+      const target = event.target.closest('a, button, [role="button"], .talent-card');
+      cursor.classList.toggle('is-interactive', Boolean(target));
+      label.textContent = target?.matches('[data-admin-profile], [data-public-profile], .talent-card') ? 'VIEW' : target ? 'OPEN' : '';
+    }, { signal, passive: true });
+    document.addEventListener('pointerout', (event) => {
+      if (event.pointerType !== 'mouse') return;
+      if (!event.relatedTarget) cursor.classList.remove('is-visible', 'is-interactive');
+    }, { signal, passive: true });
+    window.addEventListener('blur', () => cursor.classList.remove('is-visible'), { signal });
+
+    root.querySelectorAll('.talent-card--live, .admin-launch-empty, .admin-launch-snapshot article, .launch-product-glass').forEach((element) => {
+      element.addEventListener('pointermove', (event) => {
+        if (event.pointerType !== 'mouse') return;
+        const bounds = element.getBoundingClientRect();
+        const x = Math.max(0, Math.min(1, (event.clientX - bounds.left) / bounds.width));
+        const y = Math.max(0, Math.min(1, (event.clientY - bounds.top) / bounds.height));
+        element.style.setProperty('--tilt-x', ((.5 - y) * 4.5).toFixed(2) + 'deg');
+        element.style.setProperty('--tilt-y', ((x - .5) * 6).toFixed(2) + 'deg');
+        element.style.setProperty('--shine-x', (x * 100).toFixed(1) + '%');
+        element.style.setProperty('--shine-y', (y * 100).toFixed(1) + '%');
+      }, { signal, passive: true });
+      element.addEventListener('pointerleave', () => {
+        element.style.setProperty('--tilt-x', '0deg');
+        element.style.setProperty('--tilt-y', '0deg');
+      }, { signal, passive: true });
+    });
+  }
+
+  let activeTouchTarget = null;
+  document.addEventListener('pointerdown', (event) => {
+    if (event.pointerType !== 'touch') return;
+    activeTouchTarget = event.target.closest('[data-touch-fx="true"]');
+    if (!activeTouchTarget) return;
+    const bounds = activeTouchTarget.getBoundingClientRect();
+    activeTouchTarget.style.setProperty('--touch-x', (event.clientX - bounds.left) + 'px');
+    activeTouchTarget.style.setProperty('--touch-y', (event.clientY - bounds.top) + 'px');
+    activeTouchTarget.classList.add('is-touching');
+  }, { signal, capture: true, passive: true });
+  const clearTouch = () => {
+    const target = activeTouchTarget;
+    activeTouchTarget = null;
+    if (target) window.setTimeout(() => target.classList.remove('is-touching'), 260);
+  };
+  document.addEventListener('pointerup', clearTouch, { signal, capture: true, passive: true });
+  document.addEventListener('pointercancel', clearTouch, { signal, capture: true, passive: true });
+
+  const revealTargets = root.querySelectorAll('.public-intro, .deck-section, .closing-cta, .talent-section, .marketplace-how, .admin-page-title, .admin-launch-snapshot, .admin-overview-grid > .admin-panel, .admin-launch-empty');
+  if (reducedMotion || !('IntersectionObserver' in window)) {
+    revealTargets.forEach((element) => element.classList.add('is-premium-visible'));
+    return;
+  }
+  premiumRevealObserver = new IntersectionObserver((entries, observer) => {
+    entries.forEach((entry) => {
+      if (!entry.isIntersecting) return;
+      entry.target.classList.add('is-premium-visible');
+      observer.unobserve(entry.target);
+    });
+  }, { threshold: .08, rootMargin: '0px 0px -7% 0px' });
+  revealTargets.forEach((element, index) => {
+    element.classList.add('is-premium-reveal');
+    element.style.setProperty('--reveal-order', String(index % 5));
+    premiumRevealObserver.observe(element);
+  });
 }
+
+let masterPreviewAuthenticated = false;
+const masterAdminTabKey = 'vibora:masterAdminTab';
+const masterAdminStartedKey = 'vibora:masterAdminStartedAt';
+const masterAdminActivityKey = 'vibora:masterAdminActivityAt';
+const masterAdminIdleLimit = 15 * 60 * 1000;
+const masterAdminAbsoluteLimit = 8 * 60 * 60 * 1000;
 function lockMasterAdminSession(redirect = false) {
   const hadMasterSession = masterPreviewAuthenticated || sessionStorage.getItem(masterAdminTabKey) === '1';
   if (!hadMasterSession) return;
   masterPreviewAuthenticated = false;
   sessionStorage.removeItem(masterAdminTabKey);
+  sessionStorage.removeItem(masterAdminStartedKey);
+  sessionStorage.removeItem(masterAdminActivityKey);
   sessionStorage.removeItem('vibora:account');
   adminDirectoryAccounts = [];
   adminDirectoryStatus = 'idle';
@@ -986,20 +1312,113 @@ function lockMasterAdminSession(redirect = false) {
   if (hadMasterSession && supabase) void supabase.auth.signOut({ scope: 'local' }).catch(() => {});
   if (redirect && getRouteUrl().pathname === '/admin') navigateTo('/login?role=master-admin', true);
 }
+function recordMasterAdminActivity() {
+  if (masterPreviewAuthenticated && getRouteUrl().pathname === '/admin') {
+    sessionStorage.setItem(masterAdminActivityKey, String(Date.now()));
+  }
+}
+['pointerdown', 'keydown', 'touchstart'].forEach((eventName) => window.addEventListener(eventName, recordMasterAdminActivity, { passive: true }));
+window.setInterval(() => {
+  if (!masterPreviewAuthenticated || getRouteUrl().pathname !== '/admin') return;
+  const started = Number(sessionStorage.getItem(masterAdminStartedKey));
+  const activity = Number(sessionStorage.getItem(masterAdminActivityKey));
+  const now = Date.now();
+  if (!started || !activity || now - started > masterAdminAbsoluteLimit || now - activity > masterAdminIdleLimit) {
+    lockMasterAdminSession(true);
+  }
+}, 30000);
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'hidden') lockMasterAdminSession(false);
   else if (getRouteUrl().pathname === '/admin' && !masterPreviewAuthenticated) navigateTo('/login?role=master-admin', true);
 });
 window.addEventListener('pagehide', () => lockMasterAdminSession(false));
+
+function promptForMasterTotp({ factorId, challengeId, enrollment }) {
+  return new Promise((resolve, reject) => {
+    let settled = false;
+    const setup = enrollment?.totp;
+    const qr = typeof setup?.qr_code === 'string'
+      ? `data:image/svg+xml;charset=utf-8,${encodeURIComponent(setup.qr_code)}`
+      : '';
+    const enrollmentMarkup = setup
+      ? `<div class="mfa-enrollment"><img src="${qr}" alt="Authenticator setup QR code"><div><b>Scan this with an authenticator app</b><p>If you’re setting this up on the same phone, choose “enter setup key manually” and use this key:</p><code>${escapeAdminHtml(setup.secret)}</code></div></div>`
+      : '<p class="mfa-copy">Enter the current six-digit code from your authenticator app.</p>';
+    openModal(setup ? 'Secure your master account' : 'Verify master access', `<form id="master-mfa-form" class="master-mfa-form"><span class="mfa-shield">${icon('lock',18)}</span><p class="mfa-copy">${setup ? 'Master access now requires a second step each time you sign in.' : 'Enter the current code from your authenticator app to continue.'}</p>${setup ? enrollmentMarkup : ''}<label for="master-mfa-code">6-digit verification code</label><input id="master-mfa-code" name="code" type="text" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" minlength="6" maxlength="6" required class="modal__input" placeholder="000000"><p class="master-mfa-feedback" role="alert" aria-live="polite" hidden></p><div class="modal-actions"><button type="button" class="button button--quiet" data-mfa-cancel>Cancel and sign out</button><button class="button button--primary" type="submit">Verify securely ${icon('arrow',14)}</button></div></form>`, true);
+    const form = modalLayer.querySelector('#master-mfa-form');
+    const input = form?.querySelector('[name="code"]');
+    const feedback = form?.querySelector('.master-mfa-feedback');
+    const submit = form?.querySelector('[type="submit"]');
+    const finish = (error) => {
+      if (settled) return;
+      settled = true;
+      pendingMasterMfaReject = null;
+      closeModal();
+      if (error) reject(error);
+      else resolve();
+    };
+    pendingMasterMfaReject = finish;
+    form?.querySelector('[data-mfa-cancel]')?.addEventListener('click', () => finish(new Error('Master verification was cancelled.')));
+    form?.addEventListener('submit', async (event) => {
+      event.preventDefault();
+      const code = String(new FormData(form).get('code') || '').trim();
+      if (!/^\d{6}$/.test(code)) {
+        feedback.hidden = false;
+        feedback.textContent = 'Enter all six digits from your authenticator app.';
+        return;
+      }
+      submit.disabled = true;
+      submit.textContent = 'Checking code…';
+      try {
+        const { error } = await supabase.auth.mfa.verify({ factorId, challengeId, code });
+        if (error) throw error;
+        const { data: assurance, error: assuranceError } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
+        if (assuranceError || assurance?.currentLevel !== 'aal2') throw new Error('The second factor was not confirmed.');
+        finish();
+      } catch {
+        if (!settled) {
+          feedback.hidden = false;
+          feedback.textContent = 'That code could not be verified. Check your authenticator and try again.';
+          submit.disabled = false;
+          submit.innerHTML = `Verify securely ${icon('arrow',14)}`;
+          input.value = '';
+          input.focus();
+        }
+      }
+    });
+    input?.focus();
+  });
+}
+
+async function enforceMasterAdminMfa() {
+  if (!supabase) throw new Error('Supabase authentication is unavailable.');
+  const { data: assurance, error: assuranceError } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
+  if (assuranceError) throw new Error('Master multi-factor verification is unavailable.');
+  if (assurance?.currentLevel === 'aal2') return;
+
+  const { data: factorList, error: factorError } = await supabase.auth.mfa.listFactors();
+  if (factorError) throw new Error('Master multi-factor verification is unavailable.');
+  let factor = factorList?.totp?.find((entry) => entry.status === 'verified');
+  let enrollment = null;
+  if (!factor) {
+    for (const pending of factorList?.totp || []) {
+      if (pending.status !== 'verified') await supabase.auth.mfa.unenroll({ factorId: pending.id });
+    }
+    const { data, error } = await supabase.auth.mfa.enroll({ factorType: 'totp', friendlyName: 'Vibora Master Admin' });
+    if (error || !data?.id || !data?.totp?.secret) {
+      throw new Error('TOTP setup is not enabled for this Supabase project. Enable authenticator MFA in Supabase, then sign in again.');
+    }
+    factor = { id: data.id };
+    enrollment = data.totp;
+  }
+
+  const { data: challenge, error: challengeError } = await supabase.auth.mfa.challenge({ factorId: factor.id });
+  if (challengeError || !challenge?.id) throw new Error('A master verification code could not be requested. Try again.');
+  await promptForMasterTotp({ factorId: factor.id, challengeId: challenge.id, enrollment });
+}
+
 async function bootstrapMasterAdmin(session) {
   if (!supabase || !session?.access_token) {
     throw new Error('Supabase sign-in is not ready. Check the VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY deployment variables.');
-  }
-  if (!configuredMasterAdminEmail) {
-    throw new Error('VITE_MASTER_ADMIN_EMAIL is missing. Add it to Vercel for Production and redeploy.');
-  }
-  if (!matchesConfiguredMasterEmail(session.user)) {
-    throw new Error('This email is not the configured master administrator.');
   }
   const response = await fetch('/api/admin-bootstrap', {
     method: 'POST',
@@ -1011,7 +1430,7 @@ async function bootstrapMasterAdmin(session) {
   }
   const { data, error } = await supabase.auth.refreshSession();
   const refreshedUser = data.session?.user;
-  if (error || !refreshedUser || refreshedUser.app_metadata?.role !== 'master_admin' || !matchesConfiguredMasterEmail(refreshedUser)) {
+  if (error || !refreshedUser || refreshedUser.app_metadata?.role !== 'master_admin') {
     throw new Error('Admin access could not be refreshed. Sign in again.');
   }
   return refreshedUser;
@@ -1044,6 +1463,7 @@ function renderCurrentRoute() {
   const { pathname } = getRouteUrl();
   if (masterPreviewAuthenticated && pathname !== '/admin') lockMasterAdminSession(false);
   if (pathname.startsWith('/auth/')) renderAuthPage();
+  else if (pathname === '/reset-password') renderPasswordReset();
   else if (pathname === '/admin') {
     if (masterPreviewAuthenticated) renderAdminDashboard();
     else navigateTo('/login?role=master-admin', true);
@@ -1067,11 +1487,17 @@ async function hydrateSupabaseSession() {
   const { data } = await supabase.auth.getSession();
   const user = data.session?.user;
   if (!user) return;
-  const isMasterAdmin = matchesConfiguredMasterEmail(user) && user.app_metadata?.role === 'master_admin';
-  if (isMasterAdmin) {
-    if (sessionStorage.getItem(masterAdminTabKey) !== '1') {
+  const isMasterAdmin = user.app_metadata?.role === 'master_admin';
+  if (isMasterAdmin && getRouteUrl().pathname !== '/reset-password') {
+    const started = Number(sessionStorage.getItem(masterAdminStartedKey));
+    const activity = Number(sessionStorage.getItem(masterAdminActivityKey));
+    if (sessionStorage.getItem(masterAdminTabKey) !== '1' || !started || !activity
+      || Date.now() - started > masterAdminAbsoluteLimit || Date.now() - activity > masterAdminIdleLimit) {
       await supabase.auth.signOut({ scope: 'local' });
       sessionStorage.removeItem('vibora:account');
+      sessionStorage.removeItem(masterAdminTabKey);
+      sessionStorage.removeItem(masterAdminStartedKey);
+      sessionStorage.removeItem(masterAdminActivityKey);
       return;
     }
     masterPreviewAuthenticated = true;

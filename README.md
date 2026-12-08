@@ -1,43 +1,44 @@
-# Vibora Workspace
+# Vibora
 
-Responsive marketplace and freelancer-management workspace prototype for Vibora Shield and Vibora Copilot.
+Vibora is a responsive early-access marketplace and freelancer workspace. It is opening with no sample accounts, fabricated reviews, projects, or earnings. The public directory only displays real freelancer profiles after email confirmation and master-admin approval.
 
 ## Run locally
 
-Requires Node.js 20+.
+Requires Node.js 22.12 or newer and pnpm 10.
 
 ```sh
-pnpm install
+pnpm install --frozen-lockfile
 pnpm dev
 ```
 
-Open [http://localhost:5173](http://localhost:5173). Build the static UI with `pnpm build`.
+Open `http://localhost:5173`. Build the Vercel output with `pnpm build`; Vercel serves the generated `dist` directory and rewrites app routes such as `/admin` to the SPA entry point.
 
-## Vercel, Supabase, and MongoDB setup
+## Configure Supabase and Vercel
 
-1. Create a Supabase project and run [`supabase/schema.sql`](supabase/schema.sql) in its SQL Editor.
-2. Set `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`, and `VITE_MASTER_ADMIN_EMAIL` for the Vite build. Set the matching server variables `SUPABASE_URL` and `SUPABASE_ANON_KEY` for the Vercel Functions.
-3. Add `MONGODB_URI` and `MONGODB_DATABASE` as server-only Vercel environment variables. The analytics function stores only successful sign-up/sign-in event counts, workspace role, and timestamp; it never stores email addresses or passwords.
-4. Set server-only `MASTER_ADMIN_EMAIL` and `SUPABASE_SERVICE_ROLE_KEY` in Vercel. Use the legacy `service_role` key for the admin bootstrap function if your project returns `Invalid API key` with a new `sb_secret_` key. Never add this key to Vite variables, GitHub, or a public `.env` file.
-5. Import `narvexco/vibora` into Vercel, use the repository root, `pnpm build`, and `dist`. Add the variables above in Vercel for Production and Preview. Set the Supabase Auth Site URL and allowed redirect URLs to the deployed Vercel domain.
+1. Create a Supabase project and run [`supabase/schema.sql`](supabase/schema.sql) in its SQL Editor. It creates an owner-only profile table with row-level security.
+2. In Vercel, set browser-safe `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` for Production. The public key is expected to be the Supabase publishable/anon key.
+3. Set server-only `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, and `MASTER_ADMIN_EMAIL`. Never add the service-role key or owner email to a `VITE_` variable, GitHub, or the browser bundle.
+4. Add `MONGODB_URI` and `MONGODB_DATABASE` only if you want aggregate sign-in/sign-up event counts. MongoDB is optional; the core site and master freelancer directory do not use it.
+5. In Supabase Auth, configure the production Site URL and allowed redirect URLs, enable email confirmation and TOTP, set minimum password length to 12, and enable leaked-password protection if available on your plan. Configure SMTP for real signup and recovery email delivery.
+6. Add the same environment variables to the required Vercel environments and redeploy. Keep the service-role key server-only and rotate any credential that has been exposed.
 
-For local setup, copy `.env.example` to `.env.local` and add only the two `VITE_` Supabase values. Server-only credentials belong in the Vercel project settings. Vercel’s Vite SPA rewrite is configured in [`vercel.json`](vercel.json).
+For local UI work, copy `.env.example` to `.env.local` and fill only the public `VITE_` values. Server-only credentials should stay in Vercel settings.
 
-## Master admin access
+## Accounts and administration
 
-Open the deployed site at `/admin` (for example, `https://vibora-psi.vercel.app/admin`). When signed out, this route opens the master-admin sign-in form. Only the email in `MASTER_ADMIN_EMAIL` can be bootstrapped into `app_metadata.role = master_admin` after signing in; regular client and freelancer accounts cannot self-grant admin access. After changing the app or Vercel environment variables, wait for the new production deployment to finish before opening the route.
+- Clients and freelancers use the same sign-in/sign-up flow with role-specific workspaces.
+- `/admin` is the only master-admin route. It requires the configured owner email, a server-assigned Supabase `app_metadata` role, and a verified TOTP second factor. New freelancers enter review and do not appear publicly until approved.
+- The master directory supports viewing profiles, approving, pausing, freezing, removing, reactivating, changing plan metadata, and permanently deleting freelancer accounts. Destructive deletion requires confirmation.
+- Master sessions use tab-scoped session state, lock on page hide/exit, and expire after 15 minutes idle or 8 hours absolute. The master admin can change their own password from the dashboard after re-authentication and MFA.
+- Project activity, payouts, revenue, client ratings, and complaints are not connected to a production ledger yet. The admin UI says so and does not fabricate these records.
 
-## Included in this prototype
+## Security and checks
 
-- Responsive freelancer dashboard, lead inbox, project milestones, Shield overview, Copilot review, payment ledger, analytics, and rate-card settings.
-- Lead actions draft accept, counter, follow-up, and decline responses. The freelancer must review all generated drafts.
-- The project workspace demonstrates a funded milestone allowing work to start and an unfunded project staying locked.
-- Client intake advances one question at a time and creates an editable demo requirement summary.
-- Chat input flags likely contact details and direct-payment language with a safety reminder.
-- Demo decisions and rate-card edits persist in this browser's local storage. Use **Reset demo workspace** in Settings to clear them.
+Read [`SECURITY.md`](SECURITY.md) for the STRIDE threat model, implemented controls, limitations, and deployment hardening checklist. The GitHub Actions workflows run the security-policy tests, dependency audit, build, Semgrep, Gitleaks, and a scheduled/manual passive ZAP scan. Dependabot checks npm packages and GitHub Actions.
 
-## Product boundary
+```sh
+pnpm test:security
+pnpm build
+```
 
-This repo contains a Vite front end and a separate legacy BriefReady FastAPI demo. Supabase Auth and row-level security cover account sign-in and private profile rows; MongoDB covers aggregate authentication events only. Project workspaces, freelancer directory records, and some admin controls still use sample data or browser-local state. No real payment is created, held, released, or refunded. The app is not yet connected to a licensed escrow/split-payment provider, Claude, or a production project ledger. The legacy `backend/` directory is not wired to these Vibora screens.
-
-Supabase provides real email/password authentication once configured. User profiles are private under row-level security. MongoDB analytics is server-side and requires a Vercel Function environment. The freelancer directory, project workspace, admin account controls, and financial figures still contain sample data or browser-local prototype state; they are not a complete multi-user SaaS backend. Do not treat demo project values as live business records, and do not enable real payments until server-side authorization, payment-provider webhooks, idempotency, ledger constraints, audit events, dispute handling, and privacy controls have been implemented.
+The app uses hosted Supabase Auth and browser-held bearer sessions, so this repository does not claim ASVS certification. In particular, password hashing, global rate limits, durable audit history, passkeys/recovery codes, and payment authorization require platform configuration or further backend work. Do not treat the app as a payment or escrow service.
