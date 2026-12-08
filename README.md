@@ -21,6 +21,9 @@ Open `http://localhost:5173`. Build the Vercel output with `pnpm build`; Vercel 
 4. Add `MONGODB_URI` and `MONGODB_DATABASE` only if you want aggregate sign-in/sign-up event counts. MongoDB is optional; the core site and master freelancer directory do not use it.
 5. In Supabase Auth, configure the production Site URL and allowed redirect URLs, enable email confirmation and TOTP, set minimum password length to 12, and enable leaked-password protection if available on your plan. Configure SMTP for real signup and recovery email delivery.
 6. Add the same environment variables to the required Vercel environments and redeploy. Keep the service-role key server-only and rotate any credential that has been exposed.
+7. To enable Google sign-in, create a Google OAuth web client in Google Cloud. Set its authorized redirect URI to `https://<project-ref>.supabase.co/auth/v1/callback` (use the callback shown in Supabase), and add your deployed site origin plus `http://localhost:5173` to authorized JavaScript origins. In Supabase Authentication → Sign In / Providers → Google, enable the provider and enter the Google client ID and client secret. In Supabase URL Configuration, allow `https://www.vibora.in/auth/callback`, `https://vibora-psi.vercel.app/auth/callback`, and `http://localhost:5173/auth/callback`. Keep the Google client secret in Supabase only, never in Vercel frontend variables or GitHub.
+
+The sign-in screen now starts the Google OAuth flow and returns through `/auth/callback`. Workspace selection is limited to client or freelancer; the master-admin role is never offered through public signup or Google sign-in.
 
 For local UI work, copy `.env.example` to `.env.local` and fill only the public `VITE_` values. Server-only credentials should stay in Vercel settings.
 

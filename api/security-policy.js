@@ -31,6 +31,10 @@ export function isApprovedPublicFreelancer(profile, user) {
     && user?.app_metadata?.vibora_account_status === 'Active';
 }
 
+export function parseWorkspaceRole(value) {
+  return value === 'client' || value === 'freelancer' ? value : '';
+}
+
 export function parseFreelancerMutation(body) {
   if (!body || typeof body !== 'object' || Array.isArray(body)) return { error: 'Choose a supported account change.' };
   if (Object.keys(body).some((key) => !['id', 'action', 'plan'].includes(key))) return { error: 'Choose a supported account change.' };

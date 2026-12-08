@@ -6,6 +6,7 @@ import {
   getClientAddress,
   hasMasterAdminAssurance,
   isApprovedPublicFreelancer,
+  parseWorkspaceRole,
   isConfiguredMasterAdmin,
   parseFreelancerMutation,
   requestBodyIsWithinLimit,
@@ -58,6 +59,13 @@ test('only confirmed, approved freelancer profiles are exposed publicly', () => 
   assert.equal(isApprovedPublicFreelancer({ role: 'client' }, confirmedAndApproved), false);
   assert.equal(isApprovedPublicFreelancer(profile, { ...confirmedAndApproved, email_confirmed_at: null }), false);
   assert.equal(isApprovedPublicFreelancer(profile, { ...confirmedAndApproved, app_metadata: { vibora_account_status: 'Review' } }), false);
+});
+
+test('OAuth workspace selection only accepts client and freelancer roles', () => {
+  assert.equal(parseWorkspaceRole('client'), 'client');
+  assert.equal(parseWorkspaceRole('freelancer'), 'freelancer');
+  assert.equal(parseWorkspaceRole('master_admin'), '');
+  assert.equal(parseWorkspaceRole({ role: 'freelancer' }), '');
 });
 
 test('account mutation payload size is capped', () => {

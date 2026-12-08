@@ -304,14 +304,14 @@ const authRoles = {
 const wordmark = '<a class="public-brand" href="/"><span class="brand__mark"><i></i><i></i><i></i></span><span>vibora<span class="brand__dot">.</span></span></a>';
 function renderLanding() {
   document.title = 'Vibora — Make independent work feel effortless';
-  app.innerHTML = `<div class="public-site"><header class="public-nav">${wordmark}<nav aria-label="Main navigation"><a href="#platform">Platform</a><a href="#appledeck">AppleDeck</a><a href="#safety">Shield</a></nav><div class="public-nav__actions"><a class="public-login" href="/login">Sign in</a><a class="public-button public-button--small" href="/signup?role=client">Get started <span>↗</span></a></div></header>
-    <main><section class="public-hero" id="platform"><div class="hero-grain"></div><div class="hero-copy"><span class="public-kicker"><i></i> THE WORKSPACE FOR INDEPENDENT WORK</span><h1>Make room<br>for <em>great work.</em></h1><p>Meet the right people. Make the scope clear. Keep every important detail clear from first hello to final handoff.</p><div class="hero-actions"><a class="public-button" href="/signup?role=client">Find your people <span>↗</span></a><a class="hero-text-link" href="/signup?role=freelancer">Build your freelance practice <span>→</span></a></div><div class="hero-proof"><div class="proof-avatars"><i>J</i><i>M</i><i>A</i><b>+</b></div><span><b>Independent by nature.</b><br>Better together by design.</span><span class="proof-separator"></span><span class="proof-secure">${icon('shield',15)} Clear work, at every step</span></div></div>
+  app.innerHTML = `<div class="public-site"><header class="public-nav">${wordmark}<nav aria-label="Main navigation"><a href="#platform">Platform</a><a href="#appledeck">AppleDeck</a><a href="#safety">How it works</a></nav><div class="public-nav__actions"><a class="public-login" href="/login">Sign in</a><a class="public-button public-button--small" href="/marketplace">Browse talent <span>↗</span></a></div></header>
+    <main><section class="public-hero" id="platform"><div class="hero-grain"></div><div class="hero-copy"><span class="public-kicker"><i></i> THE WORKSPACE FOR INDEPENDENT WORK</span><h1>Make room<br>for <em>great work.</em></h1><p>Explore independent talent freely. Create an account only when you’re ready to start a conversation.</p><div class="hero-actions"><a class="public-button" href="/marketplace">Browse freelancers <span>↗</span></a><a class="hero-text-link" href="/signup?role=freelancer">Build your freelance practice <span>→</span></a></div><div class="hero-proof"><div class="proof-avatars"><i>J</i><i>M</i><i>A</i><b>+</b></div><span><b>Independent by nature.</b><br>Better together by design.</span><span class="proof-separator"></span><span class="proof-secure">${icon('shield',15)} Clear work, at every step</span></div></div>
     <div class="hero-product" aria-label="Vibora first cohort preview"></div>
     <div class="hero-bottomline"><span>BUILT FOR THE PEOPLE WHO MAKE THINGS HAPPEN</span><span>INDEPENDENT TALENT <i>✳</i> THOUGHTFUL CLIENTS <i>✳</i> BETTER PROJECTS</span></div></section>
     <section class="public-intro" id="safety"><p class="public-kicker">A BETTER WAY TO WORK, TOGETHER</p><h2>Less chasing.<br><em>More making.</em></h2><p class="intro-aside">Vibora brings trust, clear agreements, and thoughtful tools into one workspace, so good work can start with confidence.</p><div class="intro-rule"></div><div class="value-grid"><article><span>01 / FIND YOUR FIT</span><div>${icon('projects',19)}</div><h3>Good people.<br>Right projects.</h3><p>A considered marketplace helps clients discover independent talent who match the work and the way they want to work.</p></article><article><span>02 / GET ON THE SAME PAGE</span><div>${icon('copilot',19)}</div><h3>Clarity before<br>the kickoff.</h3><p>Copilot shapes conversations into a useful brief, a grounded estimate, and the questions worth asking early.</p></article><article><span>03 / DO YOUR BEST WORK</span><div>${icon('shield',19)}</div><h3>Safe milestones.<br>Clear handoffs.</h3><p>Shield keeps scope, approvals, delivery, and handoff visible so everyone knows what happens next.</p></article></div></section>
-    <section class="deck-section" id="appledeck"><div class="deck-kicker"><span>THE VIBORA TOOLKIT</span><span>PRODUCT STORY / 01—03</span></div><div class="deck-heading"><div><p class="public-kicker">MEET YOUR NEW WORKFLOW</p><h2>Smart tools.<br><em>Human choices.</em></h2></div><p>Everything helpful about a great studio manager, built right into the way you work.</p></div><div class="appledeck-stage"><button class="deck-arrow deck-arrow--prev" data-deck="prev" aria-label="Previous feature">←</button><div class="deck-cards"><article class="deck-feature deck-feature--active"><div class="deck-feature__meta"><span>01 / LISTEN CLOSELY</span><span>${icon('copilot',16)}</span></div><div class="deck-feature__art art--copilot"><div class="signal-ring signal-ring--a"></div><div class="signal-ring signal-ring--b"></div><div class="signal-core">${icon('copilot',26)}</div><span class="signal-tag signal-tag--one">THE REAL NEED</span><span class="signal-tag signal-tag--two">NEXT RIGHT STEP</span><span class="signal-tag signal-tag--three">YOUR CALL</span></div><div class="deck-feature__copy"><span>01 — COPILOT</span><h3>Find the signal<br>in every brief.</h3><p>From first conversation to considered quote, Copilot helps you get to the heart of a project.</p><a href="/signup?role=freelancer">See how it works ↗</a></div></article><article class="deck-feature"><div class="deck-feature__meta"><span>02 / PROTECT THE WORK</span><span>${icon('shield',16)}</span></div><div class="deck-feature__art art--shield"><div class="shield-halo"></div><div class="shield-crystal">${icon('lock',29)}</div><span class="shield-orbit-label shield-orbit-label--a">FUNDED</span><span class="shield-orbit-label shield-orbit-label--b">REVIEWED</span><span class="shield-orbit-label shield-orbit-label--c">RELEASED</span></div><div class="deck-feature__copy"><span>02 — SHIELD</span><h3>Security for<br>every milestone.</h3><p>Keep the next step visible before work moves ahead. Keep the finish line clear for everyone.</p><a href="/signup?role=freelancer">Discover Shield ↗</a></div></article><article class="deck-feature"><div class="deck-feature__meta"><span>03 / FIND YOUR PEOPLE</span><span>${icon('leads',16)}</span></div><div class="deck-feature__art art--market"><div class="market-tiles"><span>IDEAS</span><b>✳</b><span>PEOPLE</span><b>↗</b><span>PROJECTS</span><b>∞</b><span>IN MOTION</span></div><span class="market-caption">INDEPENDENT, TOGETHER</span></div><div class="deck-feature__copy"><span>03 — MARKETPLACE</span><h3>Good work<br>finds a way.</h3><p>Connect the people with the vision to the people with the craft. Make the first introduction count.</p><a href="/signup?role=client">Explore the marketplace ↗</a></div></article></div><button class="deck-arrow deck-arrow--next" data-deck="next" aria-label="Next feature">→</button><div class="deck-pagination"><div class="deck-dots"><button class="is-active" data-deck-index="0" aria-label="Feature 1"></button><button data-deck-index="1" aria-label="Feature 2"></button><button data-deck-index="2" aria-label="Feature 3"></button></div><span class="deck-count">01 <i>/</i> 03</span></div></div></section>
+    <section class="deck-section" id="appledeck"><div class="deck-kicker"><span>THE VIBORA TOOLKIT</span><span>PRODUCT STORY / 01—03</span></div><div class="deck-heading"><div><p class="public-kicker">MEET YOUR NEW WORKFLOW</p><h2>Smart tools.<br><em>Human choices.</em></h2></div><p>Everything helpful about a great studio manager, built right into the way you work.</p></div><div class="appledeck-stage"><button class="deck-arrow deck-arrow--prev" data-deck="prev" aria-label="Previous feature">←</button><div class="deck-cards"><article class="deck-feature deck-feature--active"><div class="deck-feature__meta"><span>01 / LISTEN CLOSELY</span><span>${icon('copilot',16)}</span></div><div class="deck-feature__art art--copilot"><div class="signal-ring signal-ring--a"></div><div class="signal-ring signal-ring--b"></div><div class="signal-core">${icon('copilot',26)}</div><span class="signal-tag signal-tag--one">THE REAL NEED</span><span class="signal-tag signal-tag--two">NEXT RIGHT STEP</span><span class="signal-tag signal-tag--three">YOUR CALL</span></div><div class="deck-feature__copy"><span>01 — COPILOT</span><h3>Find the signal<br>in every brief.</h3><p>From first conversation to considered quote, Copilot helps you get to the heart of a project.</p><a href="/signup?role=freelancer">See how it works ↗</a></div></article><article class="deck-feature"><div class="deck-feature__meta"><span>02 / PROTECT THE WORK</span><span>${icon('shield',16)}</span></div><div class="deck-feature__art art--shield"><div class="shield-halo"></div><div class="shield-crystal">${icon('lock',29)}</div><span class="shield-orbit-label shield-orbit-label--a">FUNDED</span><span class="shield-orbit-label shield-orbit-label--b">REVIEWED</span><span class="shield-orbit-label shield-orbit-label--c">RELEASED</span></div><div class="deck-feature__copy"><span>02 — SHIELD</span><h3>Security for<br>every milestone.</h3><p>Keep the next step visible before work moves ahead. Keep the finish line clear for everyone.</p><a href="/signup?role=freelancer">Discover Shield ↗</a></div></article><article class="deck-feature"><div class="deck-feature__meta"><span>03 / FIND YOUR PEOPLE</span><span>${icon('leads',16)}</span></div><div class="deck-feature__art art--market"><div class="market-tiles"><span>IDEAS</span><b>✳</b><span>PEOPLE</span><b>↗</b><span>PROJECTS</span><b>∞</b><span>IN MOTION</span></div><span class="market-caption">INDEPENDENT, TOGETHER</span></div><div class="deck-feature__copy"><span>03 — MARKETPLACE</span><h3>Good work<br>finds a way.</h3><p>Connect the people with the vision to the people with the craft. Make the first introduction count.</p><a href="/marketplace">Explore the marketplace ↗</a></div></article></div><button class="deck-arrow deck-arrow--next" data-deck="next" aria-label="Next feature">→</button><div class="deck-pagination"><div class="deck-dots"><button class="is-active" data-deck-index="0" aria-label="Feature 1"></button><button data-deck-index="1" aria-label="Feature 2"></button><button data-deck-index="2" aria-label="Feature 3"></button></div><span class="deck-count">01 <i>/</i> 03</span></div></div></section>
     <section class="closing-cta"><div class="closing-glow"></div><span class="public-kicker">YOUR NEXT CHAPTER STARTS HERE</span><h2>Make good work<br><em>feel good, too.</em></h2><p>A thoughtful workspace for the people who care about what they make.</p><div><a class="public-button" href="/signup?role=client">I’m looking to hire <span>↗</span></a><a class="public-button public-button--glass" href="/signup?role=freelancer">I’m an independent <span>↗</span></a></div></section></main>
-    <footer class="public-footer">${wordmark}<span>INDEPENDENT WORK, HELD WITH CARE.</span><div><a href="/login">Sign in</a><a href="/signup?role=client">Create a client account</a></div><small>© 2026 VIBORA STUDIO</small></footer><div class="apple-dock" role="navigation" aria-label="AppleDeck quick navigation"><a href="#platform" aria-label="Home" title="Home">⌂</a><a href="#safety" aria-label="Platform" title="Platform">✳</a><a class="dock-apple" href="#appledeck" aria-label="AppleDeck" title="AppleDeck">◈</a><a href="/signup?role=freelancer" aria-label="Freelancer" title="Freelancers">↗</a><a href="/signup?role=client" aria-label="Client" title="Clients">◎</a></div></div>`;
+    <footer class="public-footer">${wordmark}<span>INDEPENDENT WORK, HELD WITH CARE.</span><div><a href="/login">Sign in</a><a href="/signup?role=client">Create a client account</a></div><small>© 2026 VIBORA STUDIO</small></footer><div class="apple-dock" role="navigation" aria-label="AppleDeck quick navigation"><a href="#platform" aria-label="Home" title="Home">⌂</a><a href="#safety" aria-label="Platform" title="Platform">✳</a><a class="dock-apple" href="#appledeck" aria-label="AppleDeck" title="AppleDeck">◈</a><a href="/signup?role=freelancer" aria-label="Freelancer" title="Freelancers">↗</a><a href="/marketplace" aria-label="Client" title="Browse freelancers">◎</a></div></div>`;
   const proof = app.querySelector('.hero-proof');
   if (proof) proof.innerHTML = `<span class="launch-proof-mark">${icon('copilot',16)}</span><span><b>Opening the doors.</b><br>For the people who make things.</span><span class="proof-separator"></span><span class="proof-secure">${icon('shield',15)} One thoughtful first cohort</span>`;
   const heroProduct = app.querySelector('.hero-product');
@@ -915,20 +915,13 @@ async function updateMasterPassword(form) {
 function renderCustomerMarketplaceLaunch() {
   document.title = 'Find independent talent — Vibora';
   app.innerHTML = '<main class="marketplace-page marketplace-launch-page">'
-    + '<header class="marketplace-nav">' + wordmark + '<div class="marketplace-nav__links"><a href="#talent-grid">Freelancers</a><a href="#how-it-works">How it works</a></div><div class="marketplace-nav__right"><span>CLIENT SPACE</span><a href="/login?role=client" data-role-signout>Sign out</a></div></header>'
-    + '<section class="marketplace-hero"><span class="public-kicker"><i></i> THE FIRST VIBORA COHORT</span><h1>Find your people.<br>Make <em>something matter.</em></h1><p>Meet independent talent, find a good fit, and bring your next idea into focus. Approved freelancer profiles appear here as they join.</p><div class="marketplace-search"><span>' + icon('search', 17) + '</span><input id="talent-search" type="search" placeholder="Search by name, studio, or skill…" aria-label="Search approved freelancers"><span class="marketplace-search-note">APPROVED TALENT</span></div><div class="marketplace-trust"><span>' + icon('check', 13) + ' Profiles reviewed before discovery</span><span>' + icon('shield', 13) + ' Private account details stay private</span><span>' + icon('copilot', 13) + ' A clear start for every project</span></div></section>'
+    + '<header class="marketplace-nav">' + wordmark + '<div class="marketplace-nav__links"><a href="#talent-grid">Freelancers</a><a href="#how-it-works">How it works</a></div><div class="marketplace-nav__right"><span>PUBLIC DIRECTORY</span><a href="/login?role=client">Sign in</a></div></header>'
+    + '<section class="marketplace-hero"><span class="public-kicker"><i></i> THE FIRST VIBORA COHORT</span><h1>Find your people.<br>Make <em>something matter.</em></h1><p>Meet independent talent, find a good fit, and bring your next idea into focus. Approved freelancer profiles appear here as they join.</p><div class="marketplace-search"><span>' + icon('search', 17) + '</span><input id="talent-search" type="search" placeholder="Search by name, studio, or skill…" aria-label="Search approved freelancers"><span class="marketplace-search-note">APPROVED TALENT</span></div><div class="marketplace-trust"><span>' + icon('check', 13) + ' Open directory · no account needed</span><span>' + icon('shield', 13) + ' Private account details stay private</span><span>' + icon('copilot', 13) + ' A clear start for every project</span></div></section>'
     + '<section class="talent-section" id="talent-grid"><div class="talent-section-head"><div><span class="public-kicker">THE VIBORA DIRECTORY</span><h2>Independent minds.<br><em>Real profiles.</em></h2></div><span class="talent-live-count" data-talent-count>LOADING</span></div><div class="talent-grid" data-public-freelancers></div>'
     + '<div class="marketplace-empty" data-directory-empty hidden><span class="marketplace-empty-mark">' + icon('leads', 25) + '</span><span class="public-kicker">A GOOD THING IS TAKING SHAPE</span><h3>Our first freelancer profiles are on their way.</h3><p>Vibora is opening with a thoughtful first cohort. Once freelancers complete their profiles and you approve them, they will appear here. There are no sample accounts or made-up ratings.</p></div>'
     + '<div class="marketplace-empty marketplace-empty--error" data-directory-error hidden><span class="marketplace-empty-mark">' + icon('shield', 25) + '</span><span class="public-kicker">DIRECTORY TEMPORARILY UNAVAILABLE</span><h3>We could not load freelancer profiles.</h3><p>Try again in a moment.</p><button class="public-button public-button--small" type="button" data-directory-retry>Try again <span>↻</span></button></div><div class="talent-empty" hidden>No approved profiles match that search. Try another name or skill.</div></section>'
     + '<section class="marketplace-how" id="how-it-works"><div><span class="public-kicker">A THOUGHTFUL WAY TO BEGIN</span><h2>Good work begins<br><em>with good people.</em></h2><p>Vibora is in its first chapter. The directory will grow as independent professionals join and complete their profiles.</p></div><div class="marketplace-how__steps"><article><span>01</span><b>Independent talent joins</b><p>Freelancers create an account and shape a clear profile around their work.</p></article><article><span>02</span><b>Profiles are reviewed</b><p>The master administrator approves profiles before they become discoverable.</p></article><article><span>03</span><b>Clients find a fit</b><p>Search real profiles and choose the independent talent that fits your project.</p></article></div></section>'
     + '<footer class="marketplace-footer">' + wordmark + '<span>EARLY ACCESS · A NEW HOME FOR INDEPENDENT WORK</span><a href="/">Back to Vibora ↗</a></footer></main>';
-
-  app.querySelector('[data-role-signout]')?.addEventListener('click', (event) => {
-    event.preventDefault();
-    void supabase?.auth.signOut();
-    sessionStorage.removeItem('vibora:account');
-    navigateTo('/login?role=client');
-  });
 
   const list = app.querySelector('[data-public-freelancers]');
   const empty = app.querySelector('[data-directory-empty]');
@@ -1028,6 +1021,65 @@ function renderPasswordReset() {
   });
 }
 
+async function completeOAuthCallback() {
+  document.title = 'Opening your Vibora workspace';
+  app.innerHTML = '<main class="oauth-callback"><div class="oauth-callback__mark">✳</div><span class="public-kicker">SECURE SIGN-IN</span><h1>Opening your<br><em>workspace.</em></h1><p>Finishing your Google sign-in and preparing your Vibora account.</p><span class="oauth-callback__spinner" aria-label="Loading"></span></main>';
+  const params = new URLSearchParams(getRouteUrl().search);
+  const requestedRole = params.get('role');
+  const role = requestedRole === 'freelancer' || requestedRole === 'master-admin' ? requestedRole : 'client';
+  try {
+    if (!supabase) throw new Error('Vibora sign-in is not configured.');
+    const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
+    const session = sessionData?.session;
+    if (sessionError || !session?.access_token) throw new Error('Google sign-in could not be completed.');
+
+    if (role === 'master-admin' || session.user?.app_metadata?.role === 'master_admin') {
+      await enforceMasterAdminMfa();
+      const { data: verified } = await supabase.auth.getSession();
+      const user = await bootstrapMasterAdmin(verified?.session);
+      masterPreviewAuthenticated = true;
+      sessionStorage.setItem(masterAdminTabKey, '1');
+      sessionStorage.setItem(masterAdminStartedKey, String(Date.now()));
+      sessionStorage.setItem(masterAdminActivityKey, String(Date.now()));
+      adminDirectoryStatus = 'idle';
+      adminDirectoryError = '';
+      sessionStorage.setItem('vibora:account', JSON.stringify({ name: user.user_metadata?.display_name || 'Vibora admin', email: user.email || '', role: 'master-admin' }));
+      showAdminLoading();
+      return;
+    }
+
+    const response = await fetch('/api/oauth-onboard', {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${session.access_token}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({ role }),
+    });
+    const result = await response.json().catch(() => ({}));
+    if (!response.ok || !['client', 'freelancer'].includes(result.role)) {
+      throw new Error(result.error || 'Your Google account could not open a Vibora workspace.');
+    }
+    const { data: userResult, error: userError } = await supabase.auth.getUser();
+    if (userError || !userResult?.user) throw new Error('Your Google sign-in expired. Try again.');
+    const profile = await getWorkspaceProfile(userResult.user);
+    if (!profile || profile.role !== result.role) throw new Error('Your workspace is still being prepared. Sign in again shortly.');
+    sessionStorage.setItem('vibora:account', JSON.stringify({
+      name: profile.display_name || userResult.user.user_metadata?.full_name || userResult.user.email?.split('@')[0] || 'Vibora member',
+      workspace: profile.workspace_name || '',
+      email: userResult.user.email || '',
+      role: result.role,
+    }));
+    if (result.role === 'freelancer') sessionStorage.setItem('vibora:freelancerPreviewAuth', '1');
+    recordAuthEvent('login_completed', result.role, session.access_token);
+    navigateTo(result.role === 'client' ? '/marketplace' : '/app', true);
+  } catch (error) {
+    await supabase?.auth.signOut({ scope: 'local' });
+    const query = new URLSearchParams({ role: role === 'master-admin' ? 'master-admin' : role, oauth_error: 'Google sign-in could not be completed. Check the Google provider settings, or try email sign-in.' });
+    navigateTo(`/login?${query.toString()}`, true);
+  }
+}
+
 function renderAuthPage() {
   const { pathname, search } = getRouteUrl();
   if(pathname.startsWith('/auth/')){
@@ -1044,10 +1096,12 @@ function renderAuthPage() {
   const roleDescription=isMasterLogin?'Restricted platform access.':role==='client'?'Find independent talent, share a brief, and keep every project in one clear place.':'Meet better clients, protect milestones, and manage your independent work.';
   document.title=`${isSignup?'Create account':'Sign in'} — Vibora`;
   const field=(label,name,type='text',placeholder='')=>`<label class="auth-field"><span>${label}</span><input name="${name}" type="${type}" placeholder="${placeholder}" required ${name==='password'?`minlength="${isSignup?'12':'1'}" maxlength="256"`:''} autocomplete="${name==='email'?'email':name==='password'?(isSignup?'new-password':'current-password'):name==='name'?'name':'organization'}"></label>`;
-  app.innerHTML=`<main class="auth-page"><section class="auth-visual"><div class="auth-visual__wash"></div><header>${wordmark}<a href="/" class="back-home">${icon('chevron',14)} <span>Back to Vibora</span></a></header><div class="auth-story"><span class="public-kicker"><i></i> ONE VIBORA ACCOUNT · THE RIGHT ACCESS</span><div class="auth-symbol">✳<span>V</span></div><h1>Work moves<br>better <em>together.</em></h1><p>One account for clients and independent talent, with a workspace shaped around your role.</p><div class="auth-story__quote"><span>“</span><p>Good work deserves a place that takes it seriously.</p><small>THE VIBORA PRINCIPLE</small></div></div><div class="auth-visual__foot"><span>01 — PEOPLE FIRST</span><span>VIBORA WORKSPACE · 2026</span></div></section><section class="auth-panel"><div class="auth-panel__top"><span>✳ &nbsp; ${isSignup?'Create a Vibora account':'Vibora account'}</span><a href="${isSignup?'/login':'/signup'}">${isSignup?'Already have an account?':'New to Vibora?'} <b>${isSignup?'Sign in':'Create account'}</b></a></div><div class="auth-form-wrap"><div class="auth-form-heading"><span class="public-kicker">${isSignup?'YOUR NEXT CHAPTER':'ONE ACCOUNT · DIFFERENT WORKSPACES'}</span><h2>${isSignup?'Create your account':'Welcome back'}<i>.</i></h2><p>${isSignup?'Choose how you’ll use Vibora. You can explore a different workspace after signing in.':'Sign in once. Your role determines which workspace and tools you can access.'}</p></div><div class="auth-role-picker" role="group" aria-label="Choose account type" ${isMasterLogin?'hidden':''}><button type="button" data-account-role="client" class="${role==='client'?'is-active':''}">I’m hiring</button><button type="button" data-account-role="freelancer" class="${role==='freelancer'?'is-active':''}">I’m a freelancer</button></div><form class="auth-form" id="auth-form" data-role="${role}" data-mode="${isSignup?'signup':'login'}">${isSignup?field('Your name','name','text','e.g. Alex Morgan'):''}${isSignup&&role==='freelancer'?field('Studio or workspace name','workspace','text','e.g. North Studio'):''}${field(isMasterLogin?'Admin email':'Email address','email','email',isMasterLogin?'admin@example.com':'you@example.com')}${field('Password','password','password',isSignup?'At least 12 characters':'Enter your password')}<div class="auth-options"><label><input type="checkbox"><span>Keep me signed in</span></label>${isSignup?'<span>One account, role-based access</span>':'<a href="#forgot">Forgot password?</a>'}</div><button class="public-button auth-submit" type="submit">${isSignup?'Create account':`Continue to ${roleTitle}`} <span>↗</span></button><div class="auth-feedback" aria-live="polite" hidden></div></form><div class="auth-divider"><span>OR CONTINUE WITH</span></div><button type="button" class="social-signin" data-social-demo>${icon('arrow',15)} Continue with Google</button><p class="auth-demo-note">${icon('lock',12)} Client and freelancer workspaces share this account entry.</p><div class="auth-switch-role"><span>Workspace access follows your account role.</span><div><span>${roleDescription}</span></div></div></div><footer class="auth-panel__foot"><span>SECURE BY DESIGN <i>·</i> HUMAN BY DEFAULT</span><span>© VIBORA 2026</span></footer></section></main>`;
-  app.querySelector('.auth-divider')?.remove();
-  app.querySelector('.social-signin')?.remove();
-  app.querySelector('.auth-demo-note')?.remove();
+  app.innerHTML=`<main class="auth-page"><section class="auth-visual"><div class="auth-visual__wash"></div><header>${wordmark}<a href="/" class="back-home">${icon('chevron',14)} <span>Back to Vibora</span></a></header><div class="auth-story"><span class="public-kicker"><i></i> ONE VIBORA ACCOUNT · THE RIGHT ACCESS</span><div class="auth-symbol">✳<span>V</span></div><h1>Work moves<br>better <em>together.</em></h1><p>One account for clients and independent talent, with a workspace shaped around your role.</p><div class="auth-story__quote"><span>“</span><p>Good work deserves a place that takes it seriously.</p><small>THE VIBORA PRINCIPLE</small></div></div><div class="auth-visual__foot"><span>01 — PEOPLE FIRST</span><span>VIBORA WORKSPACE · 2026</span></div></section><section class="auth-panel"><div class="auth-panel__top"><span>✳ &nbsp; ${isSignup?'Create a Vibora account':'Vibora account'}</span><a href="${isSignup?'/login':'/signup'}">${isSignup?'Already have an account?':'New to Vibora?'} <b>${isSignup?'Sign in':'Create account'}</b></a></div><div class="auth-form-wrap"><div class="auth-form-heading"><span class="public-kicker">${isSignup?'YOUR NEXT CHAPTER':'ONE ACCOUNT · DIFFERENT WORKSPACES'}</span><h2>${isSignup?'Create your account':'Welcome back'}<i>.</i></h2><p>${isSignup?'Choose how you’ll use Vibora. You can explore a different workspace after signing in.':'Sign in once. Your role determines which workspace and tools you can access.'}</p></div><div class="auth-role-picker" role="group" aria-label="Choose account type" ${isMasterLogin?'hidden':''}><button type="button" data-account-role="client" class="${role==='client'?'is-active':''}">I’m hiring</button><button type="button" data-account-role="freelancer" class="${role==='freelancer'?'is-active':''}">I’m a freelancer</button></div>${isMasterLogin?'':'<a class="auth-browse-link" href="/marketplace">Browse freelancer profiles without signing in ↗</a>'}<form class="auth-form" id="auth-form" data-role="${role}" data-mode="${isSignup?'signup':'login'}">${isSignup?field('Your name','name','text','e.g. Alex Morgan'):''}${isSignup&&role==='freelancer'?field('Studio or workspace name','workspace','text','e.g. North Studio'):''}${field(isMasterLogin?'Admin email':'Email address','email','email',isMasterLogin?'admin@example.com':'you@example.com')}${field('Password','password','password',isSignup?'At least 12 characters':'Enter your password')}<div class="auth-options"><label><input type="checkbox"><span>Keep me signed in</span></label>${isSignup?'<span>One account, role-based access</span>':'<a href="#forgot">Forgot password?</a>'}</div><button class="public-button auth-submit" type="submit">${isSignup?'Create account':`Continue to ${roleTitle}`} <span>↗</span></button><div class="auth-feedback" aria-live="polite" hidden></div></form><div class="auth-divider"><span>OR</span></div><button type="button" class="social-signin" data-google-signin><span class="google-mark" aria-hidden="true">G</span> Continue with Google</button><p class="auth-demo-note">${icon('lock',12)} Google sign-in needs Google OAuth enabled in Supabase. Email sign-in is ready.</p><div class="auth-switch-role"><span>Workspace access follows your account role.</span><div><span>${roleDescription}</span></div></div></div><footer class="auth-panel__foot"><span>SECURE BY DESIGN <i>·</i> HUMAN BY DEFAULT</span><span>© VIBORA 2026</span></footer></section></main>`;
+  if (isMasterLogin) {
+    app.querySelector('.auth-divider')?.remove();
+    app.querySelector('.social-signin')?.remove();
+    app.querySelector('.auth-demo-note')?.remove();
+  }
   app.querySelector('.auth-options label')?.remove();
   document.querySelectorAll('[data-account-role]').forEach(button=>button.addEventListener('click',()=>{
     const selected=button.dataset.accountRole;
@@ -1061,7 +1115,41 @@ function setupPublicInteractions() {
   document.querySelectorAll('[data-deck]').forEach((button)=>button.addEventListener('click',()=>updateDeck(activeCard+(button.dataset.deck==='next'?1:-1))));
   document.querySelectorAll('[data-deck-index]').forEach((button)=>button.addEventListener('click',()=>updateDeck(Number(button.dataset.deckIndex))));
   const cardStage=document.querySelector('.deck-cards'); let startX=0; cardStage?.addEventListener('touchstart',(e)=>startX=e.touches[0].clientX,{passive:true}); cardStage?.addEventListener('touchend',(e)=>{const dx=e.changedTouches[0].clientX-startX;if(Math.abs(dx)>45)updateDeck(activeCard+(dx<0?1:-1));},{passive:true});
-  document.querySelectorAll('[data-social-demo]').forEach((button)=>button.addEventListener('click',()=>{const feedback=document.querySelector('.auth-feedback');feedback.hidden=false;feedback.textContent='Google sign-in is not enabled yet. Use email, or enable the Google provider in Supabase.';}));
+  document.querySelectorAll('[data-google-signin]').forEach((button) => button.addEventListener('click', async () => {
+    const feedback = document.querySelector('.auth-feedback');
+    const role = document.querySelector('#auth-form')?.dataset.role || 'client';
+    if (!supabase) {
+      feedback.hidden = false;
+      feedback.textContent = 'Google sign-in is unavailable because Supabase is not configured for this deployment.';
+      return;
+    }
+    button.disabled = true;
+    button.setAttribute('aria-busy', 'true');
+    button.innerHTML = '<span class="google-mark" aria-hidden="true">G</span> Connecting to Google…';
+    try {
+      const callback = new URL('/auth/callback', window.location.origin);
+      callback.searchParams.set('role', role);
+      const { error } = await supabase.auth.signInWithOAuth({
+        provider: 'google',
+        options: { redirectTo: callback.toString() },
+      });
+      if (error) throw error;
+    } catch {
+      feedback.hidden = false;
+      feedback.textContent = 'Google sign-in could not start. Enable Google in Supabase Authentication → Sign In / Providers, then retry.';
+      button.disabled = false;
+      button.removeAttribute('aria-busy');
+      button.innerHTML = '<span class="google-mark" aria-hidden="true">G</span> Continue with Google';
+    }
+  }));
+  const oauthError = new URLSearchParams(getRouteUrl().search).get('oauth_error');
+  if (oauthError) {
+    const feedback = document.querySelector('.auth-feedback');
+    if (feedback) {
+      feedback.hidden = false;
+      feedback.textContent = oauthError;
+    }
+  }
   document.querySelector('.auth-options a[href="#forgot"]')?.addEventListener('click', (event) => {
     event.preventDefault();
     openModal('Reset your password', '<form id="password-reset-request" class="admin-password-form"><p class="admin-password-intro">We will send a single-use recovery link if an account exists for that email address.</p><label>Email address<input name="email" type="email" autocomplete="email" required class="modal__input" placeholder="you@example.com"></label><div class="admin-password-feedback" aria-live="polite" hidden></div><button class="button button--primary" type="submit">Send recovery link <span>↗</span></button></form>');
@@ -1462,7 +1550,8 @@ function navigateTo(target, replace = false) {
 function renderCurrentRoute() {
   const { pathname } = getRouteUrl();
   if (masterPreviewAuthenticated && pathname !== '/admin') lockMasterAdminSession(false);
-  if (pathname.startsWith('/auth/')) renderAuthPage();
+  if (pathname === '/auth/callback') void completeOAuthCallback();
+  else if (pathname.startsWith('/auth/')) renderAuthPage();
   else if (pathname === '/reset-password') renderPasswordReset();
   else if (pathname === '/admin') {
     if (masterPreviewAuthenticated) renderAdminDashboard();
@@ -1470,9 +1559,7 @@ function renderCurrentRoute() {
   }
   else if (pathname === '/login' || pathname === '/signup') renderAuthPage();
   else if (pathname === '/marketplace') {
-    const account = (() => { try { return JSON.parse(sessionStorage.getItem('vibora:account') || 'null'); } catch { return null; } })();
-    if (account?.role === 'client') renderCustomerMarketplace();
-    else navigateTo('/login?role=client', true);
+    renderCustomerMarketplace();
   } else if (pathname === '/' || pathname === '/index.html') renderLanding();
   else if (pathname === '/app') {
     const authed = (() => { try { return sessionStorage.getItem('vibora:freelancerPreviewAuth') === '1'; } catch { return false; } })();
