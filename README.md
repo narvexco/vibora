@@ -23,6 +23,10 @@ Open [http://localhost:5173](http://localhost:5173). Build the static UI with `p
 
 For local setup, copy `.env.example` to `.env.local` and add only the two `VITE_` Supabase values. Server-only credentials belong in the Vercel project settings. Vercel’s Vite SPA rewrite is configured in [`vercel.json`](vercel.json).
 
+## Master admin access
+
+Open the deployed site at `/admin` (for example, `https://vibora-psi.vercel.app/admin`). When signed out, this route opens the master-admin sign-in form. Sign in with the owner account created in Supabase and promoted to `app_metadata.role = master_admin`; regular client and freelancer accounts cannot enter the dashboard. After changing the app or Vercel environment variables, wait for the new production deployment to finish before opening the route.
+
 ## Included in this prototype
 
 - Responsive freelancer dashboard, lead inbox, project milestones, Shield overview, Copilot review, payment ledger, analytics, and rate-card settings.

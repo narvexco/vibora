@@ -496,7 +496,10 @@ function navigateTo(target, replace = false) {
 function renderCurrentRoute() {
   const { pathname } = getRouteUrl();
   if (pathname.startsWith('/auth/')) renderAuthPage();
-  else if (pathname === '/admin') { if (masterPreviewAuthenticated) renderAdminDashboard(); else renderAuthPage(); }
+  else if (pathname === '/admin') {
+    if (masterPreviewAuthenticated) renderAdminDashboard();
+    else navigateTo('/login?role=master-admin', true);
+  }
   else if (pathname === '/login' || pathname === '/signup') renderAuthPage();
   else if (pathname === '/marketplace') {
     const account = (() => { try { return JSON.parse(sessionStorage.getItem('vibora:account') || 'null'); } catch { return null; } })();
