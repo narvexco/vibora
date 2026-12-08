@@ -1,0 +1,84 @@
+import { createClient } from '@supabase/supabase-js';
+import { attachDatabasePool } from '@vercel/functions';
+import { MongoClient } from 'mongodb';
+
+let mongoPromise;
+let authClient;
+
+function getAuthClient() {
+  if (!process.env.SUPABASE_URL || !process.env.SUPABASE_ANON_KEY) return null;
+  authClient ||= createClient(process.env.SUPABASE_URL, process.env.SUPABASE_ANON_KEY, {
+    auth: { autoRefreshToken: false, persistSession: false, detectSessionInUrl: false },
+  });
+  return authClient;
+}
+
+async function getEventsCollection() {
+  if (!process.env.MONGODB_URI) throw new Error('MONGODB_URI is not configured');
+  if (!mongoPromise) {
+    const client = new MongoClient(process.env.MONGODB_URI, {
+      appName: 'vibora-analytics',
+      maxIdleTimeMS: 5000,
+    });
+    attachDatabasePool(client);
+    mongoPromise = client.connect();
+  }
+  const client = await mongoPromise;
+  return client.db(process.env.MONGODB_DATABASE || 'vibora').collection('auth_events');
+}
+
+async function authenticatedUser(req, res) {
+  const client = getAuthClient();
+  const token = req.headers.authorization?.match(/^Bearer\s+(.+)$/i)?.[1];
+  if (!client || !token) {
+    res.status(401).json({ error: 'Sign in required.' });
+    return null;
+  }
+  const { data, error } = await client.auth.getUser(token);
+  if (error || !data.user) {
+    res.status(401).json({ error: 'Your sign-in has expired. Sign in again.' });
+    return null;
+  }
+  return data.user;
+}
+
+export default async function handler(req, res) {
+  res.setHeader('Cache-Control', 'no-store');
+  if (req.method !== 'POST' && req.method !== 'GET') {
+    res.setHeader('Allow', 'GET, POST');
+    return res.status(405).json({ error: 'Method not allowed.' });
+  }
+
+  try {
+    const user = await authenticatedUser(req, res);
+    if (!user) return;
+    if (req.method === 'POST') {
+      const { event, role } = req.body || {};
+      if (!['signup_completed', 'login_completed'].includes(event)) {
+        return res.status(400).json({ error: 'Unsupported analytics event.' });
+      }
+      if (!['client', 'freelancer'].includes(role) || user.user_metadata?.role !== role) {
+        return res.status(400).json({ error: 'Invalid workspace role.' });
+      }
+      const collection = await getEventsCollection();
+      await collection.insertOne({ event, role, createdAt: new Date() });
+      return res.status(202).json({ recorded: true });
+    }
+
+    const isAdmin = user.app_metadata?.role === 'master_admin'
+      || (process.env.MASTER_ADMIN_EMAIL && user.email?.toLowerCase() === process.env.MASTER_ADMIN_EMAIL.toLowerCase());
+    if (!isAdmin) return res.status(403).json({ error: 'Master admin access required.' });
+
+    const collection = await getEventsCollection();
+    const since = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
+    const metrics = await collection.aggregate([
+      { $match: { createdAt: { $gte: since } } },
+      { $group: { _id: { day: { $dateToString: { format: '%Y-%m-%d', date: '$createdAt' } }, event: '$event', role: '$role' }, total: { $sum: 1 } } },
+      { $sort: { '_id.day': 1 } },
+    ]).toArray();
+    return res.status(200).json({ days: 30, metrics });
+  } catch (error) {
+    console.error('Analytics service unavailable.');
+    return res.status(503).json({ error: 'Analytics is not configured or is temporarily unavailable.' });
+  }
+}

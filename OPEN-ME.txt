@@ -1,0 +1,9 @@
+VIBORA WEB APP
+
+Do not double-click dist/index.html. Browsers block web app scripts opened as
+file:// URLs. Instead, double-click "Open Vibora.bat". It starts the bundled app
+server, waits until it is ready, and opens http://127.0.0.1:4173/ in your browser.
+Keep the launcher window open while using Vibora; press Ctrl+C there to stop it.
+
+Node.js is required for the launcher. For development, run `npm install` and
+`npm run dev` from the full project folder.

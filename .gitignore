@@ -1,0 +1,12 @@
+node_modules/
+dist/
+.venv/
+__pycache__/
+*.pyc
+*.db
+.env*
+!.env.example
+.vercel/
+*.zip
+Vibora-Web-App/
+tsconfig.tsbuildinfo
