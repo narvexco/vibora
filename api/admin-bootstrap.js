@@ -14,7 +14,16 @@ export default async function handler(req, res) {
   const token = req.headers.authorization?.match(/^Bearer\s+(.+)$/i)?.[1];
 
   if (!url || !publicKey || !adminKey || !allowedEmail) {
-    return res.status(503).json({ error: 'Master admin access is not configured yet.' });
+    const missing = [
+      ['SUPABASE_URL', url],
+      ['SUPABASE_ANON_KEY', publicKey],
+      ['SUPABASE_SERVICE_ROLE_KEY', adminKey],
+      ['MASTER_ADMIN_EMAIL', allowedEmail],
+    ].filter(([, value]) => !value).map(([name]) => name);
+    return res.status(503).json({
+      error: `Master admin setup is missing ${missing.join(', ')}. Add the missing variable(s) in Vercel → Settings → Environment Variables for Production, then redeploy.`,
+      missing,
+    });
   }
   if (!token) return res.status(401).json({ error: 'Sign in required.' });
 
