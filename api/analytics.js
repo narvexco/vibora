@@ -65,8 +65,10 @@ export default async function handler(req, res) {
       return res.status(202).json({ recorded: true });
     }
 
-    const isAdmin = user.app_metadata?.role === 'master_admin'
-      || (process.env.MASTER_ADMIN_EMAIL && user.email?.toLowerCase() === process.env.MASTER_ADMIN_EMAIL.toLowerCase());
+    const allowedAdminEmail = process.env.MASTER_ADMIN_EMAIL?.trim().toLowerCase();
+    const isAdmin = Boolean(allowedAdminEmail)
+      && user.email?.trim().toLowerCase() === allowedAdminEmail
+      && user.app_metadata?.role === 'master_admin';
     if (!isAdmin) return res.status(403).json({ error: 'Master admin access required.' });
 
     const collection = await getEventsCollection();

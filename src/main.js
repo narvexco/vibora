@@ -437,15 +437,17 @@ function setupPublicInteractions() {
 
       const { data: result, error } = await supabase.auth.signInWithPassword({ email, password });
       if (error) throw error;
-      const user = result.user;
+      let user = result.user;
       if (role === 'master-admin') {
-        if (user.app_metadata?.role !== 'master_admin') {
+        try {
+          user = await bootstrapMasterAdmin(result.session);
+        } catch (bootstrapError) {
           await supabase.auth.signOut();
-          showFeedback('This account does not have master administrator access.', true);
+          showFeedback(bootstrapError?.message || 'This account does not have master administrator access.', true);
           return;
         }
         masterPreviewAuthenticated = true;
-        sessionStorage.setItem('vibora:account', JSON.stringify({ name: user.user_metadata?.display_name || 'Vibora admin', email, role }));
+        sessionStorage.setItem('vibora:account', JSON.stringify({ name: user.user_metadata?.display_name || 'Vibora admin', email: user.email || email, role }));
         showAdminLoading();
         return;
       }
@@ -469,6 +471,29 @@ function setupPublicInteractions() {
   const observer = new IntersectionObserver((entries)=>entries.forEach((entry)=>{if(entry.isIntersecting){entry.target.classList.add('is-revealed');observer.unobserve(entry.target);}}),{threshold:.02}); document.querySelectorAll('.public-intro,.deck-section,.closing-cta').forEach((el)=>observer.observe(el));
 }
 let masterPreviewAuthenticated = false;
+const configuredMasterAdminEmail = String(import.meta.env.VITE_MASTER_ADMIN_EMAIL || '').trim().toLowerCase();
+function matchesConfiguredMasterEmail(user) {
+  return Boolean(configuredMasterAdminEmail && user?.email?.trim().toLowerCase() === configuredMasterAdminEmail);
+}
+async function bootstrapMasterAdmin(session) {
+  if (!supabase || !session?.access_token || !matchesConfiguredMasterEmail(session.user)) {
+    throw new Error('This email is not the configured master administrator.');
+  }
+  const response = await fetch('/api/admin-bootstrap', {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${session.access_token}` },
+  });
+  const result = await response.json().catch(() => ({}));
+  if (!response.ok || !result.authorized) {
+    throw new Error(result.error || 'Master admin access is not configured yet.');
+  }
+  const { data, error } = await supabase.auth.refreshSession();
+  const refreshedUser = data.session?.user;
+  if (error || !refreshedUser || refreshedUser.app_metadata?.role !== 'master_admin' || !matchesConfiguredMasterEmail(refreshedUser)) {
+    throw new Error('Admin access could not be refreshed. Sign in again.');
+  }
+  return refreshedUser;
+}
 function showAdminLoading() {
   document.title = 'Opening your platform desk — Vibora';
   app.innerHTML = `<main class="admin-loader"><div class="loader-sky"><i></i><i></i><i></i><i></i><i></i></div><div class="loader-card"><div class="loader-mascot"><span class="mascot-ear mascot-ear--left"></span><span class="mascot-ear mascot-ear--right"></span><span class="mascot-face">☺</span><i class="mascot-blush mascot-blush--left"></i><i class="mascot-blush mascot-blush--right"></i><span class="mascot-heart">♥</span><span class="mascot-sparkle">✦</span></div><div class="loader-wordmark">${wordmark}</div><span class="loader-kicker">MASTER ADMIN · VERIFIED</span><h1>Your little corner<br>of <em>Vibora</em> is opening</h1><p>Waking up your workspace and gathering the good stuff…</p><div class="loader-progress"><i></i></div><div class="loader-status"><span><i></i> Preparing your platform desk</span><b class="loader-dots"><i></i><i></i><i></i></b></div></div><p class="loader-footer">A little patience. A lot of good work. <span>✿</span></p></main>`;
@@ -524,7 +549,7 @@ async function hydrateSupabaseSession() {
     sessionStorage.setItem('vibora:account', JSON.stringify({ name: profile.display_name, workspace: profile.workspace_name, email: user.email, role: profile.role }));
     if (profile.role === 'freelancer') sessionStorage.setItem('vibora:freelancerPreviewAuth', '1');
   }
-  masterPreviewAuthenticated = user.app_metadata?.role === 'master_admin';
+  masterPreviewAuthenticated = matchesConfiguredMasterEmail(user) && user.app_metadata?.role === 'master_admin';
 }
 
 async function bootVibora() {

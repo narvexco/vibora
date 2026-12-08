@@ -16,16 +16,16 @@ Open [http://localhost:5173](http://localhost:5173). Build the static UI with `p
 ## Vercel, Supabase, and MongoDB setup
 
 1. Create a Supabase project and run [`supabase/schema.sql`](supabase/schema.sql) in its SQL Editor.
-2. Set `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` for the Vite build. Set the matching server variables `SUPABASE_URL` and `SUPABASE_ANON_KEY` for the Vercel Function.
+2. Set `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`, and `VITE_MASTER_ADMIN_EMAIL` for the Vite build. Set the matching server variables `SUPABASE_URL` and `SUPABASE_ANON_KEY` for the Vercel Functions.
 3. Add `MONGODB_URI` and `MONGODB_DATABASE` as server-only Vercel environment variables. The analytics function stores only successful sign-up/sign-in event counts, workspace role, and timestamp; it never stores email addresses or passwords.
-4. Create and confirm your owner account in Supabase, then assign its trusted `app_metadata.role` with the one-time `scripts/promote-admin.mjs` utility. `SUPABASE_SERVICE_ROLE_KEY` is only used for that local command; never add it to Vite variables, GitHub, or a public `.env` file.
+4. Set server-only `MASTER_ADMIN_EMAIL` and `SUPABASE_SERVICE_ROLE_KEY` in Vercel. Use the legacy `service_role` key for the admin bootstrap function if your project returns `Invalid API key` with a new `sb_secret_` key. Never add this key to Vite variables, GitHub, or a public `.env` file.
 5. Import `narvexco/vibora` into Vercel, use the repository root, `pnpm build`, and `dist`. Add the variables above in Vercel for Production and Preview. Set the Supabase Auth Site URL and allowed redirect URLs to the deployed Vercel domain.
 
 For local setup, copy `.env.example` to `.env.local` and add only the two `VITE_` Supabase values. Server-only credentials belong in the Vercel project settings. Vercel’s Vite SPA rewrite is configured in [`vercel.json`](vercel.json).
 
 ## Master admin access
 
-Open the deployed site at `/admin` (for example, `https://vibora-psi.vercel.app/admin`). When signed out, this route opens the master-admin sign-in form. Sign in with the owner account created in Supabase and promoted to `app_metadata.role = master_admin`; regular client and freelancer accounts cannot enter the dashboard. After changing the app or Vercel environment variables, wait for the new production deployment to finish before opening the route.
+Open the deployed site at `/admin` (for example, `https://vibora-psi.vercel.app/admin`). When signed out, this route opens the master-admin sign-in form. Only the email in `MASTER_ADMIN_EMAIL` can be bootstrapped into `app_metadata.role = master_admin` after signing in; regular client and freelancer accounts cannot self-grant admin access. After changing the app or Vercel environment variables, wait for the new production deployment to finish before opening the route.
 
 ## Included in this prototype
 
