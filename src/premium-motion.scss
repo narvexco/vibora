@@ -90,6 +90,9 @@ html { background:var(--theme-bg); }
 .auth-field>span:first-child { position:static; display:block; color:#806c75; font-size:11px; line-height:1.35; font-weight:650; pointer-events:none; transform:none; transition:color .2s; }
 .auth-field:focus-within>span:first-child { color:#7a2b48; }
 .auth-field input { width:100%; height:50px; padding:0 43px 0 13px; border-radius:11px; background:rgba(255,255,255,.54); font-size:14px; }
+.auth-form .auth-field { display:flex!important; flex-direction:column!important; align-items:stretch!important; gap:7px!important; padding:0!important; }
+.auth-form .auth-field>span:first-child { position:static!important; inset:auto!important; display:block!important; order:0!important; margin:0!important; transform:none!important; font-size:11px!important; line-height:1.35!important; }
+.auth-form .auth-field>input,.auth-form .auth-field .auth-password-wrap>input { position:static!important; display:block!important; order:1!important; box-sizing:border-box!important; width:100%!important; min-width:0!important; height:52px!important; min-height:52px!important; padding:0 44px 0 14px!important; line-height:normal!important; }
 .auth-field input:focus { border-color:#9a3b5d; box-shadow:0 0 0 4px rgba(154,59,93,.12),0 7px 20px rgba(109,29,58,.06); }
 .auth-password-wrap { position:relative; display:block; }
 .auth-password-toggle { position:absolute; z-index:2; top:14px; right:10px; width:30px; height:28px; border:0; border-radius:8px; background:transparent; color:#806c75; font-size:15px; }
@@ -139,28 +142,15 @@ html { background:var(--theme-bg); }
 
 html { scroll-behavior: smooth; }
 
-/* A custom rose-flame hand pointer, enabled only for precise desktop mice. */
-.vibora-cursor { position:fixed; z-index:10000; top:0; left:0; width:1px; height:1px; pointer-events:none; opacity:0; color:#fffaf7; will-change:transform,opacity; transition:opacity .18s; }
+/* Reference-matched black pointer with a white outline and soft lavender glow. */
+.vibora-cursor { position:fixed; z-index:10000; top:0; left:0; width:1px; height:1px; pointer-events:none; opacity:0; will-change:transform,opacity; transition:opacity .18s; }
 .vibora-cursor.is-visible { opacity:1; }
-.vibora-cursor__ring { position:absolute; top:-22px; left:-22px; width:44px; height:44px; display:grid; place-items:center; border:1px solid rgba(109,29,58,.46); border-radius:50%; background:radial-gradient(circle,rgba(220,161,161,.2),rgba(246,239,231,.08) 68%,transparent 70%); box-shadow:0 5px 22px rgba(109,29,58,.13),inset 0 1px rgba(255,255,255,.58); -webkit-backdrop-filter:blur(7px); backdrop-filter:blur(7px); transition:width .3s cubic-bezier(.2,.8,.2,1),height .3s cubic-bezier(.2,.8,.2,1),top .3s,left .3s,background .3s,border-color .3s,box-shadow .3s,transform .05s linear; will-change:transform; }
-.vibora-cursor__hand { position:absolute; top:-5px; left:-30px; width:58px; height:68px; overflow:visible; transform-origin:30px 5px; filter:drop-shadow(0 3px 4px rgba(46,31,36,.27)); transition:filter .25s,transform .25s cubic-bezier(.2,.8,.2,1); }
-.vibora-cursor__flame { fill:url(#vibora-cursor-flame); stroke:#2e1f24; stroke-width:2.7; stroke-linejoin:round; animation:vibora-flame-dance 1.45s ease-in-out infinite alternate; transform-origin:35px 20px; }
-.vibora-cursor__hand-fill { fill:url(#vibora-cursor-skin); }
-.vibora-cursor__hand-outline { fill:none; stroke:#2e1f24; stroke-width:2.7; stroke-linecap:round; stroke-linejoin:round; }
-.vibora-cursor__hand-detail { fill:none; stroke:#7d4554; stroke-width:1.5; stroke-linecap:round; opacity:.74; }
-.vibora-cursor__flame-glint { fill:#ffd3c4; opacity:.94; animation:vibora-glint 1.45s ease-in-out infinite alternate; transform-origin:36px 18px; }
-.vibora-cursor.is-interactive .vibora-cursor__ring { top:-34px; left:-34px; width:68px; height:68px; background:radial-gradient(circle,rgba(220,161,161,.28),rgba(109,29,58,.14) 65%,transparent 69%); border-color:rgba(109,29,58,.68); box-shadow:0 8px 30px rgba(109,29,58,.2),inset 0 1px rgba(255,255,255,.68); }
-.vibora-cursor.is-interactive .vibora-cursor__label { opacity:1; transform:scale(1); }
-.vibora-cursor.is-interactive .vibora-cursor__hand { filter:drop-shadow(0 4px 7px rgba(109,29,58,.42)); transform:rotate(-5deg) scale(1.045); }
-.vibora-cursor.is-input .vibora-cursor__ring { opacity:0; }
-.vibora-cursor.is-pressed .vibora-cursor__ring { transform:scale(.78)!important; background:rgba(109,29,58,.28); }
-.vibora-cursor.is-pressed .vibora-cursor__hand { transform:rotate(7deg) scale(.9); }
-.vibora-cursor__label { max-width:60px; overflow:hidden; color:#6d1d3a; font:700 8px/1.1 'DM Mono',monospace; letter-spacing:.1em; text-align:center; opacity:0; transform:scale(.72) translateY(3px); transition:opacity .2s,transform .25s cubic-bezier(.2,.8,.2,1); }
-@keyframes vibora-flame-dance { from { transform:rotate(-5deg) scale(.94,1); } to { transform:rotate(6deg) scale(1.08,.95); } }
-@keyframes vibora-glint { from { opacity:.7; transform:scale(.9); } to { opacity:1; transform:scale(1.13); } }
-@media (prefers-reduced-motion:reduce) { .vibora-cursor__flame,.vibora-cursor__flame-glint { animation:none!important; } }
-body.has-premium-cursor, body.has-premium-cursor a, body.has-premium-cursor button, body.has-premium-cursor [role="button"] { cursor: none !important; }
-
+.vibora-cursor__arrow { position:absolute; top:-5px; left:-5px; width:46px; height:46px; overflow:visible; transform-origin:6px 5px; filter:drop-shadow(0 0 4px rgba(164,151,255,.72)) drop-shadow(0 3px 5px rgba(0,0,0,.3)); transition:scale .18s cubic-bezier(.2,.8,.2,1),filter .2s,opacity .15s; will-change:transform; }
+.vibora-cursor__arrow path { fill:#050505; stroke:#fff; stroke-width:5.2; stroke-linejoin:round; stroke-linecap:round; }
+.vibora-cursor.is-interactive .vibora-cursor__arrow { scale:1.08; filter:drop-shadow(0 0 7px rgba(164,151,255,.92)) drop-shadow(0 4px 7px rgba(0,0,0,.32)); }
+.vibora-cursor.is-input .vibora-cursor__arrow { opacity:0; }
+.vibora-cursor.is-pressed .vibora-cursor__arrow { scale:.86; }
+body.has-premium-cursor, body.has-premium-cursor a, body.has-premium-cursor button, body.has-premium-cursor [role="button"] { cursor:none!important; }
 /* Scroll reveals and tactile feedback stay transform-only for smooth mobile rendering. */
 [data-touch-fx="true"] { position: relative; isolation: isolate; overflow: hidden; -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
 [data-touch-fx="true"]::after {

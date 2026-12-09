@@ -1670,10 +1670,10 @@ function renderPremiumInteractions(root = app) {
     cursor.id = 'vibora-cursor';
     cursor.className = 'vibora-cursor';
     cursor.setAttribute('aria-hidden', 'true');
-    cursor.innerHTML = '<span class="vibora-cursor__ring"><span class="vibora-cursor__label"></span></span><svg class="vibora-cursor__hand" viewBox="0 0 68 80" aria-hidden="true"><defs><linearGradient id="vibora-cursor-skin" x1=".12" y1=".08" x2=".88" y2=".96"><stop stop-color="#fff7f1"/><stop offset=".58" stop-color="#e8c3bb"/><stop offset="1" stop-color="#c88b91"/></linearGradient><linearGradient id="vibora-cursor-flame" x1=".15" y1=".95" x2=".85" y2=".05"><stop stop-color="#6d1d3a"/><stop offset=".58" stop-color="#bd526d"/><stop offset="1" stop-color="#f0a7a3"/></linearGradient></defs><path class="vibora-cursor__flame" d="M32 27C22 19 31 12 31 4c10 6 16 13 9 23-2 3-5 4-8 0Z"/><path class="vibora-cursor__hand-fill" d="m34 27-2-12c-.6-4-6.8-4.3-7.5.2l-1.1 23.4c-3.7-4.3-7.6-7.7-11.1-8.1-4-.5-6.8 3.7-3.5 7.7l11.3 14.2c5 6.3 14 8.4 22.2 4.8 8.1-3.6 12.1-12.8 9.2-21.1l-2.3-6.4c-1.4-3.8-7.1-2.8-7.1 1.2v3l-3-11.5c-1-3.8-6.3-3.3-7 .6Z"/><path class="vibora-cursor__hand-outline" d="m34 27-2-12c-.6-4-6.8-4.3-7.5.2l-1.1 23.4c-3.7-4.3-7.6-7.7-11.1-8.1-4-.5-6.8 3.7-3.5 7.7l11.3 14.2c5 6.3 14 8.4 22.2 4.8 8.1-3.6 12.1-12.8 9.2-21.1l-2.3-6.4c-1.4-3.8-7.1-2.8-7.1 1.2v3l-3-11.5c-1-3.8-6.3-3.3-7 .6Z"/><path class="vibora-cursor__hand-detail" d="M25 39.7 24.5 50M43 39l2 8.5M20 51l5.5 4"/><path class="vibora-cursor__flame-glint" d="M35 23c-4-4-1-7 0-10 4 4 5 7 2 10-1 .7-1.4.7-2 0Z"/></svg>';
+    cursor.innerHTML = '<svg class="vibora-cursor__arrow" viewBox="0 0 80 80" aria-hidden="true"><path d="M9 5Q6 4 6 9v56q0 9 8 3l16-14 10 18q3 6 9 3l9-4q6-3 3-9L52 43l19-4q9-2 2-10L18 7Q12 5 9 5Z"/></svg>';
     document.body.append(cursor);
     document.body.classList.add('has-premium-cursor');
-    const label = cursor.querySelector('.vibora-cursor__label');
+    const arrow = cursor.querySelector('.vibora-cursor__arrow');
     let targetX = -100;
     let targetY = -100;
     let ringX = targetX;
@@ -1682,7 +1682,7 @@ function renderPremiumInteractions(root = app) {
     const moveCursor = () => {
       ringX += (targetX - ringX) * .15;
       ringY += (targetY - ringY) * .15;
-      cursor.querySelector('.vibora-cursor__ring').style.transform = 'translate3d(' + (ringX-targetX) + 'px,' + (ringY-targetY) + 'px,0)';
+      arrow.style.transform = 'translate3d(' + (ringX-targetX) + 'px,' + (ringY-targetY) + 'px,0)';
       if (Math.abs(targetX - ringX) > .25 || Math.abs(targetY - ringY) > .25) frame = requestAnimationFrame(moveCursor);
       else frame = 0;
     };
@@ -1699,7 +1699,6 @@ function renderPremiumInteractions(root = app) {
       const target = event.target.closest('a, button, [role="button"], .talent-card');
       cursor.classList.toggle('is-interactive', Boolean(target));
       cursor.classList.toggle('is-input', Boolean(event.target.closest('input, textarea, select, [contenteditable="true"]')));
-      label.textContent = target?.matches('[data-admin-profile], [data-public-profile], .talent-card') ? 'VIEW' : target ? 'OPEN' : '';
     }, { signal, passive: true });
     document.addEventListener('pointerout', (event) => {
       if (event.pointerType !== 'mouse') return;
