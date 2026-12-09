@@ -20,10 +20,6 @@ export function isConfiguredMasterAdmin(user, configuredEmail) {
   return Boolean(owner && email === owner && user?.app_metadata?.role === 'master_admin');
 }
 
-export function hasMasterAdminAssurance(claims) {
-  return claims?.aal === 'aal2';
-}
-
 export function getClientAddress(headers) {
   const forwardedFor = typeof headers?.['x-forwarded-for'] === 'string' ? headers['x-forwarded-for'] : '';
   const realIp = typeof headers?.['x-real-ip'] === 'string' ? headers['x-real-ip'] : '';

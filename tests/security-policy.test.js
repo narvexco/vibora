@@ -5,7 +5,6 @@ import {
   consumeRequestRateLimit,
   getClientAddress,
   getSupabaseSecretKey,
-  hasMasterAdminAssurance,
   isApprovedPublicFreelancer,
   parseWorkspaceRole,
   isConfiguredMasterAdmin,
@@ -28,12 +27,6 @@ test('master authorization requires the configured email and protected app metad
   assert.equal(isConfiguredMasterAdmin({ ...owner, user_metadata: { role: 'master_admin' }, app_metadata: {} }, owner.email), false);
   assert.equal(isConfiguredMasterAdmin({ ...owner, email: 'attacker@example.com' }, owner.email), false);
   assert.equal(isConfiguredMasterAdmin(owner, ''), false);
-});
-
-test('admin access requires the verified second-factor assurance level', () => {
-  assert.equal(hasMasterAdminAssurance({ aal: 'aal2' }), true);
-  assert.equal(hasMasterAdminAssurance({ aal: 'aal1' }), false);
-  assert.equal(hasMasterAdminAssurance(undefined), false);
 });
 
 test('admin routes accept bearer tokens and ignore cookie-only credentials', () => {

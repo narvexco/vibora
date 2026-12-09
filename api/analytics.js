@@ -1,7 +1,7 @@
 import { createClient } from '@supabase/supabase-js';
 import { attachDatabasePool } from '@vercel/functions';
 import { MongoClient } from 'mongodb';
-import { consumeRequestRateLimit, extractBearerToken, getClientAddress, hasMasterAdminAssurance, requestBodyIsWithinLimit } from './security-policy.js';
+import { consumeRequestRateLimit, extractBearerToken, getClientAddress, requestBodyIsWithinLimit } from './security-policy.js';
 
 let mongoPromise;
 let authClient;
@@ -92,13 +92,9 @@ export default async function handler(req, res) {
       && user.email?.trim().toLowerCase() === allowedAdminEmail
       && user.app_metadata?.role === 'master_admin';
     if (!isAdmin) return res.status(403).json({ error: 'Master admin access required.' });
-    const { data: claimsData, error: claimsError } = await getAuthClient().auth.getClaims(
-      extractBearerToken(req.headers.authorization),
-    );
-    if (claimsError || !hasMasterAdminAssurance(claimsData?.claims)) {
-      return res.status(403).json({ error: 'Complete master admin multi-factor verification.' });
+    if (!process.env.MONGODB_URI) {
+      return res.status(200).json({ days: 30, metrics: [], connected: false });
     }
-
     const collection = await getEventsCollection();
     const since = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
     const metrics = await collection.aggregate([

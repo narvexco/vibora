@@ -63,7 +63,6 @@ const navItems = [
 const app = document.querySelector('#app');
 let toastRegion = document.querySelector('.toast-region');
 let modalLayer = document.querySelector('.modal-layer');
-let pendingMasterMfaReject = null;
 
 async function renderFreelancerLaunchWorkspace() {
   document.title = 'Your studio — Vibora';
@@ -175,12 +174,9 @@ function openModal(title, content, wide = false) {
   modalLayer.querySelector('.modal__input')?.focus();
 }
 function closeModal() {
-  const cancelMfa = pendingMasterMfaReject;
-  pendingMasterMfaReject = null;
   modalLayer.setAttribute('aria-hidden', 'true');
   modalLayer.innerHTML = '';
   document.body.classList.remove('modal-open');
-  if (cancelMfa) cancelMfa(new Error('Master verification was cancelled.'));
 }
 function setRoute(route) {
   state.route = route;
@@ -899,7 +895,6 @@ async function updateMasterPassword(form) {
     if (!email) throw new Error('Your admin session expired. Sign in again.');
     const { error: reauthError } = await supabase.auth.signInWithPassword({ email, password: currentPassword });
     if (reauthError) throw new Error('The current password is incorrect.');
-    await enforceMasterAdminMfa();
     const { error } = await supabase.auth.updateUser({ password: newPassword });
     if (error) throw error;
     form.reset();
@@ -1034,9 +1029,7 @@ async function completeOAuthCallback() {
     if (sessionError || !session?.access_token) throw new Error('Google sign-in could not be completed.');
 
     if (role === 'master-admin' || session.user?.app_metadata?.role === 'master_admin') {
-      await enforceMasterAdminMfa();
-      const { data: verified } = await supabase.auth.getSession();
-      const user = await bootstrapMasterAdmin(verified?.session);
+      const user = await bootstrapMasterAdmin(session);
       masterPreviewAuthenticated = true;
       sessionStorage.setItem(masterAdminTabKey, '1');
       sessionStorage.setItem(masterAdminStartedKey, String(Date.now()));
@@ -1230,9 +1223,7 @@ function setupPublicInteractions() {
       let user = result.user;
       if (role === 'master-admin') {
         try {
-          await enforceMasterAdminMfa();
-          const { data: verifiedSession } = await supabase.auth.getSession();
-          user = await bootstrapMasterAdmin(verifiedSession.session);
+          user = await bootstrapMasterAdmin(result.session);
         } catch (bootstrapError) {
           await supabase.auth.signOut();
           showFeedback(bootstrapError?.message || 'This account does not have master administrator access.', true);
@@ -1420,89 +1411,6 @@ document.addEventListener('visibilitychange', () => {
   else if (getRouteUrl().pathname === '/admin' && !masterPreviewAuthenticated) navigateTo('/login?role=master-admin', true);
 });
 window.addEventListener('pagehide', () => lockMasterAdminSession(false));
-
-function promptForMasterTotp({ factorId, challengeId, enrollment }) {
-  return new Promise((resolve, reject) => {
-    let settled = false;
-    const setup = enrollment?.totp;
-    const qr = typeof setup?.qr_code === 'string'
-      ? `data:image/svg+xml;charset=utf-8,${encodeURIComponent(setup.qr_code)}`
-      : '';
-    const enrollmentMarkup = setup
-      ? `<div class="mfa-enrollment"><img src="${qr}" alt="Authenticator setup QR code"><div><b>Scan this with an authenticator app</b><p>If you’re setting this up on the same phone, choose “enter setup key manually” and use this key:</p><code>${escapeAdminHtml(setup.secret)}</code></div></div>`
-      : '<p class="mfa-copy">Enter the current six-digit code from your authenticator app.</p>';
-    openModal(setup ? 'Secure your master account' : 'Verify master access', `<form id="master-mfa-form" class="master-mfa-form"><span class="mfa-shield">${icon('lock',18)}</span><p class="mfa-copy">${setup ? 'Master access now requires a second step each time you sign in.' : 'Enter the current code from your authenticator app to continue.'}</p>${setup ? enrollmentMarkup : ''}<label for="master-mfa-code">6-digit verification code</label><input id="master-mfa-code" name="code" type="text" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" minlength="6" maxlength="6" required class="modal__input" placeholder="000000"><p class="master-mfa-feedback" role="alert" aria-live="polite" hidden></p><div class="modal-actions"><button type="button" class="button button--quiet" data-mfa-cancel>Cancel and sign out</button><button class="button button--primary" type="submit">Verify securely ${icon('arrow',14)}</button></div></form>`, true);
-    const form = modalLayer.querySelector('#master-mfa-form');
-    const input = form?.querySelector('[name="code"]');
-    const feedback = form?.querySelector('.master-mfa-feedback');
-    const submit = form?.querySelector('[type="submit"]');
-    const finish = (error) => {
-      if (settled) return;
-      settled = true;
-      pendingMasterMfaReject = null;
-      closeModal();
-      if (error) reject(error);
-      else resolve();
-    };
-    pendingMasterMfaReject = finish;
-    form?.querySelector('[data-mfa-cancel]')?.addEventListener('click', () => finish(new Error('Master verification was cancelled.')));
-    form?.addEventListener('submit', async (event) => {
-      event.preventDefault();
-      const code = String(new FormData(form).get('code') || '').trim();
-      if (!/^\d{6}$/.test(code)) {
-        feedback.hidden = false;
-        feedback.textContent = 'Enter all six digits from your authenticator app.';
-        return;
-      }
-      submit.disabled = true;
-      submit.textContent = 'Checking code…';
-      try {
-        const { error } = await supabase.auth.mfa.verify({ factorId, challengeId, code });
-        if (error) throw error;
-        const { data: assurance, error: assuranceError } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
-        if (assuranceError || assurance?.currentLevel !== 'aal2') throw new Error('The second factor was not confirmed.');
-        finish();
-      } catch {
-        if (!settled) {
-          feedback.hidden = false;
-          feedback.textContent = 'That code could not be verified. Check your authenticator and try again.';
-          submit.disabled = false;
-          submit.innerHTML = `Verify securely ${icon('arrow',14)}`;
-          input.value = '';
-          input.focus();
-        }
-      }
-    });
-    input?.focus();
-  });
-}
-
-async function enforceMasterAdminMfa() {
-  if (!supabase) throw new Error('Supabase authentication is unavailable.');
-  const { data: assurance, error: assuranceError } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
-  if (assuranceError) throw new Error('Master multi-factor verification is unavailable.');
-  if (assurance?.currentLevel === 'aal2') return;
-
-  const { data: factorList, error: factorError } = await supabase.auth.mfa.listFactors();
-  if (factorError) throw new Error('Master multi-factor verification is unavailable.');
-  let factor = factorList?.totp?.find((entry) => entry.status === 'verified');
-  let enrollment = null;
-  if (!factor) {
-    for (const pending of factorList?.totp || []) {
-      if (pending.status !== 'verified') await supabase.auth.mfa.unenroll({ factorId: pending.id });
-    }
-    const { data, error } = await supabase.auth.mfa.enroll({ factorType: 'totp', friendlyName: 'Vibora Master Admin' });
-    if (error || !data?.id || !data?.totp?.secret) {
-      throw new Error('TOTP setup is not enabled for this Supabase project. Enable authenticator MFA in Supabase, then sign in again.');
-    }
-    factor = { id: data.id };
-    enrollment = data.totp;
-  }
-
-  const { data: challenge, error: challengeError } = await supabase.auth.mfa.challenge({ factorId: factor.id });
-  if (challengeError || !challenge?.id) throw new Error('A master verification code could not be requested. Try again.');
-  await promptForMasterTotp({ factorId: factor.id, challengeId: challenge.id, enrollment });
-}
 
 async function bootstrapMasterAdmin(session) {
   if (!supabase || !session?.access_token) {

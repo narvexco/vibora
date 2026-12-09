@@ -177,17 +177,6 @@ body.has-premium-cursor, body.has-premium-cursor a, body.has-premium-cursor butt
 .public-profile-modal__studio { margin: 7px 0 0; color: #a88d98; font-size: 10px; }
 .public-profile-modal h3 { margin: 0; color: #f8e9e8; font: 600 20px 'Space Grotesk',sans-serif; }
 .public-profile-modal>p:not(.public-profile-modal__studio) { margin: 0; color: #beafb4; font-size: 11px; line-height: 1.8; }
-.master-mfa-form { display: grid; gap: 12px; }
-.mfa-shield { width: 46px; height: 46px; display: grid; place-items: center; border: 1px solid rgba(220,161,161,.2); border-radius: 15px; background: rgba(220,161,161,.12); color: #e5b2bb; }
-.mfa-copy { margin: 0; color: #c6b7bc; font-size: 12px; line-height: 1.7; }
-.mfa-enrollment { display: grid; grid-template-columns: 120px minmax(0,1fr); align-items: center; gap: 14px; padding: 13px; border: 1px solid rgba(220,161,161,.16); border-radius: 14px; background: rgba(255,255,255,.045); }
-.mfa-enrollment img { width: 120px; aspect-ratio: 1; border-radius: 8px; background: white; }
-.mfa-enrollment b { color: #f1e6e7; font-size: 11px; }
-.mfa-enrollment p { margin: 6px 0; color: #b6a7ad; font-size: 9px; line-height: 1.55; }
-.mfa-enrollment code { display: block; overflow-wrap: anywhere; color: #f0c5cc; font: 10px 'DM Mono',monospace; user-select: all; }
-.master-mfa-form>label { color: #ded0d5; font-size: 10px; font-weight: 700; }
-.master-mfa-form input { min-height: 48px; font: 600 20px 'DM Mono',monospace!important; letter-spacing: .28em; text-align: center; }
-.master-mfa-feedback { margin: 0; color: #e9aab2; font-size: 10px; }
 .freelancer-profile-form { display: grid; gap: 13px; }
 .freelancer-profile-form>label { display: grid; gap: 6px; color: #e7d9dd; font-size: 10px; font-weight: 650; }
 .freelancer-profile-form .modal__input { min-height: 43px; border-radius: 11px; font-size: 11px; }
@@ -270,8 +259,6 @@ body.has-premium-cursor, body.has-premium-cursor a, body.has-premium-cursor butt
   .marketplace-search-note { width: 100%; padding-left: 28px; }
   .talent-section-head { align-items: flex-start; }
   .marketplace-empty { min-height: 300px; border-radius: 19px; }
-  .mfa-enrollment { grid-template-columns: 1fr; }
-  .mfa-enrollment img { width: 140px; justify-self: center; }
   .freelancer-launch { padding-inline: 15px; }
   .freelancer-launch-nav { height: 64px; }
   .freelancer-launch-secure { display: none; }

@@ -1,5 +1,5 @@
 import { createClient } from '@supabase/supabase-js';
-import { consumeRequestRateLimit, extractBearerToken, getClientAddress, getSupabaseSecretKey, hasMasterAdminAssurance, isConfiguredMasterAdmin, parseFreelancerMutation, requestBodyIsWithinLimit } from './security-policy.js';
+import { consumeRequestRateLimit, extractBearerToken, getClientAddress, getSupabaseSecretKey, isConfiguredMasterAdmin, parseFreelancerMutation, requestBodyIsWithinLimit } from './security-policy.js';
 
 const authOptions = {
   auth: { autoRefreshToken: false, persistSession: false, detectSessionInUrl: false },
@@ -42,12 +42,6 @@ async function getAuthorizedClients(req) {
     console.warn(JSON.stringify({ event: 'security.admin_permission_denied', route: 'freelancers', at: new Date().toISOString() }));
     return { error: { status: 403, message: 'Master admin access required.' } };
   }
-  const { data: claimsData, error: claimsError } = await publicClient.auth.getClaims(token);
-  if (claimsError || !hasMasterAdminAssurance(claimsData?.claims)) {
-    console.warn(JSON.stringify({ event: 'security.admin_mfa_required', route: 'freelancers', at: new Date().toISOString() }));
-    return { error: { status: 403, message: 'Complete master admin multi-factor verification.' } };
-  }
-
   return {
     admin: createClient(url, serviceKey, authOptions),
     owner: user,

@@ -1,5 +1,5 @@
 import { createClient } from '@supabase/supabase-js';
-import { consumeRequestRateLimit, extractBearerToken, getClientAddress, getSupabaseSecretKey, hasMasterAdminAssurance, isConfiguredMasterAdmin, requestIsWithinLimit } from './security-policy.js';
+import { consumeRequestRateLimit, extractBearerToken, getClientAddress, getSupabaseSecretKey, isConfiguredMasterAdmin, requestIsWithinLimit } from './security-policy.js';
 
 export default async function handler(req, res) {
   res.setHeader('Cache-Control', 'no-store');
@@ -45,11 +45,6 @@ export default async function handler(req, res) {
     if (user.email?.trim().toLowerCase() !== allowedEmail) {
       console.warn(JSON.stringify({ event: 'security.admin_permission_denied', route: 'bootstrap', at: new Date().toISOString() }));
       return res.status(403).json({ error: 'This email is not the configured master administrator.' });
-    }
-    const { data: claimsData, error: claimsError } = await publicClient.auth.getClaims(token);
-    if (claimsError || !hasMasterAdminAssurance(claimsData?.claims)) {
-      console.warn(JSON.stringify({ event: 'security.admin_mfa_required', route: 'bootstrap', at: new Date().toISOString() }));
-      return res.status(403).json({ error: 'Complete master admin multi-factor verification.' });
     }
     if (!consumeRequestRateLimit(`admin-bootstrap:${user.id}`, 10, 60 * 60 * 1000)) {
       res.setHeader('Retry-After', '3600');
