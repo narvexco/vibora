@@ -51,6 +51,30 @@ export async function initializeSupabase() {
   return initialization;
 }
 
+// Supabase redirects directly to its authorize endpoint for OAuth. Preflight
+// that endpoint without following the redirect so provider/configuration errors
+// stay inside the app instead of leaving users on a raw Supabase JSON page.
+export async function checkGoogleOAuthProvider(redirectTo = `${window.location.origin}/auth/callback`) {
+  if (!supabaseConfigured || !url || !key) throw new Error('Account sign-in is not configured.');
+  const target = new URL('/auth/v1/authorize', url);
+  target.searchParams.set('provider', 'google');
+  target.searchParams.set('redirect_to', redirectTo);
+  const response = await fetch(target, {
+    method: 'GET',
+    headers: { apikey: key },
+    redirect: 'manual',
+    cache: 'no-store',
+  });
+  if (response.status === 0 || response.type === 'opaqueredirect' || response.status === 302) return true;
+  if (response.ok) return true;
+  const detail = await response.json().catch(() => ({}));
+  if (String(detail.msg || detail.message || '').toLowerCase().includes('provider is not enabled')
+    || String(detail.msg || '').toLowerCase().includes('unsupported provider')) {
+    throw new Error('Google sign-in is disabled for this Supabase project. Enable Google in Authentication → Sign In / Providers, then save and try again.');
+  }
+  throw new Error('Google sign-in could not be verified. Check the Supabase Google provider and redirect URL settings.');
+}
+
 export async function getWorkspaceProfile(user) {
   if (!supabase || !user) return null;
   const { data, error } = await supabase

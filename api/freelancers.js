@@ -42,6 +42,21 @@ export default async function handler(req, res) {
     const { data: users, error: usersError } = await admin.auth.admin.listUsers({ page: 1, perPage: 1000 });
     if (usersError) throw usersError;
     const usersById = new Map((users?.users || []).map((user) => [user.id, user]));
+    stage = 'public_work_query';
+    const { data: workRows, error: workError } = await admin
+      .from('freelancer_work')
+      .select('freelancer_id, title, description, status')
+      .eq('is_public', true)
+      .order('created_at', { ascending: false })
+      .limit(300);
+    const workspaceSchemaMissing = workError && ['42P01', '42703', 'PGRST204', 'PGRST205'].includes(workError.code);
+    if (workError && !workspaceSchemaMissing) throw workError;
+    const showcaseByOwner = new Map();
+    for (const item of workspaceSchemaMissing ? [] : (workRows || [])) {
+      const list = showcaseByOwner.get(item.freelancer_id) || [];
+      if (list.length < 6) list.push({ title: cleanText(item.title, 120), description: cleanText(item.description, 300), status: item.status === 'completed' ? 'Completed' : 'In progress' });
+      showcaseByOwner.set(item.freelancer_id, list);
+    }
 
     const people = (profileRows || []).flatMap((profile) => {
       const user = usersById.get(profile.id);
@@ -51,8 +66,10 @@ export default async function handler(req, res) {
       const studio = cleanText(profile.workspace_name || metadata.workspace_name, 80) || 'Independent studio';
       const focus = cleanText(metadata.primary_skill || metadata.discipline, 90) || 'Independent freelancer';
       const about = cleanText(metadata.public_bio || metadata.bio, 280);
+      const work = showcaseByOwner.get(profile.id) || [];
+      if (!name || !focus || !about) return [];
       const initials = name.split(/\s+/).map((part) => part[0]).join('').slice(0, 2).toUpperCase();
-      return [{ name, studio, focus, about, initials: initials || 'F' }];
+      return [{ name, studio, focus, about, initials: initials || 'F', work }];
     }).slice(0, 100);
 
     return json(res, 200, { people });

@@ -1,6 +1,6 @@
 import './style.scss';
 import './premium-motion.scss';
-import { getWorkspaceProfile, initializeSupabase, recordAuthEvent, supabase, supabaseConfigured } from './lib/supabase.js';
+import { checkGoogleOAuthProvider, getWorkspaceProfile, initializeSupabase, recordAuthEvent, supabase, supabaseConfigured } from './lib/supabase.js';
 
 const VIBORA_PRODUCTION_ORIGIN = import.meta.env.VITE_PUBLIC_APP_URL?.trim() || 'https://vibora-psi.vercel.app';
 function applyTheme(theme, save = false) {
@@ -168,7 +168,7 @@ async function renderFreelancerLaunchWorkspace() {
       app.querySelector('[data-freelancer-bio]').textContent = bio || 'Your introduction will appear here after you add it.';
       app.querySelector('[data-freelancer-profile-state]').textContent = focus && bio ? 'PROFILE COMPLETE' : 'PROFILE NEEDS DETAILS';
       const statusNode = app.querySelector('[data-freelancer-status]');
-      statusNode.innerHTML = status === 'Active' ? `${icon('check',13)} APPROVED FOR DISCOVERY` : `${icon('clock',13)} PROFILE IN REVIEW`;
+      statusNode.innerHTML = status === 'Active' ? `${icon('check',13)} ${focus && bio ? 'APPROVED · PROFILE LIVE' : 'APPROVED · FINISH YOUR PROFILE'}` : `${icon('clock',13)} PROFILE IN REVIEW`;
       statusNode.classList.toggle('is-approved', status === 'Active');
       const approvalRefresh = app.querySelector('[data-refresh-freelancer-status]');
       if (approvalRefresh) {
@@ -269,7 +269,7 @@ async function setupFreelancerManagement(user) {
     const content = kind === 'clients'
       ? `<form data-freelancer-record-form="clients" class="freelancer-profile-form"><p class="freelancer-profile-intro">This client list is private to your workspace.</p><label>Client name<input class="modal__input" name="name" maxlength="100" required></label><label>Email (optional)<input class="modal__input" name="email" type="email" maxlength="254"></label><label>Company (optional)<input class="modal__input" name="company" maxlength="120"></label><label>Private notes (optional)<textarea class="modal__input" name="notes" maxlength="1000" rows="3"></textarea></label><div class="freelancer-profile-feedback" aria-live="polite" hidden></div><button class="button button--primary" type="submit">Save client</button></form>`
       : kind === 'work'
-        ? `<form data-freelancer-record-form="work" class="freelancer-profile-form"><p class="freelancer-profile-intro">Add a current or completed project. Amounts are your own records.</p><label>Project name<input class="modal__input" name="title" maxlength="120" required></label><label>Client<select class="modal__input" name="client_id">${clientOptions}</select></label><label>Details<textarea class="modal__input" name="description" maxlength="2000" rows="3"></textarea></label><label>Project amount (INR)<input class="modal__input" name="amount" type="number" min="0" step="0.01" value="0" required></label><label>Status<select class="modal__input" name="status"><option value="in_progress">In progress</option><option value="completed">Completed</option></select></label><div class="freelancer-profile-feedback" aria-live="polite" hidden></div><button class="button button--primary" type="submit">Save work</button></form>`
+        ? `<form data-freelancer-record-form="work" class="freelancer-profile-form"><p class="freelancer-profile-intro">Add a current or completed project. Amounts are private bookkeeping; choose whether this project appears in your public portfolio.</p><label>Project name<input class="modal__input" name="title" maxlength="120" required></label><label>Client<select class="modal__input" name="client_id">${clientOptions}</select></label><label>Details<textarea class="modal__input" name="description" maxlength="2000" rows="3"></textarea></label><label>Project amount (INR)<input class="modal__input" name="amount" type="number" min="0" step="0.01" value="0" required></label><label>Status<select class="modal__input" name="status"><option value="in_progress">In progress</option><option value="completed">Completed</option></select></label><label class="freelancer-public-toggle"><input type="checkbox" name="is_public"><span>Show in my public portfolio</span></label><div class="freelancer-profile-feedback" aria-live="polite" hidden></div><button class="button button--primary" type="submit">Save work</button></form>`
         : `<form data-freelancer-record-form="charges" class="freelancer-profile-form"><p class="freelancer-profile-intro">Create a private quote or receivable record. No payment is collected by Vibora.</p><label>Description<input class="modal__input" name="description" maxlength="160" required placeholder="e.g. Website design milestone"></label><label>Client<select class="modal__input" name="client_id">${clientOptions}</select></label><label>Project<select class="modal__input" name="work_id">${workOptions}</select></label><label>Amount (INR)<input class="modal__input" name="amount" type="number" min="0.01" step="0.01" required></label><label>Status<select class="modal__input" name="status"><option value="draft">Draft</option><option value="sent">Sent</option><option value="paid">Paid</option><option value="overdue">Overdue</option></select></label><label>Due date (optional)<input class="modal__input" name="due_date" type="date"></label><div class="freelancer-profile-feedback" aria-live="polite" hidden></div><button class="button button--primary" type="submit">Save charge</button></form>`;
     openModal(kind === 'clients' ? 'Add a client' : kind === 'work' ? 'Add your work' : 'Record a charge', content, true);
     modalLayer.querySelector('[data-freelancer-record-form]')?.addEventListener('submit', async (event) => {
@@ -280,7 +280,7 @@ async function setupFreelancerManagement(user) {
       const values = Object.fromEntries(new FormData(form).entries());
       let row;
       if (kind === 'clients') row = { name: String(values.name).trim(), email: String(values.email || '').trim().toLowerCase(), company: String(values.company || '').trim(), notes: String(values.notes || '').trim() };
-      if (kind === 'work') row = { title: String(values.title).trim(), client_id: values.client_id || null, description: String(values.description || '').trim(), amount: Number(values.amount), currency: 'INR', status: values.status };
+      if (kind === 'work') row = { title: String(values.title).trim(), client_id: values.client_id || null, description: String(values.description || '').trim(), amount: Number(values.amount), currency: 'INR', status: values.status, is_public: values.is_public === 'on' };
       if (kind === 'charges') row = { description: String(values.description).trim(), client_id: values.client_id || null, work_id: values.work_id || null, amount: Number(values.amount), currency: 'INR', status: values.status, due_date: values.due_date || null };
       submit.disabled = true;
       try {
@@ -672,8 +672,11 @@ function buildAdminProfileMarkup(account, status, live) {
   const planKey = adminPlanKey(account);
   const rating = account.rating && account.rating !== 'New' ? escapeAdminHtml(account.rating) : '—';
   const projects = account.projects !== null && account.projects !== undefined && Number.isFinite(Number(account.projects)) ? escapeAdminHtml(account.projects) : '—';
-  const earned = account.earned ? escapeAdminHtml(account.earned) : 'Not connected';
-  const monthly = account.monthly ? escapeAdminHtml(account.monthly) : 'Not connected';
+  const earned = account.earned ? escapeAdminHtml(account.earned) : '₹0';
+  const monthly = account.monthly ? escapeAdminHtml(account.monthly) : '₹0';
+  const workspaceDataNote = account.workspaceReady === false
+    ? 'Workspace tables need to be applied in Supabase before project and payment records can appear.'
+    : 'Figures reflect project and charge records entered in the freelancer workspace. Vibora does not process or transfer payments.';
   const profileType = live ? 'LIVE SUPABASE ACCOUNT' : 'PREVIEW PROFILE';
   const complaintNote = live
     ? 'Client reviews and complaints are not connected to a project feedback record yet.'
@@ -690,9 +693,9 @@ function buildAdminProfileMarkup(account, status, live) {
       <div class="profile-showcase-foot"><span>MEMBER SINCE <b>${escapeAdminHtml(account.joined || '—')}</b></span><span>ACCOUNT ID <b>${escapeAdminHtml(String(account.id || '').slice(0, 8).toUpperCase() || '—')}</b></span></div>
     </section>
     <nav class="admin-profile-tabs" role="tablist" aria-label="Freelancer profile sections"><button type="button" role="tab" aria-selected="true" class="is-active" data-profile-tab="overview">Overview</button><button type="button" role="tab" aria-selected="false" data-profile-tab="earnings">Earnings</button><button type="button" role="tab" aria-selected="false" data-profile-tab="trust">Ratings & concerns</button><button type="button" role="tab" aria-selected="false" data-profile-tab="controls">Account controls</button></nav>
-    <section class="admin-profile-panel is-active" role="tabpanel" data-profile-panel="overview"><div class="profile-stat-grid profile-stat-grid--premium"><article><small>CLIENT RATING</small><b>${rating === '—' ? 'Not tracked' : `★ ${rating}`}</b><span>${live ? 'Feedback records pending' : 'Preview rating'}</span></article><article><small>COMPLETED PROJECTS</small><b>${projects}</b><span>${live ? 'Project data not connected' : 'Preview value'}</span></article><article><small>LIFETIME EARNINGS</small><b>${earned}</b><span>${live ? 'Payment data not connected' : 'Preview value'}</span></article><article><small>THIS MONTH</small><b>${monthly}</b><span>${live ? 'Payment data not connected' : 'Preview value'}</span></article></div><div class="profile-overview-note"><span class="profile-note-mark">✳</span><div><b>${live ? 'Profile connected to Supabase' : 'Sample workspace profile'}</b><p>${live ? 'Identity and account status are live. Project, payment, and client feedback records are not yet connected to this workspace.' : 'Preview figures are examples only. Connect the corresponding project, payout, and feedback records to show verified figures here.'}</p></div></div></section>
-    <section class="admin-profile-panel" role="tabpanel" data-profile-panel="earnings" hidden><div class="profile-panel-heading"><div><span class="admin-section-kicker">PAYMENT HISTORY</span><h4>Earnings overview</h4></div><span class="profile-data-state">${live ? 'NOT CONNECTED' : 'PREVIEW DATA'}</span></div><div class="profile-earnings-grid"><article><small>LIFETIME PAID</small><b>${earned}</b></article><article><small>LAST 30 DAYS</small><b>${monthly}</b></article><article><small>PROJECTS COMPLETED</small><b>${projects}</b></article></div><div class="profile-data-empty"><span>↗</span><div><b>${live ? 'No payment ledger connected' : 'Preview figures only'}</b><p>${live ? 'Connect a payment provider and payout ledger before treating earnings as financial records.' : 'These example values are not connected to payments.'}</p></div></div></section>
-    <section class="admin-profile-panel" role="tabpanel" data-profile-panel="trust" hidden><div class="profile-panel-heading"><div><span class="admin-section-kicker">CLIENT EXPERIENCE</span><h4>Ratings & concerns</h4></div><span class="profile-data-state">${live ? 'NOT CONNECTED' : 'PREVIEW DATA'}</span></div><div class="profile-trust-grid"><article><span>★</span><div><small>AVERAGE RATING</small><b>${rating === '—' ? 'Not tracked' : rating}</b></div></article><article><span>◎</span><div><small>CLIENT COMPLAINTS</small><b>${live ? 'Not connected' : 'Not in preview'}</b></div></article></div><div class="profile-data-empty"><span>✳</span><div><b>${live ? 'Feedback records are not connected' : 'Complaint history is not part of this sample'}</b><p>${escapeAdminHtml(complaintNote)} Vibora does not store this data yet, so no client rating or complaint is being claimed.</p></div></div></section>
+    <section class="admin-profile-panel is-active" role="tabpanel" data-profile-panel="overview"><div class="profile-stat-grid profile-stat-grid--premium"><article><small>CLIENT RATING</small><b>${rating === '—' ? 'No reviews yet' : `★ ${rating}`}</b><span>${rating === '—' ? 'No client feedback submitted' : 'Based on recorded client feedback'}</span></article><article><small>COMPLETED PROJECTS</small><b>${projects}</b><span>${Number(account.activeProjects) || 0} currently in progress</span></article><article><small>RECORDED AS PAID</small><b>${earned}</b><span>Freelancer bookkeeping records</span></article><article><small>PAID THIS MONTH</small><b>${monthly}</b><span>Recorded this calendar month</span></article></div><div class="profile-overview-note"><span class="profile-note-mark">✳</span><div><b>${live ? 'Live account and workspace' : 'Sample workspace profile'}</b><p>${live ? escapeAdminHtml(workspaceDataNote) : 'Preview figures are examples only.'}</p></div></div></section>
+    <section class="admin-profile-panel" role="tabpanel" data-profile-panel="earnings" hidden><div class="profile-panel-heading"><div><span class="admin-section-kicker">BOOKKEEPING</span><h4>Earnings overview</h4></div><span class="profile-data-state">RECORDED TOTALS</span></div><div class="profile-earnings-grid"><article><small>RECORDED AS PAID</small><b>${earned}</b></article><article><small>PAID THIS MONTH</small><b>${monthly}</b></article><article><small>OPEN CHARGES</small><b>${account.pending ? escapeAdminHtml(account.pending) : '₹0'}</b></article></div><div class="profile-data-empty"><span>↗</span><div><b>Workspace ledger totals</b><p>${escapeAdminHtml(workspaceDataNote)}</p></div></div></section>
+    <section class="admin-profile-panel" role="tabpanel" data-profile-panel="trust" hidden><div class="profile-panel-heading"><div><span class="admin-section-kicker">CLIENT EXPERIENCE</span><h4>Ratings & concerns</h4></div><span class="profile-data-state">CLIENT FEEDBACK</span></div><div class="profile-trust-grid"><article><span>★</span><div><small>AVERAGE RATING</small><b>${rating === '—' ? 'No reviews yet' : rating}</b></div></article><article><span>◎</span><div><small>CLIENT COMPLAINTS</small><b>${account.complaints?.length || 0}</b></div></article></div><div class="profile-data-empty"><span>✳</span><div><b>${rating === '—' ? 'No feedback submitted yet' : 'Feedback summary'}</b><p>Ratings and complaints will appear here when clients submit feedback through a project. No feedback records exist for this account yet.</p></div></div></section>
     <section class="admin-profile-panel" role="tabpanel" data-profile-panel="controls" hidden><div class="profile-panel-heading"><div><span class="admin-section-kicker">PLATFORM PERMISSIONS</span><h4>Account controls</h4></div>${adminStatusLabel(status)}</div><div class="profile-account-controls"><div><b>Access status</b><p>Pause applies a temporary 30-day sign-in hold. Freeze blocks access until you reactivate the account.</p><div class="profile-control-actions">${actions}</div></div><div class="profile-plan-control"><label for="profile-plan-${escapeAdminHtml(account.id)}">Plan entitlement <span>Billing connection is not active</span></label><div><select id="profile-plan-${escapeAdminHtml(account.id)}" data-profile-plan>${[['starter','Starter · Trial'],['pro','Pro · ₹799/mo'],['studio','Studio · ₹1,499/mo']].map(([key,label])=>`<option value="${key}" ${key===planKey?'selected':''}>${label}</option>`).join('')}</select><button type="button" data-profile-plan-save>Save plan</button></div></div></div><p class="profile-security-note">Account changes are recorded in protected Supabase auth metadata and can only be performed by the master administrator.</p></section>
   </div>`;
 }
@@ -1155,7 +1158,10 @@ function renderCustomerMarketplaceLaunch() {
     }).join('');
     list.querySelectorAll('[data-public-profile]').forEach((card, index) => card.addEventListener('click', () => {
       const person = people[index];
-      openModal(person.name || 'Freelancer profile', '<div class="public-profile-modal"><span class="talent-avatar talent-avatar--rose">' + escapeAdminHtml(person.initials || 'F') + '</span><p class="public-profile-modal__studio">' + escapeAdminHtml(person.studio || 'Independent studio') + '</p><h3>' + escapeAdminHtml(person.focus || 'Independent freelancer') + '</h3><p>' + escapeAdminHtml(person.about || 'A new independent profile, ready to be discovered.') + '</p><span class="profile-data-state">APPROVED FOR DISCOVERY · NEW TO VIBORA</span></div>', true);
+      const showcase = Array.isArray(person.work) && person.work.length
+        ? '<section class="public-profile-work"><span class="public-kicker">SELECTED WORK</span>' + person.work.map((item) => '<article><b>' + escapeAdminHtml(item.title) + '</b><p>' + escapeAdminHtml(item.description || 'Project details available on request.') + '</p><small>' + escapeAdminHtml(item.status) + '</small></article>').join('') + '</section>'
+        : '<p class="public-profile-no-work">Selected projects will appear here when this freelancer adds them to their portfolio.</p>';
+      openModal(person.name || 'Freelancer profile', '<div class="public-profile-modal"><span class="talent-avatar talent-avatar--rose">' + escapeAdminHtml(person.initials || 'F') + '</span><p class="public-profile-modal__studio">' + escapeAdminHtml(person.studio || 'Independent studio') + '</p><h3>' + escapeAdminHtml(person.focus || 'Independent freelancer') + '</h3><p>' + escapeAdminHtml(person.about || 'A new independent profile, ready to be discovered.') + '</p><span class="profile-data-state">APPROVED FOR DISCOVERY · NEW TO VIBORA</span>' + showcase + '<a class="public-button public-button--small" href="/signup?role=client">Start a project ↗</a></div>', true);
     }));
     const updateSearch = () => {
       const term = search.value.trim().toLowerCase();
@@ -1337,12 +1343,12 @@ async function startGoogleOAuth(button, feedback, role) {
   button.setAttribute('aria-busy', 'true');
   button.innerHTML = '<span class="google-mark" aria-hidden="true">G</span><span class="auth-spinner" aria-hidden="true"></span> Connecting to Google…';
   try {
-    const callback = new URL('/auth/callback', window.location.origin);
-    callback.searchParams.set('role', role);
+    const redirectTo = authRedirectUrl('/auth/callback', { role });
+    await checkGoogleOAuthProvider(redirectTo);
     const { error } = await supabase.auth.signInWithOAuth({
       provider: 'google',
       options: {
-        redirectTo: authRedirectUrl('/auth/callback', { role }),
+        redirectTo,
         queryParams: { access_type: 'offline', prompt: 'select_account' },
       },
     });
@@ -1353,8 +1359,8 @@ async function startGoogleOAuth(button, feedback, role) {
     feedback.classList.add('is-error');
     const detail = String(error?.message || '').toLowerCase();
     feedback.textContent = detail.includes('provider is not enabled') || detail.includes('unsupported provider')
-      ? 'Google sign-in is not enabled for this Supabase project yet. Enable Google under Authentication → Sign In / Providers.'
-      : 'Google sign-in could not start. Check the Google provider and callback URL settings, then try again.';
+      ? 'Google sign-in is disabled for this Supabase project. In the same project shown in your Vercel variables, open Authentication → Sign In / Providers → Google, turn it on, add the Google Client ID and Secret, save, then try again.'
+      : error?.message || 'Google sign-in could not start. Check the Google provider and callback URL settings, then try again.';
     button.disabled = false;
     button.removeAttribute('aria-busy');
     button.innerHTML = '<span class="google-mark" aria-hidden="true">G</span> Continue with Google';

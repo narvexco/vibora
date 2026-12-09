@@ -20,6 +20,7 @@ create table if not exists public.freelancer_work (
   title text not null check (char_length(title) between 1 and 120),
   description text not null default '' check (char_length(description) <= 2000),
   status text not null default 'in_progress' check (status in ('in_progress', 'completed')),
+  is_public boolean not null default false,
   amount numeric(12,2) not null default 0 check (amount >= 0),
   currency text not null default 'INR' check (currency in ('INR', 'USD', 'EUR', 'GBP')),
   created_at timestamptz not null default now(),
@@ -28,6 +29,8 @@ create table if not exists public.freelancer_work (
   constraint freelancer_work_client_owner foreign key (client_id, freelancer_id)
     references public.freelancer_clients(id, freelancer_id) on delete set null (client_id)
 );
+
+alter table public.freelancer_work add column if not exists is_public boolean not null default false;
 
 create table if not exists public.freelancer_charges (
   id uuid primary key default gen_random_uuid(),

@@ -76,6 +76,37 @@ async function listFreelancers(admin) {
   if (usersError) throw usersError;
   const usersById = new Map((userPage?.users || []).map((user) => [user.id, user]));
 
+  // Workspace records are the source of truth for project and bookkeeping totals.
+  // Empty tables correctly produce zero values; a missing table is reported as
+  // setup-required instead of presenting fabricated financial data.
+  const [workResult, chargeResult] = await Promise.all([
+    admin.from('freelancer_work').select('freelancer_id, status'),
+    admin.from('freelancer_charges').select('freelancer_id, amount, status, created_at, currency'),
+  ]);
+  const workspaceReady = !workResult.error && !chargeResult.error;
+  const workByOwner = new Map();
+  for (const work of workResult.data || []) {
+    const current = workByOwner.get(work.freelancer_id) || { active: 0, completed: 0 };
+    if (work.status === 'completed') current.completed += 1;
+    else current.active += 1;
+    workByOwner.set(work.freelancer_id, current);
+  }
+  const chargeByOwner = new Map();
+  for (const charge of chargeResult.data || []) {
+    const current = chargeByOwner.get(charge.freelancer_id) || { earned: {}, monthly: {}, pending: {} };
+    const amount = Number(charge.amount) || 0;
+    const currency = ['INR', 'USD', 'EUR', 'GBP'].includes(charge.currency) ? charge.currency : 'INR';
+    if (charge.status === 'paid') {
+      current.earned[currency] = (current.earned[currency] || 0) + amount;
+      if (charge.created_at && new Date(charge.created_at) >= new Date(new Date().getFullYear(), new Date().getMonth(), 1)) current.monthly[currency] = (current.monthly[currency] || 0) + amount;
+    } else if (['sent', 'overdue'].includes(charge.status)) current.pending[currency] = (current.pending[currency] || 0) + amount;
+    chargeByOwner.set(charge.freelancer_id, current);
+  }
+  const money = (totals) => {
+    const entries = Object.entries(totals || {}).filter(([, amount]) => amount > 0);
+    return entries.length ? entries.map(([currency, amount]) => new Intl.NumberFormat('en-IN', { style: 'currency', currency, maximumFractionDigits: 0 }).format(amount)).join(' · ') : '₹0';
+  };
+
   const accounts = (profileRows || []).flatMap((profile) => {
     const user = usersById.get(profile.id);
     if (!user) return [];
@@ -90,6 +121,8 @@ async function listFreelancers(admin) {
       ? new Date(createdAt).toLocaleDateString('en-IN', { month: 'short', year: 'numeric' })
       : '—';
     const planKey = Object.hasOwn(plans, appMetadata.vibora_plan) ? appMetadata.vibora_plan : 'starter';
+    const work = workByOwner.get(user.id) || { active: 0, completed: 0 };
+    const charges = chargeByOwner.get(user.id) || { earned: {}, monthly: {}, pending: {} };
 
     return [{
       id: user.id,
@@ -100,14 +133,17 @@ async function listFreelancers(admin) {
       photo: safePhoto(metadata.avatar_url || metadata.picture || metadata.photo_url),
       avatar: initials,
       tone: 'rose',
-      projects: null,
+      projects: work.completed,
+      activeProjects: work.active,
       joined,
       status: normalizeStatus(appMetadata.vibora_account_status),
       verified: false,
       emailVerified: Boolean(user.email_confirmed_at),
       rating: null,
-      earned: null,
-      monthly: null,
+      earned: money(charges.earned),
+      monthly: money(charges.monthly),
+      pending: money(charges.pending),
+      workspaceReady,
       planKey,
       plan: plans[planKey],
       complaints: [],
