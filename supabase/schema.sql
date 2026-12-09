@@ -12,7 +12,7 @@ alter table public.profiles enable row level security;
 revoke all on public.profiles from anon;
 grant select on public.profiles to authenticated;
 grant update (display_name, workspace_name) on public.profiles to authenticated;
-grant select, update on public.profiles to service_role;
+grant select, insert, update on public.profiles to service_role;
 
 drop policy if exists "Profiles are readable by their owner" on public.profiles;
 create policy "Profiles are readable by their owner"

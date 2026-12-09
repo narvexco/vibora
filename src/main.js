@@ -2,6 +2,15 @@ import './style.scss';
 import './premium-motion.scss';
 import { getWorkspaceProfile, recordAuthEvent, supabase, supabaseConfigured } from './lib/supabase.js';
 
+const VIBORA_PRODUCTION_ORIGIN = import.meta.env.VITE_PUBLIC_APP_URL?.trim() || 'https://vibora-psi.vercel.app';
+function authRedirectUrl(path, params = {}) {
+  const localHost = ['localhost', '127.0.0.1'].includes(window.location.hostname);
+  const base = localHost ? window.location.origin : VIBORA_PRODUCTION_ORIGIN;
+  const target = new URL(path, base);
+  for (const [key, value] of Object.entries(params)) target.searchParams.set(key, value);
+  return target.toString();
+}
+
 async function assertPasswordNotBreached(password) {
   if (password.length < 12) throw new Error('Use a password with at least 12 characters.');
   if (password.length > 256) throw new Error('Choose a shorter password.');
@@ -74,7 +83,7 @@ async function renderFreelancerLaunchWorkspace() {
     <section class="freelancer-launch-hero"><span class="public-kicker"><i></i> YOUR INDEPENDENT PRACTICE</span><h1>Your studio<br><em>starts here.</em></h1><p>A clear place to introduce your work, meet a good-fit client, and make the next step feel simple.</p><div class="freelancer-launch-actions"><button type="button" class="public-button" data-profile-edit>Complete your profile <span>↗</span></button><span class="freelancer-account-status" data-freelancer-status>${icon('clock',13)} PROFILE IN REVIEW</span></div></section>
     <section class="freelancer-launch-grid"><article class="freelancer-studio-card"><div class="freelancer-studio-card__head"><span class="public-kicker">YOUR STUDIO CARD</span><button type="button" class="freelancer-edit-link" data-profile-edit>Edit profile ${icon('arrow',12)}</button></div><div class="freelancer-studio-identity"><span class="freelancer-studio-avatar" data-freelancer-avatar>${initials}</span><div><h2 data-freelancer-name>${safeName}</h2><p data-freelancer-workspace>${escapeAdminHtml(account.workspace || 'Add your studio name')}</p></div></div><p class="freelancer-studio-focus" data-freelancer-focus>Choose the skills you want clients to find.</p><p class="freelancer-studio-bio" data-freelancer-bio>Your introduction will appear here after you add it.</p><div class="freelancer-studio-foot"><span>${icon('shield',13)} Your private details stay private</span><span data-freelancer-profile-state>PROFILE NEEDS DETAILS</span></div></article>
       <article class="freelancer-first-work"><span class="freelancer-orbit" aria-hidden="true"><i></i><b></b><strong>V</strong></span><div><span class="public-kicker">YOUR NEXT GOOD THING</span><h2>No projects yet.</h2><p>When a client chooses you, your project scope, milestones, and conversation will have a clear home here.</p><span class="freelancer-data-note">VIBORA IS OPENING ITS FIRST COHORT</span></div></article>
-    </section><footer class="freelancer-launch-footer">${wordmark}<span>INDEPENDENT WORK, HELD WITH CARE.</span><a href="/">Visit Vibora ↗</a></footer></main>`;
+    </section><section class="freelancer-manage" data-approved-workspace hidden><div class="freelancer-manage-head"><div><span class="public-kicker">YOUR PRIVATE STUDIO</span><h2>Keep your work <em>in motion.</em></h2><p>Manage your own client list, projects and charge records. Only your account can see these details.</p></div><div class="freelancer-manage-actions"><button type="button" class="button button--quiet" data-add-client>${icon('plus',14)} Add client</button><button type="button" class="button button--quiet" data-add-work>${icon('plus',14)} Add work</button><button type="button" class="button button--primary" data-add-charge>${icon('plus',14)} Add charge</button></div></div><p class="freelancer-ledger-note">Charges are personal records for tracking quotes and receivables. Vibora does not collect or transfer money.</p><div class="freelancer-manage-grid"><article class="freelancer-manage-card"><div><span>CLIENTS</span><b data-client-count>0</b></div><div class="freelancer-record-list" data-client-list><p class="freelancer-record-empty">Your clients will appear here.</p></div></article><article class="freelancer-manage-card"><div><span>YOUR WORK</span><b data-work-count>0</b></div><div class="freelancer-record-list" data-work-list><p class="freelancer-record-empty">Add a project to keep its details in one place.</p></div></article><article class="freelancer-manage-card"><div><span>CHARGES</span><b data-charge-count>0</b></div><div class="freelancer-record-list" data-charge-list><p class="freelancer-record-empty">Track a quote, payment request, or amount received.</p></div></article></div><p class="freelancer-manage-feedback" data-workspace-feedback hidden></p></section><footer class="freelancer-launch-footer">${wordmark}<span>INDEPENDENT WORK, HELD WITH CARE.</span><a href="/">Visit Vibora ↗</a></footer></main>`;
 
   app.querySelector('[data-freelancer-signout]')?.addEventListener('click', async () => {
     await supabase?.auth.signOut({ scope: 'local' });
@@ -126,8 +135,9 @@ async function renderFreelancerLaunchWorkspace() {
   }));
 
   if (supabase) {
-    const { data } = await supabase.auth.getUser();
-    const user = data?.user;
+    const { data: refreshed } = await supabase.auth.refreshSession();
+    const { data: verified } = refreshed?.user ? { data: refreshed } : await supabase.auth.getUser();
+    const user = verified?.user;
     if (user && getRouteUrl().pathname === '/app') {
       const profile = await getWorkspaceProfile(user);
       if (!profile || profile.role !== 'freelancer') return navigateTo('/login?role=freelancer', true);
@@ -145,9 +155,118 @@ async function renderFreelancerLaunchWorkspace() {
       const statusNode = app.querySelector('[data-freelancer-status]');
       statusNode.innerHTML = status === 'Active' ? `${icon('check',13)} APPROVED FOR DISCOVERY` : `${icon('clock',13)} PROFILE IN REVIEW`;
       statusNode.classList.toggle('is-approved', status === 'Active');
+      const approvedWorkspace = app.querySelector('[data-approved-workspace]');
+      if (status === 'Active' && approvedWorkspace) {
+        approvedWorkspace.hidden = false;
+        app.querySelector('.freelancer-launch-hero>p').textContent = 'Your profile is approved. Keep your clients, projects, and charge records organized in your private studio.';
+        await setupFreelancerManagement(user);
+      } else if (approvedWorkspace) {
+        approvedWorkspace.hidden = true;
+        app.querySelector('.freelancer-launch-hero>p').textContent = 'Your account is in review. You can complete your profile now; your private client and work tools open as soon as the Vibora team approves your account.';
+      }
     }
   }
   renderPremiumInteractions(app);
+}
+
+async function setupFreelancerManagement(user) {
+  const feedback = app.querySelector('[data-workspace-feedback]');
+  const listNodes = {
+    clients: app.querySelector('[data-client-list]'),
+    work: app.querySelector('[data-work-list]'),
+    charges: app.querySelector('[data-charge-list]'),
+  };
+  let records = { clients: [], work: [], charges: [] };
+  const tableNames = { clients: 'freelancer_clients', work: 'freelancer_work', charges: 'freelancer_charges' };
+  const emptyText = {
+    clients: 'Your clients will appear here.',
+    work: 'Add a project to keep its details in one place.',
+    charges: 'Track a quote, payment request, or amount received.',
+  };
+  const money = (amount, currency) => {
+    try { return new Intl.NumberFormat('en-IN', { style: 'currency', currency: currency || 'INR', maximumFractionDigits: 2 }).format(Number(amount) || 0); }
+    catch { return `${currency || 'INR'} ${Number(amount) || 0}`; }
+  };
+  const display = (value) => escapeAdminHtml(String(value ?? ''));
+  const redraw = () => {
+    const clientById = new Map(records.clients.map((client) => [client.id, client]));
+    const workById = new Map(records.work.map((item) => [item.id, item]));
+    app.querySelector('[data-client-count]').textContent = String(records.clients.length);
+    app.querySelector('[data-work-count]').textContent = String(records.work.length);
+    app.querySelector('[data-charge-count]').textContent = String(records.charges.length);
+    listNodes.clients.innerHTML = records.clients.length ? records.clients.map((client) => `<article class="freelancer-record"><span><b>${display(client.name)}</b><small>${display(client.company || client.email || 'Client record')}</small></span><button type="button" data-workspace-delete="clients" data-id="${display(client.id)}" aria-label="Remove ${display(client.name)}">×</button></article>`).join('') : `<p class="freelancer-record-empty">${emptyText.clients}</p>`;
+    listNodes.work.innerHTML = records.work.length ? records.work.map((item) => `<article class="freelancer-record"><span><b>${display(item.title)}</b><small>${display(item.status === 'completed' ? 'Completed' : 'In progress')} · ${money(item.amount, item.currency)}${clientById.has(item.client_id) ? ` · ${display(clientById.get(item.client_id).name)}` : ''}</small></span><button type="button" data-workspace-delete="work" data-id="${display(item.id)}" aria-label="Remove ${display(item.title)}">×</button></article>`).join('') : `<p class="freelancer-record-empty">${emptyText.work}</p>`;
+    listNodes.charges.innerHTML = records.charges.length ? records.charges.map((charge) => `<article class="freelancer-record"><span><b>${display(charge.description)}</b><small>${money(charge.amount, charge.currency)} · ${display(charge.status)}${clientById.has(charge.client_id) ? ` · ${display(clientById.get(charge.client_id).name)}` : ''}${workById.has(charge.work_id) ? ` · ${display(workById.get(charge.work_id).title)}` : ''}</small></span><button type="button" data-workspace-delete="charges" data-id="${display(charge.id)}" aria-label="Remove ${display(charge.description)}">×</button></article>`).join('') : `<p class="freelancer-record-empty">${emptyText.charges}</p>`;
+  };
+  const load = async () => {
+    try {
+      const results = await Promise.all(Object.entries(tableNames).map(async ([key, table]) => {
+        const { data, error } = await supabase.from(table).select('*').eq('freelancer_id', user.id).order('created_at', { ascending: false }).limit(100);
+        if (error) throw error;
+        return [key, data || []];
+      }));
+      records = Object.fromEntries(results);
+      feedback.hidden = true;
+      redraw();
+    } catch (error) {
+      feedback.hidden = false;
+      feedback.textContent = error?.code === '42P01' || error?.code === 'PGRST205'
+        ? 'Workspace storage needs setup. Apply supabase/freelancer-workspace.sql in Supabase SQL Editor, then reload.'
+        : 'Your private records could not be loaded. Check the connection and try again.';
+    }
+  };
+  const optionList = (items, label) => `<option value="">${label}</option>${items.map((item) => `<option value="${display(item.id)}">${display(item.title || item.name)}</option>`).join('')}`;
+  const openForm = (kind) => {
+    const clientOptions = optionList(records.clients, 'No client linked');
+    const workOptions = optionList(records.work, 'No project linked');
+    const content = kind === 'clients'
+      ? `<form data-freelancer-record-form="clients" class="freelancer-profile-form"><p class="freelancer-profile-intro">This client list is private to your workspace.</p><label>Client name<input class="modal__input" name="name" maxlength="100" required></label><label>Email (optional)<input class="modal__input" name="email" type="email" maxlength="254"></label><label>Company (optional)<input class="modal__input" name="company" maxlength="120"></label><label>Private notes (optional)<textarea class="modal__input" name="notes" maxlength="1000" rows="3"></textarea></label><div class="freelancer-profile-feedback" aria-live="polite" hidden></div><button class="button button--primary" type="submit">Save client</button></form>`
+      : kind === 'work'
+        ? `<form data-freelancer-record-form="work" class="freelancer-profile-form"><p class="freelancer-profile-intro">Add a current or completed project. Amounts are your own records.</p><label>Project name<input class="modal__input" name="title" maxlength="120" required></label><label>Client<select class="modal__input" name="client_id">${clientOptions}</select></label><label>Details<textarea class="modal__input" name="description" maxlength="2000" rows="3"></textarea></label><label>Project amount (INR)<input class="modal__input" name="amount" type="number" min="0" step="0.01" value="0" required></label><label>Status<select class="modal__input" name="status"><option value="in_progress">In progress</option><option value="completed">Completed</option></select></label><div class="freelancer-profile-feedback" aria-live="polite" hidden></div><button class="button button--primary" type="submit">Save work</button></form>`
+        : `<form data-freelancer-record-form="charges" class="freelancer-profile-form"><p class="freelancer-profile-intro">Create a private quote or receivable record. No payment is collected by Vibora.</p><label>Description<input class="modal__input" name="description" maxlength="160" required placeholder="e.g. Website design milestone"></label><label>Client<select class="modal__input" name="client_id">${clientOptions}</select></label><label>Project<select class="modal__input" name="work_id">${workOptions}</select></label><label>Amount (INR)<input class="modal__input" name="amount" type="number" min="0.01" step="0.01" required></label><label>Status<select class="modal__input" name="status"><option value="draft">Draft</option><option value="sent">Sent</option><option value="paid">Paid</option><option value="overdue">Overdue</option></select></label><label>Due date (optional)<input class="modal__input" name="due_date" type="date"></label><div class="freelancer-profile-feedback" aria-live="polite" hidden></div><button class="button button--primary" type="submit">Save charge</button></form>`;
+    openModal(kind === 'clients' ? 'Add a client' : kind === 'work' ? 'Add your work' : 'Record a charge', content, true);
+    modalLayer.querySelector('[data-freelancer-record-form]')?.addEventListener('submit', async (event) => {
+      event.preventDefault();
+      const form = event.currentTarget;
+      const feedbackNode = form.querySelector('.freelancer-profile-feedback');
+      const submit = form.querySelector('[type="submit"]');
+      const values = Object.fromEntries(new FormData(form).entries());
+      let row;
+      if (kind === 'clients') row = { name: String(values.name).trim(), email: String(values.email || '').trim().toLowerCase(), company: String(values.company || '').trim(), notes: String(values.notes || '').trim() };
+      if (kind === 'work') row = { title: String(values.title).trim(), client_id: values.client_id || null, description: String(values.description || '').trim(), amount: Number(values.amount), currency: 'INR', status: values.status };
+      if (kind === 'charges') row = { description: String(values.description).trim(), client_id: values.client_id || null, work_id: values.work_id || null, amount: Number(values.amount), currency: 'INR', status: values.status, due_date: values.due_date || null };
+      submit.disabled = true;
+      try {
+        const { error } = await supabase.from(tableNames[kind]).insert({ freelancer_id: user.id, ...row });
+        if (error) throw error;
+        closeModal();
+        await load();
+        showToast(kind === 'clients' ? 'Client saved' : kind === 'work' ? 'Work saved' : 'Charge recorded', 'Your private workspace has been updated.');
+      } catch {
+        feedbackNode.hidden = false;
+        feedbackNode.textContent = 'This could not be saved. Confirm that your account is approved and workspace storage is set up.';
+        submit.disabled = false;
+      }
+    });
+  };
+  app.querySelector('[data-add-client]')?.addEventListener('click', () => openForm('clients'));
+  app.querySelector('[data-add-work]')?.addEventListener('click', () => openForm('work'));
+  app.querySelector('[data-add-charge]')?.addEventListener('click', () => openForm('charges'));
+  Object.values(listNodes).forEach((list) => list.addEventListener('click', async (event) => {
+    const button = event.target.closest('[data-workspace-delete]');
+    if (!button) return;
+    const kind = button.dataset.workspaceDelete;
+    const id = button.dataset.id;
+    if (!tableNames[kind] || !id || !window.confirm('Remove this item from your private workspace?')) return;
+    const { error } = await supabase.from(tableNames[kind]).delete().eq('id', id).eq('freelancer_id', user.id);
+    if (error) {
+      feedback.hidden = false;
+      feedback.textContent = 'This item could not be removed. Refresh and try again.';
+      return;
+    }
+    await load();
+  }));
+  await load();
 }
 
 function renderFreelancerWorkspace() {
@@ -1017,11 +1136,12 @@ function renderPasswordReset() {
 }
 
 async function completeOAuthCallback() {
-  document.title = 'Opening your Vibora workspace';
-  app.innerHTML = '<main class="oauth-callback"><div class="oauth-callback__mark">✳</div><span class="public-kicker">SECURE SIGN-IN</span><h1>Opening your<br><em>workspace.</em></h1><p>Finishing your Google sign-in and preparing your Vibora account.</p><span class="oauth-callback__spinner" aria-label="Loading"></span></main>';
+  document.title = 'Confirming your Vibora account';
+  app.innerHTML = '<main class="oauth-callback"><div class="oauth-callback__mark">✳</div><span class="public-kicker">SECURE ACCOUNT SETUP</span><h1>Opening your<br><em>workspace.</em></h1><p>Finishing your sign-in and preparing your private Vibora studio.</p><span class="oauth-callback__spinner" aria-label="Loading"></span></main>';
   const callbackUrl = getRouteUrl();
   const params = new URLSearchParams(callbackUrl.search);
   const requestedRole = params.get('role');
+  const isEmailConfirmation = params.get('flow') === 'email-confirmation';
   const role = requestedRole === 'freelancer' || requestedRole === 'master-admin' ? requestedRole : 'client';
   try {
     if (callbackUrl.hash) {
@@ -1073,11 +1193,13 @@ async function completeOAuthCallback() {
     navigateTo(result.role === 'client' ? '/marketplace' : '/app', true);
   } catch (error) {
     await supabase?.auth.signOut({ scope: 'local' });
-    const message = error?.message === 'Google could not sign you in. Choose an account with access to this app, then try again.'
-      ? error.message
-      : error?.message === 'Vibora sign-in is not configured.'
-        ? 'Google sign-in is not connected on this deployment. Check the Supabase project URL and public key in Vercel.'
-        : 'Google sign-in did not finish. Check that Google is enabled in Supabase and that this site URL is allowed, then try again.';
+    const message = isEmailConfirmation
+      ? 'This confirmation link could not be completed. Return to the Vibora site, request a fresh confirmation email, and open the newest link.'
+      : error?.message === 'Google could not sign you in. Choose an account with access to this app, then try again.'
+        ? error.message
+        : error?.message === 'Vibora sign-in is not configured.'
+          ? 'Sign-in is not connected on this deployment. Check the Supabase project URL and public key in Vercel.'
+          : 'Sign-in did not finish. Check the identity provider and allowed callback URLs, then try again.';
     const query = new URLSearchParams({ role: role === 'master-admin' ? 'master-admin' : role, oauth_error: message });
     navigateTo(`/login?${query.toString()}`, true);
   }
@@ -1169,7 +1291,7 @@ function setupPublicInteractions() {
       try {
         if (!supabase) throw new Error('');
         const role = new URLSearchParams(getRouteUrl().search).get('role') === 'master-admin' ? 'master-admin' : 'client';
-        const { error } = await supabase.auth.resetPasswordForEmail(email, { redirectTo: new URL('/reset-password?role=' + role, location.origin).toString() });
+        const { error } = await supabase.auth.resetPasswordForEmail(email, { redirectTo: authRedirectUrl('/reset-password', { role }) });
         if (error) throw error;
       } catch {
         // Keep the response generic so the form cannot reveal whether an account exists.
@@ -1214,12 +1336,14 @@ function setupPublicInteractions() {
               display_name: String(data.get('name') || email.split('@')[0]).trim(),
               workspace_name: String(data.get('workspace') || '').trim(),
             },
-            emailRedirectTo: new URL('/login?role=' + role, window.location.origin).toString(),
+            emailRedirectTo: authRedirectUrl('/auth/callback', { role, flow: 'email-confirmation' }),
           },
         });
         if (error) throw error;
         if (!result.session) {
-          showFeedback('Check your email to confirm your Vibora account, then sign in.');
+          showFeedback(role === 'freelancer'
+            ? 'Your freelancer account is created. Confirm your email using the newest message; Vibora will then open your private studio in review. Once the master admin approves your profile, client, work, and charge tools unlock.'
+            : 'Your account is created. Confirm your email using the newest message, then return here to sign in.');
           return;
         }
         const profile = await getWorkspaceProfile(result.user);

@@ -51,13 +51,38 @@ export default async function handler(req, res) {
     const admin = createClient(url, serviceKey, {
       auth: { autoRefreshToken: false, persistSession: false, detectSessionInUrl: false },
     });
-    const { data: profile, error: profileError } = await admin
+    let { data: profile, error: profileError } = await admin
       .from('profiles')
       .select('id, role')
       .eq('id', user.id)
       .maybeSingle();
     if (profileError) throw profileError;
-    if (!profile) return json(res, 409, { error: 'Your account workspace is still being created. Sign in again shortly.' });
+
+    // The auth.users trigger normally creates this row at signup. Recover safely
+    // when a production project is missing that trigger: only the confirmed
+    // account's immutable signup role (or the selected role for Google) is used.
+    if (!profile) {
+      const isGoogle = user.app_metadata?.provider === 'google';
+      const signupRole = parseWorkspaceRole(user.user_metadata?.role);
+      const createRole = isGoogle ? req.body.role : signupRole;
+      if (!createRole || (!isGoogle && createRole !== req.body.role)) {
+        return json(res, 409, { error: 'Your account role could not be verified. Contact Vibora support.' });
+      }
+      const name = String(user.user_metadata?.display_name || user.user_metadata?.full_name || user.email?.split('@')[0] || '')
+        .replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, 72);
+      const workspace = String(user.user_metadata?.workspace_name || '').replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, 80);
+      const { error: insertError } = await admin.from('profiles').insert({
+        id: user.id,
+        role: createRole,
+        display_name: name,
+        workspace_name: workspace,
+      });
+      if (insertError && insertError.code !== '23505') throw insertError;
+      const refreshedProfile = await admin.from('profiles').select('id, role').eq('id', user.id).maybeSingle();
+      if (refreshedProfile.error) throw refreshedProfile.error;
+      profile = refreshedProfile.data;
+      if (!profile) return json(res, 409, { error: 'Your account workspace is still being created. Please open the confirmation link again.' });
+    }
 
     const selectedRole = parseWorkspaceRole(user.app_metadata?.vibora_workspace_role);
     if (selectedRole) {
