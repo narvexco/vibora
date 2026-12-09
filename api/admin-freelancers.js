@@ -168,6 +168,9 @@ export default async function handler(req, res) {
     const { data: targetResult, error: userError } = await admin.auth.admin.getUserById(id);
     if (userError || !targetResult?.user) return json(res, 404, { error: 'Freelancer account not found.' });
     const target = targetResult.user;
+    if (action === 'approve' && !target.email_confirmed_at) {
+      return json(res, 409, { error: 'Ask this freelancer to confirm their email before approving workspace access.' });
+    }
     if (action === 'delete') {
       const { error: deleteError } = await admin.auth.admin.deleteUser(id);
       if (deleteError) throw deleteError;

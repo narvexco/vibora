@@ -1,8 +1,23 @@
 import './style.scss';
 import './premium-motion.scss';
-import { getWorkspaceProfile, recordAuthEvent, supabase, supabaseConfigured } from './lib/supabase.js';
+import { getWorkspaceProfile, initializeSupabase, recordAuthEvent, supabase, supabaseConfigured } from './lib/supabase.js';
 
 const VIBORA_PRODUCTION_ORIGIN = import.meta.env.VITE_PUBLIC_APP_URL?.trim() || 'https://vibora-psi.vercel.app';
+function applyTheme(theme, save = false) {
+  const selected = theme === 'light' ? 'light' : 'dark';
+  document.documentElement.dataset.theme = selected;
+  if (save) {
+    try { localStorage.setItem('vibora:theme', selected); } catch { /* Theme still applies for this page. */ }
+  }
+  document.querySelectorAll('[data-theme-toggle]').forEach((button) => {
+    button.setAttribute('aria-label', `Switch to ${selected === 'dark' ? 'light' : 'dark'} theme`);
+    button.setAttribute('aria-pressed', String(selected === 'dark'));
+  });
+}
+function themeToggleMarkup() {
+  const dark = document.documentElement.dataset.theme === 'dark';
+  return `<button type="button" class="theme-toggle" data-theme-toggle aria-label="Switch to ${dark ? 'light' : 'dark'} theme" aria-pressed="${dark}"><svg class="theme-toggle__sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42M2 12h2m16 0h2M4.93 19.07l1.42-1.42m11.3-11.3 1.42-1.42"/></svg><svg class="theme-toggle__moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20.8 15.4A8.7 8.7 0 0 1 8.6 3.2 8.8 8.8 0 1 0 20.8 15.4Z"/></svg><span class="sr-only">Switch theme</span></button>`;
+}
 function authRedirectUrl(path, params = {}) {
   const localHost = ['localhost', '127.0.0.1'].includes(window.location.hostname);
   const base = localHost ? window.location.origin : VIBORA_PRODUCTION_ORIGIN;
@@ -80,10 +95,10 @@ async function renderFreelancerLaunchWorkspace() {
   const safeName = escapeAdminHtml(account.name || 'Your studio');
   const initials = escapeAdminHtml(String(account.name || 'V').trim().split(/\s+/).map((part) => part[0]).join('').slice(0, 2).toUpperCase() || 'V');
   app.innerHTML = `<main class="freelancer-launch"><header class="freelancer-launch-nav">${wordmark}<span class="freelancer-launch-secure">${icon('lock',13)} PRIVATE WORKSPACE</span><button type="button" class="freelancer-signout" data-freelancer-signout>Sign out ${icon('arrow',13)}</button></header>
-    <section class="freelancer-launch-hero"><span class="public-kicker"><i></i> YOUR INDEPENDENT PRACTICE</span><h1>Your studio<br><em>starts here.</em></h1><p>A clear place to introduce your work, meet a good-fit client, and make the next step feel simple.</p><div class="freelancer-launch-actions"><button type="button" class="public-button" data-profile-edit>Complete your profile <span>↗</span></button><span class="freelancer-account-status" data-freelancer-status>${icon('clock',13)} PROFILE IN REVIEW</span></div></section>
-    <section class="freelancer-launch-grid"><article class="freelancer-studio-card"><div class="freelancer-studio-card__head"><span class="public-kicker">YOUR STUDIO CARD</span><button type="button" class="freelancer-edit-link" data-profile-edit>Edit profile ${icon('arrow',12)}</button></div><div class="freelancer-studio-identity"><span class="freelancer-studio-avatar" data-freelancer-avatar>${initials}</span><div><h2 data-freelancer-name>${safeName}</h2><p data-freelancer-workspace>${escapeAdminHtml(account.workspace || 'Add your studio name')}</p></div></div><p class="freelancer-studio-focus" data-freelancer-focus>Choose the skills you want clients to find.</p><p class="freelancer-studio-bio" data-freelancer-bio>Your introduction will appear here after you add it.</p><div class="freelancer-studio-foot"><span>${icon('shield',13)} Your private details stay private</span><span data-freelancer-profile-state>PROFILE NEEDS DETAILS</span></div></article>
-      <article class="freelancer-first-work"><span class="freelancer-orbit" aria-hidden="true"><i></i><b></b><strong>V</strong></span><div><span class="public-kicker">YOUR NEXT GOOD THING</span><h2>No projects yet.</h2><p>When a client chooses you, your project scope, milestones, and conversation will have a clear home here.</p><span class="freelancer-data-note">VIBORA IS OPENING ITS FIRST COHORT</span></div></article>
-    </section><section class="freelancer-manage" data-approved-workspace hidden><div class="freelancer-manage-head"><div><span class="public-kicker">YOUR PRIVATE STUDIO</span><h2>Keep your work <em>in motion.</em></h2><p>Manage your own client list, projects and charge records. Only your account can see these details.</p></div><div class="freelancer-manage-actions"><button type="button" class="button button--quiet" data-add-client>${icon('plus',14)} Add client</button><button type="button" class="button button--quiet" data-add-work>${icon('plus',14)} Add work</button><button type="button" class="button button--primary" data-add-charge>${icon('plus',14)} Add charge</button></div></div><p class="freelancer-ledger-note">Charges are personal records for tracking quotes and receivables. Vibora does not collect or transfer money.</p><div class="freelancer-manage-grid"><article class="freelancer-manage-card"><div><span>CLIENTS</span><b data-client-count>0</b></div><div class="freelancer-record-list" data-client-list><p class="freelancer-record-empty">Your clients will appear here.</p></div></article><article class="freelancer-manage-card"><div><span>YOUR WORK</span><b data-work-count>0</b></div><div class="freelancer-record-list" data-work-list><p class="freelancer-record-empty">Add a project to keep its details in one place.</p></div></article><article class="freelancer-manage-card"><div><span>CHARGES</span><b data-charge-count>0</b></div><div class="freelancer-record-list" data-charge-list><p class="freelancer-record-empty">Track a quote, payment request, or amount received.</p></div></article></div><p class="freelancer-manage-feedback" data-workspace-feedback hidden></p></section><footer class="freelancer-launch-footer">${wordmark}<span>INDEPENDENT WORK, HELD WITH CARE.</span><a href="/">Visit Vibora ↗</a></footer></main>`;
+    <section class="freelancer-launch-hero"><span class="public-kicker"><i></i> YOUR INDEPENDENT PRACTICE</span><h1>Your studio<br><em>starts here.</em></h1><p>A clear place to introduce your work, meet a good-fit client, and make the next step feel simple.</p><div class="freelancer-launch-actions"><button type="button" class="public-button" data-profile-edit>Complete your profile <span>↗</span></button><span class="freelancer-account-status" data-freelancer-status>${icon('clock',13)} PROFILE IN REVIEW</span><button type="button" class="freelancer-review-refresh" data-refresh-freelancer-status hidden>Check approval status ↻</button></div></section>
+    <section class="freelancer-launch-grid"><article class="freelancer-studio-card"><div class="freelancer-studio-card__head"><span class="public-kicker">YOUR PROFILE PREVIEW</span><button type="button" class="freelancer-edit-link" data-profile-edit>Edit profile ${icon('arrow',12)}</button></div><div class="freelancer-studio-identity"><span class="freelancer-studio-avatar" data-freelancer-avatar>${initials}</span><div><h2 data-freelancer-name>${safeName}</h2><p data-freelancer-workspace>${escapeAdminHtml(account.workspace || 'Add your studio name')}</p></div></div><p class="freelancer-studio-focus" data-freelancer-focus>Choose the skills you want clients to find.</p><p class="freelancer-studio-bio" data-freelancer-bio>Your introduction will appear here after you add it.</p><div class="freelancer-studio-foot"><span>${icon('shield',13)} Only you can see this preview while it is under review</span><span data-freelancer-profile-state>PROFILE NEEDS DETAILS</span></div></article>
+      <article class="freelancer-first-work"><span class="freelancer-orbit" aria-hidden="true"><i></i><b></b><strong>V</strong></span><div><span class="public-kicker" data-workspace-opening-label>YOUR NEXT GOOD THING</span><h2 data-workspace-opening-title>No projects yet.</h2><p data-workspace-opening-copy>Your account is being reviewed. You can prepare your profile now; after approval, your private tools for clients, work, and earnings will unlock.</p><span class="freelancer-data-note" data-workspace-opening-note>PROFILE PREVIEW · NOT PUBLIC YET</span></div></article>
+    </section><section class="freelancer-manage" data-approved-workspace hidden><div class="freelancer-manage-head"><div><span class="public-kicker">YOUR PRIVATE STUDIO</span><h2>Keep your work <em>in motion.</em></h2><p>Manage your own client list, projects, and money records in this private workspace.</p></div><div class="freelancer-manage-actions"><button type="button" class="button button--quiet" data-add-client>${icon('plus',14)} Add client</button><button type="button" class="button button--quiet" data-add-work>${icon('plus',14)} Add work</button><button type="button" class="button button--primary" data-add-charge>${icon('plus',14)} Add charge</button></div></div><div class="freelancer-earnings-strip"><article><small>RECORDED AS PAID</small><b data-earnings-paid>₹0</b></article><article><small>OPEN CHARGES</small><b data-earnings-open>₹0</b></article><article><small>PROJECT VALUE</small><b data-earnings-projects>₹0</b></article><span>Private bookkeeping records · Vibora does not collect or transfer money.</span></div><div class="freelancer-manage-grid"><article class="freelancer-manage-card"><div><span>CLIENTS</span><b data-client-count>0</b></div><div class="freelancer-record-list" data-client-list><p class="freelancer-record-empty">Your clients will appear here.</p></div></article><article class="freelancer-manage-card"><div><span>YOUR WORK</span><b data-work-count>0</b></div><div class="freelancer-record-list" data-work-list><p class="freelancer-record-empty">Add a project to keep its details in one place.</p></div></article><article class="freelancer-manage-card"><div><span>CHARGES & EARNINGS</span><b data-charge-count>0</b></div><div class="freelancer-record-list" data-charge-list><p class="freelancer-record-empty">Track a quote, payment request, or amount received.</p></div></article></div><article class="freelancer-account-settings"><div><span class="public-kicker">ACCOUNT & PERSONAL DETAILS</span><h3>Your account, your keys.</h3><p><span>Email address</span><b data-freelancer-account-email></b></p></div><button type="button" class="button button--quiet" data-change-freelancer-password>${icon('lock',14)} Change password</button></article><p class="freelancer-manage-feedback" data-workspace-feedback hidden></p></section><footer class="freelancer-launch-footer">${wordmark}<span>INDEPENDENT WORK, HELD WITH CARE.</span><a href="/">Visit Vibora ↗</a></footer></main>`;
 
   app.querySelector('[data-freelancer-signout]')?.addEventListener('click', async () => {
     await supabase?.auth.signOut({ scope: 'local' });
@@ -155,13 +170,38 @@ async function renderFreelancerLaunchWorkspace() {
       const statusNode = app.querySelector('[data-freelancer-status]');
       statusNode.innerHTML = status === 'Active' ? `${icon('check',13)} APPROVED FOR DISCOVERY` : `${icon('clock',13)} PROFILE IN REVIEW`;
       statusNode.classList.toggle('is-approved', status === 'Active');
+      const approvalRefresh = app.querySelector('[data-refresh-freelancer-status]');
+      if (approvalRefresh) {
+        approvalRefresh.hidden = status === 'Active';
+        approvalRefresh.addEventListener('click', async () => {
+          approvalRefresh.disabled = true;
+          approvalRefresh.textContent = 'Checking…';
+          try {
+            const { data: update, error: refreshError } = await supabase.auth.refreshSession();
+            if (refreshError) throw refreshError;
+            if (!update.session?.user) throw new Error('Sign in again to refresh account access.');
+            await renderFreelancerLaunchWorkspace();
+            showToast(update.session.user.app_metadata?.vibora_account_status === 'Active' ? 'You’re approved' : 'Still in review', update.session.user.app_metadata?.vibora_account_status === 'Active' ? 'Your private studio is ready.' : 'Your private tools will unlock after approval.');
+          } catch {
+            approvalRefresh.disabled = false;
+            approvalRefresh.textContent = 'Check approval status ↻';
+            showToast('Could not refresh status', 'Please try again in a moment.', 'warning');
+          }
+        }, { once: true });
+      }
       const approvedWorkspace = app.querySelector('[data-approved-workspace]');
       if (status === 'Active' && approvedWorkspace) {
         approvedWorkspace.hidden = false;
         app.querySelector('.freelancer-launch-hero>p').textContent = 'Your profile is approved. Keep your clients, projects, and charge records organized in your private studio.';
+        app.querySelector('[data-workspace-opening-label]').textContent = 'YOUR OWNER WORKSPACE';
+        app.querySelector('[data-workspace-opening-title]').textContent = 'A home for your work.';
+        app.querySelector('[data-workspace-opening-copy]').textContent = 'Your private studio is active. Add clients, organize projects, and track charges from this owner account.';
+        app.querySelector('[data-workspace-opening-note]').textContent = 'APPROVED · YOUR WORKSPACE IS PRIVATE';
+        app.querySelector('[data-freelancer-account-email]').textContent = user.email || 'Email unavailable';
         await setupFreelancerManagement(user);
       } else if (approvedWorkspace) {
         approvedWorkspace.hidden = true;
+        if (approvalRefresh) approvalRefresh.hidden = false;
         app.querySelector('.freelancer-launch-hero>p').textContent = 'Your account is in review. You can complete your profile now; your private client and work tools open as soon as the Vibora team approves your account.';
       }
     }
@@ -194,6 +234,13 @@ async function setupFreelancerManagement(user) {
     app.querySelector('[data-client-count]').textContent = String(records.clients.length);
     app.querySelector('[data-work-count]').textContent = String(records.work.length);
     app.querySelector('[data-charge-count]').textContent = String(records.charges.length);
+    const paid = records.charges.filter((charge) => charge.status === 'paid').reduce((sum, charge) => sum + Number(charge.amount || 0), 0);
+    const open = records.charges.filter((charge) => ['draft', 'sent', 'overdue'].includes(charge.status)).reduce((sum, charge) => sum + Number(charge.amount || 0), 0);
+    const projectValue = records.work.reduce((sum, item) => sum + Number(item.amount || 0), 0);
+    const formatMoney = (amount) => new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 }).format(amount);
+    app.querySelector('[data-earnings-paid]').textContent = formatMoney(paid);
+    app.querySelector('[data-earnings-open]').textContent = formatMoney(open);
+    app.querySelector('[data-earnings-projects]').textContent = formatMoney(projectValue);
     listNodes.clients.innerHTML = records.clients.length ? records.clients.map((client) => `<article class="freelancer-record"><span><b>${display(client.name)}</b><small>${display(client.company || client.email || 'Client record')}</small></span><button type="button" data-workspace-delete="clients" data-id="${display(client.id)}" aria-label="Remove ${display(client.name)}">×</button></article>`).join('') : `<p class="freelancer-record-empty">${emptyText.clients}</p>`;
     listNodes.work.innerHTML = records.work.length ? records.work.map((item) => `<article class="freelancer-record"><span><b>${display(item.title)}</b><small>${display(item.status === 'completed' ? 'Completed' : 'In progress')} · ${money(item.amount, item.currency)}${clientById.has(item.client_id) ? ` · ${display(clientById.get(item.client_id).name)}` : ''}</small></span><button type="button" data-workspace-delete="work" data-id="${display(item.id)}" aria-label="Remove ${display(item.title)}">×</button></article>`).join('') : `<p class="freelancer-record-empty">${emptyText.work}</p>`;
     listNodes.charges.innerHTML = records.charges.length ? records.charges.map((charge) => `<article class="freelancer-record"><span><b>${display(charge.description)}</b><small>${money(charge.amount, charge.currency)} · ${display(charge.status)}${clientById.has(charge.client_id) ? ` · ${display(clientById.get(charge.client_id).name)}` : ''}${workById.has(charge.work_id) ? ` · ${display(workById.get(charge.work_id).title)}` : ''}</small></span><button type="button" data-workspace-delete="charges" data-id="${display(charge.id)}" aria-label="Remove ${display(charge.description)}">×</button></article>`).join('') : `<p class="freelancer-record-empty">${emptyText.charges}</p>`;
@@ -252,6 +299,7 @@ async function setupFreelancerManagement(user) {
   app.querySelector('[data-add-client]')?.addEventListener('click', () => openForm('clients'));
   app.querySelector('[data-add-work]')?.addEventListener('click', () => openForm('work'));
   app.querySelector('[data-add-charge]')?.addEventListener('click', () => openForm('charges'));
+  app.querySelector('[data-change-freelancer-password]')?.addEventListener('click', () => openFreelancerPasswordSettings(user));
   Object.values(listNodes).forEach((list) => list.addEventListener('click', async (event) => {
     const button = event.target.closest('[data-workspace-delete]');
     if (!button) return;
@@ -267,6 +315,54 @@ async function setupFreelancerManagement(user) {
     await load();
   }));
   await load();
+}
+
+function openFreelancerPasswordSettings(user) {
+  const email = String(user.email || '').trim();
+  openModal('Password & sign-in', `<form id="freelancer-password-form" class="freelancer-profile-form"><p class="freelancer-profile-intro">Your account email is <b>${escapeAdminHtml(email || 'not available')}</b>. Password changes are sent securely to Supabase.</p><label>Current password<input class="modal__input" name="currentPassword" type="password" autocomplete="current-password" required></label><label>New password<input class="modal__input" name="newPassword" type="password" autocomplete="new-password" minlength="12" maxlength="256" required></label><label>Confirm new password<input class="modal__input" name="confirmPassword" type="password" autocomplete="new-password" minlength="12" maxlength="256" required></label><div class="freelancer-profile-feedback" aria-live="polite" hidden></div><button class="button button--primary" type="submit">Update password ${icon('arrow',14)}</button><button class="freelancer-password-reset" type="button" data-email-password-reset>Send a password reset link instead</button></form>`, true);
+  const form = modalLayer.querySelector('#freelancer-password-form');
+  const feedback = form?.querySelector('.freelancer-profile-feedback');
+  const submit = form?.querySelector('[type="submit"]');
+  const showError = (message) => { feedback.hidden = false; feedback.textContent = message; };
+  form?.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const values = Object.fromEntries(new FormData(form).entries());
+    const currentPassword = String(values.currentPassword || '');
+    const nextPassword = String(values.newPassword || '');
+    if (!email) return showError('Your account email is not available. Sign in again and try once more.');
+    if (nextPassword !== values.confirmPassword) return showError('The new passwords do not match.');
+    if (nextPassword === currentPassword) return showError('Choose a password different from your current one.');
+    submit.disabled = true;
+    try {
+      await assertPasswordNotBreached(nextPassword);
+      const { error: reauthError } = await supabase.auth.signInWithPassword({ email, password: currentPassword });
+      if (reauthError) throw new Error('The current password is incorrect.');
+      const { error } = await supabase.auth.updateUser({ password: nextPassword });
+      if (error) throw error;
+      closeModal();
+      showToast('Password updated', 'Your new password is ready to use.');
+    } catch (error) {
+      console.error('Freelancer password update failed:', error);
+      showError(error?.message || 'The password could not be updated. Try again.');
+      submit.disabled = false;
+    }
+  });
+  modalLayer.querySelector('[data-email-password-reset]')?.addEventListener('click', async (event) => {
+    const button = event.currentTarget;
+    if (!email) return showError('Your account email is not available. Sign in again and try once more.');
+    button.disabled = true;
+    button.textContent = 'Sending reset link…';
+    try {
+      const { error } = await supabase.auth.resetPasswordForEmail(email, { redirectTo: authRedirectUrl('/reset-password', { role: 'freelancer' }) });
+      if (error) throw error;
+      showError('Password reset instructions were sent to your account email.');
+    } catch (error) {
+      console.error('Freelancer password reset request failed:', error);
+      showError('We could not send a reset link. Check your connection and try again.');
+      button.disabled = false;
+      button.textContent = 'Send a password reset link instead';
+    }
+  });
 }
 
 function renderFreelancerWorkspace() {
@@ -419,7 +515,7 @@ const authRoles = {
 const wordmark = '<a class="public-brand" href="/"><span class="brand__mark"><i></i><i></i><i></i></span><span>vibora<span class="brand__dot">.</span></span></a>';
 function renderLanding() {
   document.title = 'Vibora — Make independent work feel effortless';
-  app.innerHTML = `<div class="public-site"><header class="public-nav">${wordmark}<nav aria-label="Main navigation"><a href="#platform">Platform</a><a href="#appledeck">AppleDeck</a><a href="#safety">How it works</a></nav><div class="public-nav__actions"><a class="public-login" href="/login">Sign in</a><a class="public-button public-button--small" href="/marketplace">Browse talent <span>↗</span></a></div></header>
+  app.innerHTML = `<div class="public-site"><header class="public-nav">${wordmark}<nav aria-label="Main navigation"><a href="#platform">Platform</a><a href="#appledeck">AppleDeck</a><a href="#safety">How it works</a></nav><div class="public-nav__actions">${themeToggleMarkup()}<a class="public-login" href="/login">Sign in</a><a class="public-button public-button--small" href="/marketplace">Browse talent <span>↗</span></a></div></header>
     <main><section class="public-hero" id="platform"><div class="hero-grain"></div><div class="hero-copy"><span class="public-kicker"><i></i> THE WORKSPACE FOR INDEPENDENT WORK</span><h1>Make room<br>for <em>great work.</em></h1><p>Explore independent talent freely. Create an account only when you’re ready to start a conversation.</p><div class="hero-actions"><a class="public-button" href="/marketplace">Browse freelancers <span>↗</span></a><a class="hero-text-link" href="/signup?role=freelancer">Build your freelance practice <span>→</span></a></div><div class="hero-proof"><div class="proof-avatars"><i>J</i><i>M</i><i>A</i><b>+</b></div><span><b>Independent by nature.</b><br>Better together by design.</span><span class="proof-separator"></span><span class="proof-secure">${icon('shield',15)} Clear work, at every step</span></div></div>
     <div class="hero-product" aria-label="Vibora first cohort preview"></div>
     <div class="hero-bottomline"><span>BUILT FOR THE PEOPLE WHO MAKE THINGS HAPPEN</span><span>INDEPENDENT TALENT <i>✳</i> THOUGHTFUL CLIENTS <i>✳</i> BETTER PROJECTS</span></div></section>
@@ -1105,6 +1201,8 @@ function renderCustomerMarketplace() {
 function renderPasswordReset() {
   document.title = 'Choose a new password — Vibora';
   app.innerHTML = `<main class="auth-page auth-page--reset"><section class="auth-panel"><div class="auth-panel__top">${wordmark}<a href="/login">Back to sign in</a></div><div class="auth-form-wrap"><div class="auth-form-heading"><span class="public-kicker">ACCOUNT RECOVERY</span><h2>Choose a new password<i>.</i></h2><p>Use a long, unique password you have not used on another site.</p></div><form id="reset-password-form" class="auth-form"><label class="auth-field"><span>New password</span><input name="password" type="password" autocomplete="new-password" minlength="12" maxlength="256" required></label><label class="auth-field"><span>Confirm new password</span><input name="confirmPassword" type="password" autocomplete="new-password" minlength="12" maxlength="256" required></label><button class="public-button auth-submit" type="submit">Update password <span>↗</span></button><div class="auth-feedback" aria-live="polite" hidden></div></form></div></section></main>`;
+  app.querySelector('.auth-panel__top')?.insertAdjacentHTML('afterbegin', themeToggleMarkup());
+  app.querySelector('[data-theme-toggle]')?.addEventListener('click', () => applyTheme(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark', true));
   const form = app.querySelector('#reset-password-form');
   form?.addEventListener('submit', async (event) => {
     event.preventDefault();
@@ -1135,6 +1233,134 @@ function renderPasswordReset() {
   });
 }
 
+function beginResendCooldown(button, seconds = 60) {
+  let remaining = seconds;
+  button.disabled = true;
+  button.textContent = `Email sent · try again in ${remaining}s`;
+  const timer = window.setInterval(() => {
+    remaining -= 1;
+    if (!button.isConnected || remaining <= 0) {
+      window.clearInterval(timer);
+      if (button.isConnected) {
+        button.disabled = false;
+        button.textContent = 'Resend email';
+      }
+      return;
+    }
+    button.textContent = `Resend email · ${remaining}s`;
+  }, 1000);
+}
+
+function renderEmailConfirmationCard(email, role) {
+  const wrap = app.querySelector('.auth-form-wrap');
+  if (!wrap) return;
+  wrap.innerHTML = '<section class="auth-confirmation" aria-labelledby="confirmation-title"><div class="auth-confirmation__icon" aria-hidden="true">✉</div><span class="public-kicker">ONE SMALL STEP LEFT</span><h2 id="confirmation-title">Check your inbox<i>.</i></h2><p>Check your email to confirm your Vibora account, then sign in.</p><div class="auth-confirmation__address"><small>CONFIRMATION SENT TO</small><b data-confirmation-email></b></div><div class="auth-feedback" data-confirmation-feedback aria-live="polite" hidden></div><button class="social-signin auth-resend" type="button" data-resend-confirmation>Resend email</button><a class="auth-confirmation__back" href="/login?role=${encodeURIComponent(role)}">Back to sign in <span>↗</span></a></section>';
+  wrap.querySelector('[data-confirmation-email]').textContent = email;
+  const button = wrap.querySelector('[data-resend-confirmation]');
+  const feedback = wrap.querySelector('[data-confirmation-feedback]');
+  button?.addEventListener('click', async () => {
+    if (!supabase || !email) return;
+    button.disabled = true;
+    button.textContent = 'Sending…';
+    try {
+      const { error } = await supabase.auth.resend({
+        type: 'signup',
+        email,
+        options: { emailRedirectTo: authRedirectUrl('/auth/callback', { role, flow: 'email-confirmation' }) },
+      });
+      if (error) throw error;
+      feedback.hidden = false;
+      feedback.classList.remove('is-error');
+      feedback.textContent = 'A fresh confirmation link is on its way. Use the newest email.';
+      beginResendCooldown(button);
+    } catch (error) {
+      console.error('Vibora confirmation resend failed:', error);
+      feedback.hidden = false;
+      feedback.classList.add('is-error');
+      feedback.textContent = 'We could not resend the confirmation email. Wait a moment and try again.';
+      button.disabled = false;
+      button.textContent = 'Resend email';
+    }
+  });
+}
+
+function attachResendControl(feedback, email, role) {
+  if (!feedback || !email || !supabase || feedback.querySelector('[data-inline-resend]')) return;
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.className = 'auth-inline-resend';
+  button.dataset.inlineResend = 'true';
+  button.textContent = 'Resend confirmation email';
+  button.addEventListener('click', async () => {
+    button.disabled = true;
+    button.textContent = 'Sending…';
+    const address = feedback.closest('#auth-form')?.querySelector('[name="email"]')?.value.trim().toLowerCase() || email;
+    if (!address) { button.disabled = false; button.textContent = 'Enter your email, then resend'; return; }
+    try {
+      const { error } = await supabase.auth.resend({
+        type: 'signup', email: address,
+        options: { emailRedirectTo: authRedirectUrl('/auth/callback', { role, flow: 'email-confirmation' }) },
+      });
+      if (error) throw error;
+      beginResendCooldown(button);
+    } catch (error) {
+      console.error('Vibora confirmation resend failed:', error);
+      button.disabled = false;
+      button.textContent = 'Resend confirmation email';
+    }
+  });
+  feedback.append(button);
+}
+
+function friendlyAuthError(error, mode) {
+  const code = String(error?.code || error?.status || '').toLowerCase();
+  const message = String(error?.message || '').toLowerCase();
+  if (code.includes('email_not_confirmed') || message.includes('email not confirmed')) return 'Please confirm your email first. Check your inbox or resend the confirmation link below.';
+  if (code.includes('user_already_exists') || code.includes('email_exists') || message.includes('already registered') || message.includes('already been registered')) {
+    return mode === 'signup'
+      ? 'An account already uses this email. Sign in instead, or use the same sign-in method you used before.'
+      : 'We could not sign you in with those details. Check your email and password, then try again.';
+  }
+  if (message.includes('invalid login credentials')) return 'Email or password is incorrect. Check both and try again.';
+  if (message.includes('password')) return error.message;
+  return 'We could not complete that request. Check your details and try again.';
+}
+
+async function startGoogleOAuth(button, feedback, role) {
+  if ((!supabaseConfigured || !supabase) && !(await initializeSupabase())) {
+    feedback.hidden = false;
+    feedback.classList.add('is-error');
+      feedback.textContent = 'Vibora account service is not connected on this deployment. Reload once; if this continues, set SUPABASE_URL and SUPABASE_ANON_KEY (or SUPABASE_PUBLISHABLE_KEY) in Vercel Production and Preview, then redeploy.';
+    return;
+  }
+  button.disabled = true;
+  button.setAttribute('aria-busy', 'true');
+  button.innerHTML = '<span class="google-mark" aria-hidden="true">G</span><span class="auth-spinner" aria-hidden="true"></span> Connecting to Google…';
+  try {
+    const callback = new URL('/auth/callback', window.location.origin);
+    callback.searchParams.set('role', role);
+    const { error } = await supabase.auth.signInWithOAuth({
+      provider: 'google',
+      options: {
+        redirectTo: authRedirectUrl('/auth/callback', { role }),
+        queryParams: { access_type: 'offline', prompt: 'select_account' },
+      },
+    });
+    if (error) throw error;
+  } catch (error) {
+    console.error('Vibora Google OAuth start failed:', error);
+    feedback.hidden = false;
+    feedback.classList.add('is-error');
+    const detail = String(error?.message || '').toLowerCase();
+    feedback.textContent = detail.includes('provider is not enabled') || detail.includes('unsupported provider')
+      ? 'Google sign-in is not enabled for this Supabase project yet. Enable Google under Authentication → Sign In / Providers.'
+      : 'Google sign-in could not start. Check the Google provider and callback URL settings, then try again.';
+    button.disabled = false;
+    button.removeAttribute('aria-busy');
+    button.innerHTML = '<span class="google-mark" aria-hidden="true">G</span> Continue with Google';
+  }
+}
+
 async function completeOAuthCallback() {
   document.title = 'Confirming your Vibora account';
   app.innerHTML = '<main class="oauth-callback"><div class="oauth-callback__mark">✳</div><span class="public-kicker">SECURE ACCOUNT SETUP</span><h1>Opening your<br><em>workspace.</em></h1><p>Finishing your sign-in and preparing your private Vibora studio.</p><span class="oauth-callback__spinner" aria-label="Loading"></span></main>';
@@ -1149,7 +1375,13 @@ async function completeOAuthCallback() {
       if (providerError.has('error')) throw new Error('Google could not sign you in. Choose an account with access to this app, then try again.');
     }
     if (!supabase) throw new Error('Vibora sign-in is not configured.');
-    const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
+    let { data: sessionData, error: sessionError } = await supabase.auth.getSession();
+    if (!sessionData?.session && params.get('code')) {
+      const exchange = await supabase.auth.exchangeCodeForSession(params.get('code'));
+      if (exchange.error) throw exchange.error;
+      sessionData = exchange.data;
+      sessionError = null;
+    }
     const session = sessionData?.session;
     if (sessionError || !session?.access_token) throw new Error('Google sign-in could not be completed.');
 
@@ -1192,15 +1424,22 @@ async function completeOAuthCallback() {
     recordAuthEvent('login_completed', result.role, session.access_token);
     navigateTo(result.role === 'client' ? '/marketplace' : '/app', true);
   } catch (error) {
+    console.error(isEmailConfirmation ? 'Vibora email confirmation callback failed:' : 'Vibora OAuth callback failed:', error);
     await supabase?.auth.signOut({ scope: 'local' });
-    const message = isEmailConfirmation
-      ? 'This confirmation link could not be completed. Return to the Vibora site, request a fresh confirmation email, and open the newest link.'
-      : error?.message === 'Google could not sign you in. Choose an account with access to this app, then try again.'
-        ? error.message
-        : error?.message === 'Vibora sign-in is not configured.'
-          ? 'Sign-in is not connected on this deployment. Check the Supabase project URL and public key in Vercel.'
+    if (isEmailConfirmation) {
+      const query = new URLSearchParams({ role, auth_error: 'confirmation_failed' });
+      navigateTo(`/login?${query.toString()}`, true);
+      return;
+    }
+    const rawError = String(error?.message || '').toLowerCase();
+    const errorMessage = error?.message === 'Google could not sign you in. Choose an account with access to this app, then try again.'
+      ? error.message
+      : error?.message === 'Vibora sign-in is not configured.'
+        ? 'Sign-in is not connected on this deployment. Check the Supabase project URL and public key in Vercel.'
+        : rawError.includes('identity_already_exists') || rawError.includes('email_exists') || rawError.includes('already registered')
+          ? 'A Vibora account already uses this Google email. Sign in using the method you originally chose; account linking is not available yet.'
           : 'Sign-in did not finish. Check the identity provider and allowed callback URLs, then try again.';
-    const query = new URLSearchParams({ role: role === 'master-admin' ? 'master-admin' : role, oauth_error: message });
+    const query = new URLSearchParams({ role: role === 'master-admin' ? 'master-admin' : role, oauth_error: errorMessage });
     navigateTo(`/login?${query.toString()}`, true);
   }
 }
@@ -1220,8 +1459,8 @@ function renderAuthPage() {
   const roleTitle=isMasterLogin?'Master admin dashboard':role==='client'?'Client workspace':'Freelancer workspace';
   const roleDescription=isMasterLogin?'Restricted platform access.':role==='client'?'Find independent talent, share a brief, and keep every project in one clear place.':'Meet better clients, protect milestones, and manage your independent work.';
   document.title=`${isSignup?'Create account':'Sign in'} — Vibora`;
-  const field=(label,name,type='text',placeholder='')=>`<label class="auth-field"><span>${label}</span><input name="${name}" type="${type}" placeholder="${placeholder}" required ${name==='password'?`minlength="${isSignup?'12':'1'}" maxlength="256"`:''} autocomplete="${name==='email'?'email':name==='password'?(isSignup?'new-password':'current-password'):name==='name'?'name':'organization'}"></label>`;
-  app.innerHTML=`<main class="auth-page"><section class="auth-visual"><div class="auth-visual__wash"></div><header>${wordmark}<a href="/" class="back-home">${icon('chevron',14)} <span>Back to Vibora</span></a></header><div class="auth-story"><span class="public-kicker"><i></i> ONE VIBORA ACCOUNT · THE RIGHT ACCESS</span><div class="auth-symbol">✳<span>V</span></div><h1>Work moves<br>better <em>together.</em></h1><p>One account for clients and independent talent, with a workspace shaped around your role.</p><div class="auth-story__quote"><span>“</span><p>Good work deserves a place that takes it seriously.</p><small>THE VIBORA PRINCIPLE</small></div></div><div class="auth-visual__foot"><span>01 — PEOPLE FIRST</span><span>VIBORA WORKSPACE · 2026</span></div></section><section class="auth-panel"><div class="auth-panel__top"><span>✳ &nbsp; ${isSignup?'Create a Vibora account':'Vibora account'}</span><a href="${isSignup?'/login':'/signup'}">${isSignup?'Already have an account?':'New to Vibora?'} <b>${isSignup?'Sign in':'Create account'}</b></a></div><div class="auth-form-wrap"><div class="auth-form-heading"><span class="public-kicker">${isSignup?'YOUR NEXT CHAPTER':'ONE ACCOUNT · DIFFERENT WORKSPACES'}</span><h2>${isSignup?'Create your account':'Welcome back'}<i>.</i></h2><p>${isSignup?'Choose how you’ll use Vibora. You can explore a different workspace after signing in.':'Sign in once. Your role determines which workspace and tools you can access.'}</p></div><div class="auth-role-picker" role="group" aria-label="Choose account type" ${isMasterLogin?'hidden':''}><button type="button" data-account-role="client" class="${role==='client'?'is-active':''}">I’m hiring</button><button type="button" data-account-role="freelancer" class="${role==='freelancer'?'is-active':''}">I’m a freelancer</button></div>${isMasterLogin?'':'<a class="auth-browse-link" href="/marketplace">Browse freelancer profiles without signing in ↗</a>'}<form class="auth-form" id="auth-form" data-role="${role}" data-mode="${isSignup?'signup':'login'}">${isSignup?field('Your name','name','text','e.g. Alex Morgan'):''}${isSignup&&role==='freelancer'?field('Studio or workspace name','workspace','text','e.g. North Studio'):''}${field(isMasterLogin?'Admin email':'Email address','email','email',isMasterLogin?'admin@example.com':'you@example.com')}${field('Password','password','password',isSignup?'At least 12 characters':'Enter your password')}<div class="auth-options"><label><input type="checkbox"><span>Keep me signed in</span></label>${isSignup?'<span>One account, role-based access</span>':'<a href="#forgot">Forgot password?</a>'}</div><button class="public-button auth-submit" type="submit">${isSignup?'Create account':`Continue to ${roleTitle}`} <span>↗</span></button><div class="auth-feedback" aria-live="polite" hidden></div></form><div class="auth-divider"><span>OR</span></div><button type="button" class="social-signin" data-google-signin><span class="google-mark" aria-hidden="true">G</span> Continue with Google</button><p class="auth-demo-note">${icon('lock',12)} Google opens an account chooser. New accounts sign up; existing accounts sign in.</p><div class="auth-switch-role"><span>Workspace access follows your account role.</span><div><span>${roleDescription}</span></div></div></div><footer class="auth-panel__foot"><span>SECURE BY DESIGN <i>·</i> HUMAN BY DEFAULT</span><span>© VIBORA 2026</span></footer></section></main>`;
+  const field=(label,name,type='text',placeholder='')=>`<label class="auth-field"><span>${label}</span>${name==='password'?`<span class="auth-password-wrap"><input name="${name}" type="password" placeholder="${placeholder}" required minlength="${isSignup?'12':'1'}" maxlength="256" autocomplete="${isSignup?'new-password':'current-password'}"><button type="button" class="auth-password-toggle" data-password-toggle aria-label="Show password" aria-pressed="false">◉</button></span>`:`<input name="${name}" type="${type}" placeholder="${placeholder}" required maxlength="${name==='name'?'72':name==='workspace'?'80':'254'}" autocomplete="${name==='email'?'email':name==='name'?'name':'organization'}">`}</label>`;
+  app.innerHTML=`<main class="auth-page"><section class="auth-visual"><div class="auth-visual__wash"></div><header>${wordmark}<a href="/" class="back-home">${icon('chevron',14)} <span>Back to Vibora</span></a></header><div class="auth-story"><span class="public-kicker"><i></i> ONE VIBORA ACCOUNT · THE RIGHT ACCESS</span><div class="auth-symbol">✳<span>V</span></div><h1>Work moves<br>better <em>together.</em></h1><p>One account for clients and independent talent, with a workspace shaped around your role.</p><div class="auth-story__quote"><span>“</span><p>Good work deserves a place that takes it seriously.</p><small>THE VIBORA PRINCIPLE</small></div></div><div class="auth-visual__foot"><span>01 — PEOPLE FIRST</span><span>VIBORA WORKSPACE · 2026</span></div></section><section class="auth-panel"><div class="auth-panel__top"><span>✳ &nbsp; ${isSignup?'Create a Vibora account':'Vibora account'}</span><div class="auth-panel__controls">${themeToggleMarkup()}<a href="${isSignup?'/login':'/signup'}">${isSignup?'Already have an account?':'New to Vibora?'} <b>${isSignup?'Sign in':'Create account'}</b></a></div></div><div class="auth-form-wrap"><div class="auth-form-heading"><span class="public-kicker">${isSignup?'YOUR NEXT CHAPTER':'ONE ACCOUNT · DIFFERENT WORKSPACES'}</span><h2>${isSignup?'Create your account':'Welcome back'}<i>.</i></h2><p>${isSignup?'Choose how you’ll use Vibora. You can explore a different workspace after signing in.':'Sign in once. Your role determines which workspace and tools you can access.'}</p></div><div class="auth-role-picker" role="group" aria-label="Choose account type" ${isMasterLogin?'hidden':''}><button type="button" data-account-role="client" class="${role==='client'?'is-active':''}">I’m hiring</button><button type="button" data-account-role="freelancer" class="${role==='freelancer'?'is-active':''}">I’m a freelancer</button></div>${isMasterLogin?'':'<a class="auth-browse-link" href="/marketplace">Browse freelancer profiles without signing in ↗</a>'}<form class="auth-form" id="auth-form" data-role="${role}" data-mode="${isSignup?'signup':'login'}">${isSignup?field('Your name','name','text','e.g. Alex Morgan'):''}${isSignup&&role==='freelancer'?field('Studio or workspace name','workspace','text','e.g. North Studio'):''}${field(isMasterLogin?'Admin email':'Email address','email','email',isMasterLogin?'admin@example.com':'you@example.com')}${field('Password','password','password',isSignup?'At least 12 characters':'Enter your password')}<div class="auth-options"><label><input type="checkbox"><span>Keep me signed in</span></label>${isSignup?'<span>One account, role-based access</span>':'<a href="#forgot">Forgot password?</a>'}</div><button class="public-button auth-submit" type="submit">${isSignup?'Create account':`Continue to ${roleTitle}`} <span>↗</span></button><div class="auth-feedback" aria-live="polite" hidden></div></form><div class="auth-divider"><span>OR</span></div><button type="button" class="social-signin" data-google-signin><span class="google-mark" aria-hidden="true">G</span> Continue with Google</button><p class="auth-demo-note">${icon('lock',12)} Google opens an account chooser. New accounts sign up; existing accounts sign in.</p><div class="auth-switch-role"><span>Workspace access follows your account role.</span><div><span>${roleDescription}</span></div></div></div><footer class="auth-panel__foot"><span>SECURE BY DESIGN <i>·</i> HUMAN BY DEFAULT</span><span>© VIBORA 2026</span></footer></section></main>`;
   if (isMasterLogin) {
     app.querySelector('.auth-divider')?.remove();
     app.querySelector('.social-signin')?.remove();
@@ -1234,8 +1473,20 @@ function renderAuthPage() {
     navigateTo(`${pathname}?${params.toString()}`, true);
   }));
   setupPublicInteractions();
+  renderPremiumInteractions(app);
 }
 function setupPublicInteractions() {
+  document.querySelectorAll('[data-theme-toggle]').forEach((button) => button.addEventListener('click', () => {
+    applyTheme(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark', true);
+  }));
+  document.querySelectorAll('[data-password-toggle]').forEach((button) => button.addEventListener('click', () => {
+    const input = button.closest('.auth-password-wrap')?.querySelector('input');
+    if (!input) return;
+    const show = input.type === 'password';
+    input.type = show ? 'text' : 'password';
+    button.setAttribute('aria-label', show ? 'Hide password' : 'Show password');
+    button.setAttribute('aria-pressed', String(show));
+  }));
   let activeCard=0; const updateDeck = (next) => { const cards=[...document.querySelectorAll('.deck-feature')]; if(!cards.length)return; activeCard=(next+cards.length)%cards.length; cards.forEach((card,index)=>card.classList.toggle('deck-feature--active',index===activeCard)); document.querySelectorAll('[data-deck-index]').forEach((dot,index)=>dot.classList.toggle('is-active',index===activeCard)); const count=document.querySelector('.deck-count'); if(count)count.innerHTML=`0${activeCard+1} <i>/</i> 03`; };
   document.querySelectorAll('[data-deck]').forEach((button)=>button.addEventListener('click',()=>updateDeck(activeCard+(button.dataset.deck==='next'?1:-1))));
   document.querySelectorAll('[data-deck-index]').forEach((button)=>button.addEventListener('click',()=>updateDeck(Number(button.dataset.deckIndex))));
@@ -1243,32 +1494,8 @@ function setupPublicInteractions() {
   document.querySelectorAll('[data-google-signin]').forEach((button) => button.addEventListener('click', async () => {
     const feedback = document.querySelector('.auth-feedback');
     const role = document.querySelector('#auth-form')?.dataset.role || 'client';
-    if (!supabase) {
-      feedback.hidden = false;
-      feedback.textContent = 'Google sign-in is unavailable because Supabase is not configured for this deployment.';
-      return;
-    }
-    button.disabled = true;
-    button.setAttribute('aria-busy', 'true');
-    button.innerHTML = '<span class="google-mark" aria-hidden="true">G</span> Connecting to Google…';
-    try {
-      const callback = new URL('/auth/callback', window.location.origin);
-      callback.searchParams.set('role', role);
-      const { error } = await supabase.auth.signInWithOAuth({
-        provider: 'google',
-        options: {
-          redirectTo: callback.toString(),
-          queryParams: { prompt: 'select_account' },
-        },
-      });
-      if (error) throw error;
-    } catch {
-      feedback.hidden = false;
-      feedback.textContent = 'Google sign-in could not start. Enable Google in Supabase Authentication → Sign In / Providers, then retry.';
-      button.disabled = false;
-      button.removeAttribute('aria-busy');
-      button.innerHTML = '<span class="google-mark" aria-hidden="true">G</span> Continue with Google';
-    }
+    if (feedback) { feedback.hidden = true; feedback.classList.remove('is-error'); }
+    await startGoogleOAuth(button, feedback, role);
   }));
   const oauthError = new URLSearchParams(getRouteUrl().search).get('oauth_error');
   if (oauthError) {
@@ -1276,6 +1503,18 @@ function setupPublicInteractions() {
     if (feedback) {
       feedback.hidden = false;
       feedback.textContent = oauthError;
+    }
+  }
+  const confirmationError = new URLSearchParams(getRouteUrl().search).get('auth_error');
+  if (confirmationError === 'confirmation_failed') {
+    const form = document.querySelector('#auth-form');
+    const feedback = form?.querySelector('.auth-feedback');
+    if (feedback) {
+      feedback.hidden = false;
+      feedback.textContent = 'This confirmation link expired or could not be verified. Enter your email below and request a fresh link.';
+      const emailField = form.querySelector('[name="email"]');
+      emailField?.addEventListener('input', () => attachResendControl(feedback, emailField.value.trim().toLowerCase(), form.dataset.role));
+      if (emailField?.value) attachResendControl(feedback, emailField.value.trim().toLowerCase(), form.dataset.role);
     }
   }
   document.querySelector('.auth-options a[href="#forgot"]')?.addEventListener('click', (event) => {
@@ -1318,12 +1557,13 @@ function setupPublicInteractions() {
       form.classList.toggle('auth-form--error', error);
     };
 
-    if (!supabaseConfigured || !supabase) {
-      showFeedback('Account sign-in is not configured yet. Please try again after Vibora authentication is connected.', true);
+    submit.disabled = true;
+    if ((!supabaseConfigured || !supabase) && !(await initializeSupabase())) {
+      showFeedback('Vibora account service is not connected on this deployment. Reload once; if this continues, set SUPABASE_URL and SUPABASE_ANON_KEY (or SUPABASE_PUBLISHABLE_KEY) in Vercel Production and Preview, then redeploy.', true);
+      submit.disabled = false;
       return;
     }
 
-    submit.disabled = true;
     try {
       if (form.dataset.mode === 'signup') {
         await assertPasswordNotBreached(password);
@@ -1341,9 +1581,7 @@ function setupPublicInteractions() {
         });
         if (error) throw error;
         if (!result.session) {
-          showFeedback(role === 'freelancer'
-            ? 'Your freelancer account is created. Confirm your email using the newest message; Vibora will then open your private studio in review. Once the master admin approves your profile, client, work, and charge tools unlock.'
-            : 'Your account is created. Confirm your email using the newest message, then return here to sign in.');
+          renderEmailConfirmationCard(email, role);
           return;
         }
         const profile = await getWorkspaceProfile(result.user);
@@ -1388,7 +1626,15 @@ function setupPublicInteractions() {
       if (role === 'freelancer') sessionStorage.setItem('vibora:freelancerPreviewAuth', '1');
       navigateTo(role === 'client' ? '/marketplace' : '/app');
     } catch (error) {
-      showFeedback(error?.message || 'We could not sign you in. Please try again.', true);
+      const message = friendlyAuthError(error, form.dataset.mode);
+      showFeedback(message, true);
+      if (message.startsWith('Please confirm your email first')) attachResendControl(feedback, email, role);
+      if (/already uses this email/i.test(message)) {
+        const signInLink = document.createElement('a');
+        signInLink.href = `/login?role=${encodeURIComponent(role)}`;
+        signInLink.textContent = 'Go to sign in';
+        feedback.append(signInLink);
+      }
     } finally {
       if (submit.isConnected) submit.disabled = false;
     }
@@ -1418,26 +1664,27 @@ function renderPremiumInteractions(root = app) {
     cursor.id = 'vibora-cursor';
     cursor.className = 'vibora-cursor';
     cursor.setAttribute('aria-hidden', 'true');
-    cursor.innerHTML = '<span class="vibora-cursor__label"></span>';
+    cursor.innerHTML = '<span class="vibora-cursor__ring"><span class="vibora-cursor__label"></span></span><span class="vibora-cursor__dot"></span>';
     document.body.append(cursor);
     document.body.classList.add('has-premium-cursor');
     const label = cursor.querySelector('.vibora-cursor__label');
     let targetX = -100;
     let targetY = -100;
-    let currentX = targetX;
-    let currentY = targetY;
+    let ringX = targetX;
+    let ringY = targetY;
     let frame = 0;
     const moveCursor = () => {
-      currentX += (targetX - currentX) * .22;
-      currentY += (targetY - currentY) * .22;
-      cursor.style.transform = 'translate3d(' + currentX + 'px,' + currentY + 'px,0) translate(-50%,-50%)';
-      if (Math.abs(targetX - currentX) > .25 || Math.abs(targetY - currentY) > .25) frame = requestAnimationFrame(moveCursor);
+      ringX += (targetX - ringX) * .15;
+      ringY += (targetY - ringY) * .15;
+      cursor.querySelector('.vibora-cursor__ring').style.transform = 'translate3d(' + (ringX-targetX) + 'px,' + (ringY-targetY) + 'px,0)';
+      if (Math.abs(targetX - ringX) > .25 || Math.abs(targetY - ringY) > .25) frame = requestAnimationFrame(moveCursor);
       else frame = 0;
     };
     document.addEventListener('pointermove', (event) => {
       if (event.pointerType !== 'mouse') return;
       targetX = event.clientX;
       targetY = event.clientY;
+      cursor.style.transform = 'translate3d(' + targetX + 'px,' + targetY + 'px,0) translate(-50%,-50%)';
       cursor.classList.add('is-visible');
       if (!frame) frame = requestAnimationFrame(moveCursor);
     }, { signal, passive: true });
@@ -1445,13 +1692,31 @@ function renderPremiumInteractions(root = app) {
       if (event.pointerType !== 'mouse') return;
       const target = event.target.closest('a, button, [role="button"], .talent-card');
       cursor.classList.toggle('is-interactive', Boolean(target));
+      cursor.classList.toggle('is-input', Boolean(event.target.closest('input, textarea, select, [contenteditable="true"]')));
       label.textContent = target?.matches('[data-admin-profile], [data-public-profile], .talent-card') ? 'VIEW' : target ? 'OPEN' : '';
     }, { signal, passive: true });
     document.addEventListener('pointerout', (event) => {
       if (event.pointerType !== 'mouse') return;
       if (!event.relatedTarget) cursor.classList.remove('is-visible', 'is-interactive');
     }, { signal, passive: true });
+    document.addEventListener('pointerdown', (event) => { if (event.pointerType === 'mouse') cursor.classList.add('is-pressed'); }, { signal, passive: true });
+    document.addEventListener('pointerup', () => cursor.classList.remove('is-pressed'), { signal, passive: true });
     window.addEventListener('blur', () => cursor.classList.remove('is-visible'), { signal });
+
+    root.querySelectorAll('.public-button, .auth-submit').forEach((button) => {
+      button.addEventListener('pointermove', (event) => {
+        if (event.pointerType !== 'mouse') return;
+        const bounds = button.getBoundingClientRect();
+        const dx = event.clientX - (bounds.left + bounds.width / 2);
+        const dy = event.clientY - (bounds.top + bounds.height / 2);
+        button.style.setProperty('--mag-x', Math.max(-7, Math.min(7, dx * .07)) + 'px');
+        button.style.setProperty('--mag-y', Math.max(-6, Math.min(6, dy * .1)) + 'px');
+      }, { signal, passive: true });
+      button.addEventListener('pointerleave', () => {
+        button.style.setProperty('--mag-x', '0px');
+        button.style.setProperty('--mag-y', '0px');
+      }, { signal, passive: true });
+    });
 
     root.querySelectorAll('.talent-card--live, .admin-launch-empty, .admin-launch-snapshot article, .launch-product-glass').forEach((element) => {
       element.addEventListener('pointermove', (event) => {
@@ -1645,6 +1910,7 @@ async function hydrateSupabaseSession() {
 }
 
 async function bootVibora() {
+  await initializeSupabase();
   try { await hydrateSupabaseSession(); }
   catch (error) { console.warn('Vibora session could not be restored:', error.message); }
   renderCurrentRoute();
