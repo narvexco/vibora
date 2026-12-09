@@ -139,19 +139,26 @@ html { background:var(--theme-bg); }
 
 html { scroll-behavior: smooth; }
 
-/* A soft, low-cost cursor that only exists on a real mouse or trackpad. */
+/* A custom rose-flame hand pointer, enabled only for precise desktop mice. */
 .vibora-cursor { position:fixed; z-index:10000; top:0; left:0; width:1px; height:1px; pointer-events:none; opacity:0; color:#fffaf7; will-change:transform,opacity; transition:opacity .18s; }
 .vibora-cursor.is-visible { opacity:1; }
-.vibora-cursor__ring { position:absolute; top:0; left:0; width:43px; height:43px; display:grid; place-items:center; border:1px solid rgba(255,250,250,.75); border-radius:50%; background:rgba(109,29,58,.24); box-shadow:0 4px 24px rgba(67,19,41,.2),inset 0 1px rgba(255,255,255,.42); -webkit-backdrop-filter:blur(9px); backdrop-filter:blur(9px); transition:width .28s cubic-bezier(.2,.8,.2,1),height .28s cubic-bezier(.2,.8,.2,1),background .25s,border-color .25s,transform .05s linear; will-change:transform; }
-.vibora-cursor__dot { position:absolute; top:0; left:0; width:5px; height:5px; border-radius:50%; background:#fffaf7; box-shadow:0 0 9px rgba(220,161,161,.7); transform:translate(-50%,-50%); transition:opacity .18s,transform .2s; }
-.vibora-cursor.is-interactive .vibora-cursor__ring { width:68px; height:68px; background:rgba(109,29,58,.78); border-color:rgba(255,255,255,.55); box-shadow:0 8px 30px rgba(109,29,58,.32),inset 0 1px rgba(255,255,255,.45); }
-.vibora-cursor.is-interactive .vibora-cursor__dot { transform:translate(-50%,-50%) scale(.48); }
-.vibora-cursor.is-input .vibora-cursor__ring { width:2px; height:22px; border:0; border-radius:2px; background:#9a3b5d; box-shadow:none; backdrop-filter:none; }
-.vibora-cursor.is-input .vibora-cursor__dot { opacity:0; }
-.vibora-cursor.is-pressed .vibora-cursor__ring { transform:scale(.86)!important; }
-.vibora-cursor__label { max-width: 60px; overflow: hidden; color: inherit; font: 600 8px/1.1 'DM Mono', monospace; letter-spacing: .1em; text-align: center; opacity: 0; transform: scale(.8); transition: opacity .2s, transform .2s; }
-.vibora-cursor.is-interactive .vibora-cursor__label { opacity: 1; transform: scale(1); }
-.vibora-cursor.is-input .vibora-cursor__label { opacity:0; }
+.vibora-cursor__ring { position:absolute; top:-22px; left:-22px; width:44px; height:44px; display:grid; place-items:center; border:1px solid rgba(109,29,58,.46); border-radius:50%; background:radial-gradient(circle,rgba(220,161,161,.2),rgba(246,239,231,.08) 68%,transparent 70%); box-shadow:0 5px 22px rgba(109,29,58,.13),inset 0 1px rgba(255,255,255,.58); -webkit-backdrop-filter:blur(7px); backdrop-filter:blur(7px); transition:width .3s cubic-bezier(.2,.8,.2,1),height .3s cubic-bezier(.2,.8,.2,1),top .3s,left .3s,background .3s,border-color .3s,box-shadow .3s,transform .05s linear; will-change:transform; }
+.vibora-cursor__hand { position:absolute; top:-5px; left:-30px; width:58px; height:68px; overflow:visible; transform-origin:30px 5px; filter:drop-shadow(0 3px 4px rgba(46,31,36,.27)); transition:filter .25s,transform .25s cubic-bezier(.2,.8,.2,1); }
+.vibora-cursor__flame { fill:url(#vibora-cursor-flame); stroke:#2e1f24; stroke-width:2.7; stroke-linejoin:round; animation:vibora-flame-dance 1.45s ease-in-out infinite alternate; transform-origin:35px 20px; }
+.vibora-cursor__hand-fill { fill:url(#vibora-cursor-skin); }
+.vibora-cursor__hand-outline { fill:none; stroke:#2e1f24; stroke-width:2.7; stroke-linecap:round; stroke-linejoin:round; }
+.vibora-cursor__hand-detail { fill:none; stroke:#7d4554; stroke-width:1.5; stroke-linecap:round; opacity:.74; }
+.vibora-cursor__flame-glint { fill:#ffd3c4; opacity:.94; animation:vibora-glint 1.45s ease-in-out infinite alternate; transform-origin:36px 18px; }
+.vibora-cursor.is-interactive .vibora-cursor__ring { top:-34px; left:-34px; width:68px; height:68px; background:radial-gradient(circle,rgba(220,161,161,.28),rgba(109,29,58,.14) 65%,transparent 69%); border-color:rgba(109,29,58,.68); box-shadow:0 8px 30px rgba(109,29,58,.2),inset 0 1px rgba(255,255,255,.68); }
+.vibora-cursor.is-interactive .vibora-cursor__label { opacity:1; transform:scale(1); }
+.vibora-cursor.is-interactive .vibora-cursor__hand { filter:drop-shadow(0 4px 7px rgba(109,29,58,.42)); transform:rotate(-5deg) scale(1.045); }
+.vibora-cursor.is-input .vibora-cursor__ring { opacity:0; }
+.vibora-cursor.is-pressed .vibora-cursor__ring { transform:scale(.78)!important; background:rgba(109,29,58,.28); }
+.vibora-cursor.is-pressed .vibora-cursor__hand { transform:rotate(7deg) scale(.9); }
+.vibora-cursor__label { max-width:60px; overflow:hidden; color:#6d1d3a; font:700 8px/1.1 'DM Mono',monospace; letter-spacing:.1em; text-align:center; opacity:0; transform:scale(.72) translateY(3px); transition:opacity .2s,transform .25s cubic-bezier(.2,.8,.2,1); }
+@keyframes vibora-flame-dance { from { transform:rotate(-5deg) scale(.94,1); } to { transform:rotate(6deg) scale(1.08,.95); } }
+@keyframes vibora-glint { from { opacity:.7; transform:scale(.9); } to { opacity:1; transform:scale(1.13); } }
+@media (prefers-reduced-motion:reduce) { .vibora-cursor__flame,.vibora-cursor__flame-glint { animation:none!important; } }
 body.has-premium-cursor, body.has-premium-cursor a, body.has-premium-cursor button, body.has-premium-cursor [role="button"] { cursor: none !important; }
 
 /* Scroll reveals and tactile feedback stay transform-only for smooth mobile rendering. */
