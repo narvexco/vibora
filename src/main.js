@@ -519,10 +519,11 @@ function renderLanding() {
     <main><section class="public-hero" id="platform"><div class="hero-grain"></div><div class="hero-copy"><span class="public-kicker"><i></i> THE WORKSPACE FOR INDEPENDENT WORK</span><h1>Make room<br>for <em>great work.</em></h1><p>Explore independent talent freely. Create an account only when you’re ready to start a conversation.</p><div class="hero-actions"><a class="public-button" href="/marketplace">Browse freelancers <span>↗</span></a><a class="hero-text-link" href="/signup?role=freelancer">Build your freelance practice <span>→</span></a></div><div class="hero-proof"><div class="proof-avatars"><i>J</i><i>M</i><i>A</i><b>+</b></div><span><b>Independent by nature.</b><br>Better together by design.</span><span class="proof-separator"></span><span class="proof-secure">${icon('shield',15)} Clear work, at every step</span></div></div>
     <div class="hero-product" aria-label="Vibora first cohort preview"></div>
     <div class="hero-bottomline"><span>BUILT FOR THE PEOPLE WHO MAKE THINGS HAPPEN</span><span>INDEPENDENT TALENT <i>✳</i> THOUGHTFUL CLIENTS <i>✳</i> BETTER PROJECTS</span></div></section>
+    <section class="home-talent-section" id="featured-talent"><div class="home-talent-heading"><div><span class="public-kicker">REAL PEOPLE · REAL PROFILES</span><h2>Meet the talent<br><em>building Vibora.</em></h2><p>Browse approved freelancer profiles without signing in. New profiles appear as they complete review.</p></div><a class="public-button public-button--small" href="/marketplace">Browse all talent <span>↗</span></a></div><div class="home-talent-grid" data-home-talent aria-live="polite"><article class="home-talent-state"><span class="home-talent-orbit">✳</span><b>Finding the first cohort…</b><small>Loading approved freelancer profiles</small></article></div></section>
     <section class="public-intro" id="safety"><p class="public-kicker">A BETTER WAY TO WORK, TOGETHER</p><h2>Less chasing.<br><em>More making.</em></h2><p class="intro-aside">Vibora brings trust, clear agreements, and thoughtful tools into one workspace, so good work can start with confidence.</p><div class="intro-rule"></div><div class="value-grid"><article><span>01 / FIND YOUR FIT</span><div>${icon('projects',19)}</div><h3>Good people.<br>Right projects.</h3><p>A considered marketplace helps clients discover independent talent who match the work and the way they want to work.</p></article><article><span>02 / GET ON THE SAME PAGE</span><div>${icon('copilot',19)}</div><h3>Clarity before<br>the kickoff.</h3><p>Copilot shapes conversations into a useful brief, a grounded estimate, and the questions worth asking early.</p></article><article><span>03 / DO YOUR BEST WORK</span><div>${icon('shield',19)}</div><h3>Safe milestones.<br>Clear handoffs.</h3><p>Shield keeps scope, approvals, delivery, and handoff visible so everyone knows what happens next.</p></article></div></section>
     <section class="deck-section" id="appledeck"><div class="deck-kicker"><span>THE VIBORA TOOLKIT</span><span>PRODUCT STORY / 01—03</span></div><div class="deck-heading"><div><p class="public-kicker">MEET YOUR NEW WORKFLOW</p><h2>Smart tools.<br><em>Human choices.</em></h2></div><p>Everything helpful about a great studio manager, built right into the way you work.</p></div><div class="appledeck-stage"><button class="deck-arrow deck-arrow--prev" data-deck="prev" aria-label="Previous feature">←</button><div class="deck-cards"><article class="deck-feature deck-feature--active"><div class="deck-feature__meta"><span>01 / LISTEN CLOSELY</span><span>${icon('copilot',16)}</span></div><div class="deck-feature__art art--copilot"><div class="signal-ring signal-ring--a"></div><div class="signal-ring signal-ring--b"></div><div class="signal-core">${icon('copilot',26)}</div><span class="signal-tag signal-tag--one">THE REAL NEED</span><span class="signal-tag signal-tag--two">NEXT RIGHT STEP</span><span class="signal-tag signal-tag--three">YOUR CALL</span></div><div class="deck-feature__copy"><span>01 — COPILOT</span><h3>Find the signal<br>in every brief.</h3><p>From first conversation to considered quote, Copilot helps you get to the heart of a project.</p><a href="/signup?role=freelancer">See how it works ↗</a></div></article><article class="deck-feature"><div class="deck-feature__meta"><span>02 / PROTECT THE WORK</span><span>${icon('shield',16)}</span></div><div class="deck-feature__art art--shield"><div class="shield-halo"></div><div class="shield-crystal">${icon('lock',29)}</div><span class="shield-orbit-label shield-orbit-label--a">FUNDED</span><span class="shield-orbit-label shield-orbit-label--b">REVIEWED</span><span class="shield-orbit-label shield-orbit-label--c">RELEASED</span></div><div class="deck-feature__copy"><span>02 — SHIELD</span><h3>Security for<br>every milestone.</h3><p>Keep the next step visible before work moves ahead. Keep the finish line clear for everyone.</p><a href="/signup?role=freelancer">Discover Shield ↗</a></div></article><article class="deck-feature"><div class="deck-feature__meta"><span>03 / FIND YOUR PEOPLE</span><span>${icon('leads',16)}</span></div><div class="deck-feature__art art--market"><div class="market-tiles"><span>IDEAS</span><b>✳</b><span>PEOPLE</span><b>↗</b><span>PROJECTS</span><b>∞</b><span>IN MOTION</span></div><span class="market-caption">INDEPENDENT, TOGETHER</span></div><div class="deck-feature__copy"><span>03 — MARKETPLACE</span><h3>Good work<br>finds a way.</h3><p>Connect the people with the vision to the people with the craft. Make the first introduction count.</p><a href="/marketplace">Explore the marketplace ↗</a></div></article></div><button class="deck-arrow deck-arrow--next" data-deck="next" aria-label="Next feature">→</button><div class="deck-pagination"><div class="deck-dots"><button class="is-active" data-deck-index="0" aria-label="Feature 1"></button><button data-deck-index="1" aria-label="Feature 2"></button><button data-deck-index="2" aria-label="Feature 3"></button></div><span class="deck-count">01 <i>/</i> 03</span></div></div></section>
     <section class="closing-cta"><div class="closing-glow"></div><span class="public-kicker">YOUR NEXT CHAPTER STARTS HERE</span><h2>Make good work<br><em>feel good, too.</em></h2><p>A thoughtful workspace for the people who care about what they make.</p><div><a class="public-button" href="/signup?role=client">I’m looking to hire <span>↗</span></a><a class="public-button public-button--glass" href="/signup?role=freelancer">I’m an independent <span>↗</span></a></div></section></main>
-    <footer class="public-footer">${wordmark}<span>INDEPENDENT WORK, HELD WITH CARE.</span><div><a href="/login">Sign in</a><a href="/signup?role=client">Create a client account</a></div><small>© 2026 VIBORA STUDIO</small></footer><div class="apple-dock" role="navigation" aria-label="AppleDeck quick navigation"><a href="#platform" aria-label="Home" title="Home">⌂</a><a href="#safety" aria-label="Platform" title="Platform">✳</a><a class="dock-apple" href="#appledeck" aria-label="AppleDeck" title="AppleDeck">◈</a><a href="/signup?role=freelancer" aria-label="Freelancer" title="Freelancers">↗</a><a href="/marketplace" aria-label="Client" title="Browse freelancers">◎</a></div></div>`;
+    <footer class="public-footer">${wordmark}<span>INDEPENDENT WORK, HELD WITH CARE.</span><div><a href="/login">Sign in</a><a href="/signup?role=client">Create a client account</a></div><small>© 2026 VIBORA STUDIO</small></footer><div class="apple-dock" role="navigation" aria-label="AppleDeck quick navigation"><a href="#platform" aria-label="Home" title="Home">⌂</a><a href="#safety" aria-label="Platform" title="Platform">✳</a><a class="dock-apple" href="#appledeck" aria-label="AppleDeck" title="AppleDeck">◈</a><a href="/signup?role=freelancer" aria-label="Freelancer" title="Freelancers">↗</a><a href="/marketplace" aria-label="Client" title="Browse freelancers">◎</a></div><aside class="project-guide" data-project-guide><button class="project-guide-launch" type="button" data-guide-toggle aria-expanded="false" aria-controls="project-guide-panel"><span class="project-guide-launch-mark">✳</span><span>Shape a project brief</span><span class="project-guide-launch-arrow">↗</span></button><section class="project-guide-panel" id="project-guide-panel" role="dialog" aria-label="Vibora project brief guide" hidden><header class="project-guide-head"><span class="project-guide-avatar">V</span><div><b>Project brief guide</b><small>Automated assistant · English / हिन्दी</small></div><button type="button" data-guide-close aria-label="Close project brief guide">×</button></header><p class="project-guide-disclosure">I’m an automated guide, not a human. Your notes stay in this browser and are not sent to Vibora.</p><div class="project-guide-chat" data-guide-chat aria-live="polite"><article class="guide-message guide-message--assistant"><b>Vibora guide</b><p>Hi! Tell me what you’re hoping to make, even if the idea is still rough. I can help organize the brief and point out useful details to think about.</p></article></div><form class="project-guide-form" data-guide-form><label class="sr-only" for="project-guide-input">Describe your project</label><textarea id="project-guide-input" name="message" maxlength="1000" rows="2" placeholder="What are you hoping to make?" required></textarea><button type="submit" aria-label="Add your project note">↗</button></form><div class="project-guide-actions"><button type="button" data-guide-map disabled>Create project map</button><button type="button" data-guide-clear>Clear notes</button></div><div class="project-guide-map" data-guide-map-output hidden></div><small class="project-guide-foot">No contact details requested. Copy your brief when you’re ready to share it.</small></section></aside></div>`;
   const proof = app.querySelector('.hero-proof');
   if (proof) proof.innerHTML = `<span class="launch-proof-mark">${icon('copilot',16)}</span><span><b>Opening the doors.</b><br>For the people who make things.</span><span class="proof-separator"></span><span class="proof-secure">${icon('shield',15)} One thoughtful first cohort</span>`;
   const heroProduct = app.querySelector('.hero-product');
@@ -538,8 +539,142 @@ function renderLanding() {
     ].join('');
   }
   setupPublicInteractions();
+  setupHomeTalentPreview();
+  setupProjectGuide();
   renderPremiumInteractions(app);
 }
+
+function setupHomeTalentPreview() {
+  const grid = app.querySelector('[data-home-talent]');
+  if (!grid) return;
+  fetch('/api/freelancers', { headers: { Accept: 'application/json' }, cache: 'no-store' })
+    .then(async (response) => {
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok || !Array.isArray(result.people)) throw new Error('Freelancer directory unavailable.');
+      const people = result.people.slice(0, 3);
+      if (!people.length) {
+        grid.innerHTML = '<article class="home-talent-state home-talent-state--empty"><span class="home-talent-orbit">✳</span><b>The first profiles are on their way.</b><small>There are no approved freelancer accounts to show yet. New profiles appear here after review.</small><a href="/signup?role=freelancer">Join as an independent freelancer ↗</a></article>';
+        return;
+      }
+      grid.innerHTML = people.map((person, index) => {
+        const name = escapeAdminHtml(person.name || 'Independent freelancer');
+        const studio = escapeAdminHtml(person.studio || 'Independent studio');
+        const focus = escapeAdminHtml(person.focus || 'Independent freelancer');
+        const about = escapeAdminHtml(person.about || 'A new independent profile, ready to be discovered.');
+        const initials = escapeAdminHtml(person.initials || 'F');
+        return `<button type="button" class="home-talent-card" data-home-talent-profile="${index}"><span class="home-talent-card__top"><i>${initials}</i><small><b></b> APPROVED</small></span><span class="home-talent-card__name">${name}</span><span class="home-talent-card__studio">${studio}</span><span class="home-talent-card__focus">${focus}</span><span class="home-talent-card__about">${about}</span><span class="home-talent-card__link">View profile <b>↗</b></span></button>`;
+      }).join('');
+      grid.querySelectorAll('[data-home-talent-profile]').forEach((card) => card.addEventListener('click', () => {
+        const person = people[Number(card.dataset.homeTalentProfile)];
+        if (!person) return;
+        const work = Array.isArray(person.work) && person.work.length
+          ? `<div class="public-profile-work"><span class="public-kicker">SELECTED WORK</span>${person.work.map((item) => `<article><b>${escapeAdminHtml(item.title)}</b><p>${escapeAdminHtml(item.description || 'Project details available on request.')}</p></article>`).join('')}</div>`
+          : '<p class="public-profile-no-work">Selected work will appear here when this freelancer adds it.</p>';
+        openModal(person.name || 'Freelancer profile', `<div class="public-profile-modal"><span class="talent-avatar talent-avatar--rose">${escapeAdminHtml(person.initials || 'F')}</span><p class="public-profile-modal__studio">${escapeAdminHtml(person.studio || 'Independent studio')}</p><h3>${escapeAdminHtml(person.focus || 'Independent freelancer')}</h3><p>${escapeAdminHtml(person.about || '')}</p><span class="profile-data-state">APPROVED FOR DISCOVERY</span>${work}<a class="public-button public-button--small" href="/signup?role=client">Start a project ↗</a></div>`, true);
+      }));
+      renderPremiumInteractions(app);
+    })
+    .catch(() => {
+      grid.innerHTML = '<article class="home-talent-state home-talent-state--error"><span class="home-talent-orbit">↻</span><b>Profiles are temporarily unavailable.</b><small>Please open the public directory and try again.</small><a href="/marketplace">Open freelancer directory ↗</a></article>';
+    });
+}
+
+function setupProjectGuide() {
+  const widget = app.querySelector('[data-project-guide]');
+  if (!widget) return;
+  const panel = widget.querySelector('.project-guide-panel');
+  const launcher = widget.querySelector('[data-guide-toggle]');
+  const chat = widget.querySelector('[data-guide-chat]');
+  const form = widget.querySelector('[data-guide-form]');
+  const input = form?.querySelector('textarea');
+  const mapButton = widget.querySelector('[data-guide-map]');
+  const mapOutput = widget.querySelector('[data-guide-map-output]');
+  const notes = [];
+  const isHindi = (text) => /[\u0900-\u097F]/.test(text) || /\b(kya|kaise|mujhe|chahiye|banana|karna|hai|mera|meri|hum)\b/i.test(text);
+  const appendMessage = (text, side) => {
+    const article = document.createElement('article');
+    article.className = `guide-message guide-message--${side}`;
+    const label = document.createElement('b');
+    label.textContent = side === 'client' ? (isHindi(text) ? 'आप' : 'You') : 'Vibora guide · automated';
+    const body = document.createElement('p');
+    body.textContent = text;
+    article.append(label, body);
+    chat.append(article);
+    chat.scrollTop = chat.scrollHeight;
+  };
+  launcher?.addEventListener('click', () => {
+    const open = panel.hidden;
+    panel.hidden = !open;
+    launcher.setAttribute('aria-expanded', String(open));
+    if (open) input?.focus();
+  });
+  widget.querySelector('[data-guide-close]')?.addEventListener('click', () => {
+    panel.hidden = true;
+    launcher?.setAttribute('aria-expanded', 'false');
+    launcher?.focus();
+  });
+  form?.addEventListener('submit', (event) => {
+    event.preventDefault();
+    const text = String(input?.value || '').trim();
+    if (!text) return;
+    notes.push(text.slice(0, 1000));
+    appendMessage(text.slice(0, 1000), 'client');
+    const hindi = isHindi(text);
+    appendMessage(hindi
+      ? 'समझ गया। इस नोट को आपके project brief में जोड़ दिया है। बेहतर योजना के लिए audience, जरूरी deliverables और समय-सीमा भी सोचें।'
+      : 'Got it. I’ve added that note to your brief. To make the plan more useful, consider the audience, key deliverables, and timeline too.', 'assistant');
+    input.value = '';
+    mapButton.disabled = false;
+    mapOutput.hidden = true;
+  });
+  mapButton?.addEventListener('click', () => {
+    if (!notes.length) return;
+    const combined = notes.join(' ');
+    const categories = [
+      { title: isHindi(combined) ? 'लक्ष्य' : 'Goal', value: notes[0] },
+      { title: isHindi(combined) ? 'दर्शक' : 'Audience', value: /\b(for|audience|customer|client|user|users|customer|ग्राहक|लोगों|यूज़र)\b/i.test(combined) ? notes.find((note) => /\b(for|audience|customer|client|user|users|ग्राहक|लोगों|यूज़र)\b/i.test(note)) || notes[0] : (isHindi(combined) ? 'अभी तय करना बाकी' : 'To be clarified') },
+      { title: isHindi(combined) ? 'काम / deliverables' : 'Deliverables', value: /\b(website|web|app|brand|logo|design|content|video|website|ऐप|वेबसाइट|डिज़ाइन|ब्रांड)\b/i.test(combined) ? (combined.match(/[^.!?।]*(?:website|web|app|brand|logo|design|content|video|ऐप|वेबसाइट|डिज़ाइन|ब्रांड)[^.!?।]*/i)?.[0] || notes[0]) : (isHindi(combined) ? 'अभी तय करना बाकी' : 'To be clarified') },
+      { title: isHindi(combined) ? 'खुला सवाल' : 'Next useful question', value: isHindi(combined) ? 'समय-सीमा, जरूरी परिणाम और सफलता कैसी दिखेगी?' : 'What is the timeline, key outcome, and how will success be measured?' },
+    ];
+    mapOutput.replaceChildren();
+    const title = document.createElement('b');
+    title.className = 'project-map-title';
+    title.textContent = isHindi(combined) ? 'आपका शुरुआती project map' : 'Your starting project map';
+    mapOutput.append(title);
+    const grid = document.createElement('div');
+    grid.className = 'project-map-nodes';
+    categories.forEach((category, index) => {
+      const node = document.createElement('article');
+      node.className = 'project-map-node';
+      const number = document.createElement('small');
+      number.textContent = `0${index + 1} · ${category.title}`;
+      const value = document.createElement('p');
+      value.textContent = category.value;
+      node.append(number, value);
+      grid.append(node);
+    });
+    mapOutput.append(grid);
+    const copy = document.createElement('button');
+    copy.type = 'button';
+    copy.className = 'project-map-copy';
+    copy.textContent = isHindi(combined) ? 'Brief कॉपी करें' : 'Copy this brief';
+    copy.addEventListener('click', async () => {
+      const brief = categories.map((item) => `${item.title}: ${item.value}`).join('\n');
+      try { await navigator.clipboard.writeText(brief); copy.textContent = isHindi(combined) ? 'कॉपी हो गया' : 'Copied'; }
+      catch { copy.textContent = isHindi(combined) ? 'कॉपी उपलब्ध नहीं' : 'Clipboard unavailable'; }
+    });
+    mapOutput.append(copy);
+    mapOutput.hidden = false;
+  });
+  widget.querySelector('[data-guide-clear]')?.addEventListener('click', () => {
+    notes.length = 0;
+    chat.querySelectorAll('.guide-message:not(:first-child)').forEach((message) => message.remove());
+    input.value = '';
+    mapButton.disabled = true;
+    mapOutput.hidden = true;
+  });
+}
+
 let adminDirectoryStatus = 'idle';
 let adminDirectoryAccounts = [];
 let adminDirectoryError = '';
@@ -583,8 +718,8 @@ function renderAdminDashboard() {
   if (!masterPreviewAuthenticated) { navigateTo('/auth/master-admin/login', true); return; }
   document.title = 'Master Admin — Vibora Platform';
   const accounts = [];
-  app.innerHTML=`<div class="admin-page"><aside class="admin-sidebar"><div class="admin-brandline">${wordmark}<span class="admin-workspace-chip">PLATFORM</span><button class="admin-sidebar-toggle" type="button" aria-label="Collapse sidebar" aria-expanded="true" title="Collapse sidebar">${icon('menu',15)}</button></div><div class="admin-profile"><div class="admin-profile-avatar">M</div><div><b>Master Admin</b><small>Master administrator</small></div><span class="admin-online"></span></div><div class="admin-nav-label">PLATFORM</div><nav class="admin-nav"><a class="is-current" data-admin-nav href="#overview" aria-current="page">${icon('overview',16)}<span>Overview</span><i>1</i></a><a data-admin-nav href="#directory">${icon('leads',16)}<span>Freelancers</span><b>0</b></a><a data-admin-nav href="#platform-pulse">${icon('shield',16)}<span>Trust & safety</span><b>03</b></a><a data-admin-nav href="#platform-pulse">${icon('payments',16)}<span>Transactions</span></a><a data-admin-nav href="#analytics">${icon('analytics',16)}<span>Platform analytics</span></a></nav><div class="admin-sidebar-bottom"><div class="admin-access-card"><span>${icon('lock',14)}</span><b>Master access</b><small>Full platform permissions</small></div><a class="admin-sidebar-link" href="/">${icon('chevron',15)} Back to Vibora site</a><a class="admin-sidebar-link" data-admin-signout href="/auth/master-admin/login">${icon('settings',15)} Sign out</a></div></aside><main class="admin-main"><header class="admin-topbar"><div><span class="admin-crumb">VIBORA PLATFORM</span><span class="admin-crumb-divider">/</span><b>Overview</b></div><div class="admin-topbar-right"><span class="admin-live-label"><i></i> SYSTEM OPERATIONAL</span><button class="admin-top-icon" aria-label="Notifications">${icon('bell',16)}<i></i></button><span class="admin-top-avatar">M</span></div></header><div class="admin-content"><div class="admin-page-title" id="overview"><div><span class="admin-kicker">MONDAY, DECEMBER 07, 2026 <i>·</i> MASTER CONTROL</span><h1>Good morning, Narvex<span>.</span></h1><p>A clear view of the people and projects moving Vibora forward.</p></div><button class="admin-date-button">${icon('clock',14)} Last 30 days <span>⌄</span></button></div>
-    <div class="admin-sample-data-note"><span>LIVE WORKSPACE</span> Freelancer accounts and controls load securely from Supabase.</div><div class="admin-metrics"><article><div class="admin-metric-label">TOTAL FREELANCERS<span class="admin-metric-icon">${icon('leads',15)}</span></div><div class="admin-metric-value">0</div><div class="admin-metric-note">Loading freelancer accounts</div></article><article><div class="admin-metric-label">ACTIVE PROJECTS<span class="admin-metric-icon admin-metric-icon--green">${icon('projects',15)}</span></div><div class="admin-metric-value">—</div><div class="admin-metric-note">Project data not connected</div></article><article><div class="admin-metric-label">TOTAL REVENUE<span class="admin-metric-icon admin-metric-icon--amber">${icon('payments',15)}</span></div><div class="admin-metric-value">—</div><div class="admin-metric-note">Payment data not connected</div></article><article><div class="admin-metric-label">PENDING PAYMENTS<span class="admin-metric-icon admin-metric-icon--rose">${icon('clock',15)}</span></div><div class="admin-metric-value">—</div><div class="admin-metric-note">Payment data not connected</div></article></div>
+  app.innerHTML=`<div class="admin-page"><aside class="admin-sidebar"><div class="admin-brandline">${wordmark}<span class="admin-workspace-chip">PLATFORM</span><button class="admin-sidebar-toggle" type="button" aria-label="Collapse sidebar" aria-expanded="true" title="Collapse sidebar">${icon('menu',15)}</button></div><div class="admin-profile"><div class="admin-profile-avatar">M</div><div><b>Master Admin</b><small>Master administrator</small></div><span class="admin-online"></span></div><div class="admin-nav-label">PLATFORM</div><nav class="admin-nav"><a class="is-current" data-admin-nav href="#overview" aria-current="page">${icon('overview',16)}<span>Overview</span></a><a data-admin-nav href="#review-queue">${icon('clock',16)}<span>Review queue</span><b data-review-count>0</b></a><a data-admin-nav href="#directory">${icon('leads',16)}<span>Freelancers</span><b>0</b></a><a data-admin-nav href="#platform-pulse">${icon('shield',16)}<span>Trust & safety</span><b>03</b></a><a data-admin-nav href="#platform-pulse">${icon('payments',16)}<span>Transactions</span></a><a data-admin-nav href="#analytics">${icon('analytics',16)}<span>Platform analytics</span></a></nav><div class="admin-sidebar-bottom"><div class="admin-access-card"><span>${icon('lock',14)}</span><b>Master access</b><small>Full platform permissions</small></div><a class="admin-sidebar-link" href="/">${icon('chevron',15)} Back to Vibora site</a><a class="admin-sidebar-link" data-admin-signout href="/auth/master-admin/login">${icon('settings',15)} Sign out</a></div></aside><main class="admin-main"><header class="admin-topbar"><div><span class="admin-crumb">VIBORA PLATFORM</span><span class="admin-crumb-divider">/</span><b>Overview</b></div><div class="admin-topbar-right"><span class="admin-live-label"><i></i> SYSTEM OPERATIONAL</span><button class="admin-top-icon" aria-label="Notifications">${icon('bell',16)}<i></i></button><span class="admin-top-avatar">M</span></div></header><div class="admin-content"><div class="admin-page-title" id="overview"><div><span class="admin-kicker">MONDAY, DECEMBER 07, 2026 <i>·</i> MASTER CONTROL</span><h1>Good morning, Narvex<span>.</span></h1><p>A clear view of the people and projects moving Vibora forward.</p></div><button class="admin-date-button">${icon('clock',14)} Last 30 days <span>⌄</span></button></div>
+    <div class="admin-sample-data-note"><span>LIVE WORKSPACE</span> Freelancer accounts and controls load securely from Supabase.</div><section class="admin-panel admin-review-queue" id="review-queue" aria-labelledby="review-queue-title"><div class="admin-panel-head"><div><span class="admin-section-kicker">YOUR ATTENTION</span><h2 id="review-queue-title">Freelancer review queue <span data-review-heading-count>0</span></h2><p>Review each profile before granting full freelancer workspace access.</p></div><span class="review-queue-live"><i></i> PRIVATE</span></div><div class="admin-review-list" data-review-list></div><div class="admin-review-empty" data-review-empty hidden><span class="admin-review-empty__mark">✓</span><div><b>All caught up.</b><p>New freelancer applications will appear here after they sign up.</p></div></div></section><div class="admin-metrics"><article><div class="admin-metric-label">TOTAL FREELANCERS<span class="admin-metric-icon">${icon('leads',15)}</span></div><div class="admin-metric-value">0</div><div class="admin-metric-note">Loading freelancer accounts</div></article><article><div class="admin-metric-label">ACTIVE PROJECTS<span class="admin-metric-icon admin-metric-icon--green">${icon('projects',15)}</span></div><div class="admin-metric-value">—</div><div class="admin-metric-note">Project data not connected</div></article><article><div class="admin-metric-label">TOTAL REVENUE<span class="admin-metric-icon admin-metric-icon--amber">${icon('payments',15)}</span></div><div class="admin-metric-value">—</div><div class="admin-metric-note">Payment data not connected</div></article><article><div class="admin-metric-label">PENDING PAYMENTS<span class="admin-metric-icon admin-metric-icon--rose">${icon('clock',15)}</span></div><div class="admin-metric-value">—</div><div class="admin-metric-note">Payment data not connected</div></article></div>
 
     <div class="admin-overview-grid"><section class="admin-panel freelancer-directory" id="directory"><div class="admin-panel-head"><div><span class="admin-section-kicker">THE PEOPLE BEHIND THE WORK</span><h2>Freelancer accounts <span>0</span></h2><p>Review, verify, and manage marketplace access.</p></div><button class="admin-export-button" data-admin-export>${icon('arrow',14)} Export list</button></div><div class="admin-directory-toolbar"><label class="admin-search">${icon('search',15)}<input type="search" id="freelancer-search" placeholder="Find a freelancer or studio…"></label><select id="freelancer-filter" aria-label="Filter account status"><option value="all">All accounts</option><option value="Active">Active</option><option value="Review">Needs review</option><option value="Paused">Paused</option></select></div><div class="admin-table-wrap"><table class="admin-table"><thead><tr><th>FREELANCER</th><th>ACCOUNT STATUS</th><th>PROJECTS</th><th>VALUE COMPLETED</th><th>JOINED</th><th></th></tr></thead><tbody></tbody></table><div class="admin-no-results" hidden>No freelancers match those filters.</div></div><div class="admin-directory-foot"><span>Loading live freelancer accounts</span><button data-admin-more>View all accounts <span>→</span></button></div></section>
     </div></div></main></div>`;
@@ -887,6 +1022,34 @@ function setupAdminDashboardEnhancements(accounts, { live, status, error }) {
     const safeStatus = ['Active', 'Review', 'Paused', 'Frozen', 'Removed'].includes(savedStatus || account.status) ? (savedStatus || account.status) : 'Active';
     return { ...account, status: safeStatus };
   });
+  const reviewAccounts = displayedAccounts.filter((account) => account.status === 'Review');
+  const reviewList = content.querySelector('[data-review-list]');
+  const reviewEmpty = content.querySelector('[data-review-empty]');
+  const reviewCount = content.querySelector('[data-review-count]');
+  const reviewHeadingCount = content.querySelector('[data-review-heading-count]');
+  if (reviewCount) reviewCount.textContent = status === 'loading' || status === 'idle' ? '…' : status === 'unavailable' ? '!' : String(reviewAccounts.length);
+  if (reviewHeadingCount) reviewHeadingCount.textContent = status === 'loading' || status === 'idle' ? '…' : String(reviewAccounts.length);
+  if (reviewList) {
+    reviewList.innerHTML = reviewAccounts.map((account) => {
+      const id = escapeAdminHtml(account.id);
+      const name = escapeAdminHtml(account.name || 'Freelancer');
+      const studio = escapeAdminHtml(account.studio || 'Independent studio');
+      const focus = escapeAdminHtml(account.focus || 'Independent freelancer');
+      const email = escapeAdminHtml(account.email || 'Email unavailable');
+      const avatar = escapeAdminHtml(account.avatar || 'F');
+      const photo = /^https:\/\/[^\s"'<>]+$/i.test(account.photo || '') ? escapeAdminHtml(account.photo) : '';
+      const approval = account.emailVerified
+        ? `<button type="button" class="admin-review-approve" data-admin-action="approve" data-id="${id}">Approve & grant access <span>↗</span></button>`
+        : '<button type="button" class="admin-review-approve" disabled title="Email confirmation is required first">Confirm email first</button>';
+      return `<article class="admin-review-card"><span class="admin-review-avatar">${photo ? `<img src="${photo}" alt="" loading="lazy" data-fallback-avatar><b class="avatar-fallback" hidden>${avatar}</b>` : `<b class="avatar-fallback">${avatar}</b>`}</span><div class="admin-review-identity"><span class="admin-review-status"><i></i> NEEDS REVIEW</span><b>${name}</b><small>${studio} · ${focus}</small><small class="admin-review-email">${email} ${account.emailVerified ? '· email confirmed' : '· email not confirmed'}</small></div><div class="admin-review-actions"><button type="button" class="admin-review-open" data-admin-profile data-id="${id}">Review profile</button>${approval}</div></article>`;
+    }).join('');
+    bindAvatarFallbacks(reviewList);
+  }
+  if (reviewEmpty) {
+    reviewEmpty.hidden = reviewAccounts.length > 0 || status === 'loading' || status === 'idle';
+    reviewEmpty.querySelector('b').textContent = status === 'unavailable' ? 'Review queue unavailable.' : 'All caught up.';
+    reviewEmpty.querySelector('p').textContent = status === 'unavailable' ? (error || 'Reconnect to the live freelancer directory to review applications.') : 'New freelancer applications will appear here after they sign up.';
+  }
   const note = content.querySelector('.admin-sample-data-note');
   if (note) {
     note.innerHTML = live
@@ -958,6 +1121,10 @@ function setupAdminDashboardEnhancements(accounts, { live, status, error }) {
     }).join('');
     tableBody.innerHTML = rowMarkup;
     bindAvatarFallbacks(tableBody);
+  }
+
+  if (status === 'loading' || status === 'idle') {
+    if (reviewList) reviewList.innerHTML = '<div class="admin-review-loading"><i></i><span>Loading applications securely…</span></div>';
   }
 
   const statusFilter = content.querySelector('#freelancer-filter');
@@ -1673,26 +1840,10 @@ function renderPremiumInteractions(root = app) {
     cursor.innerHTML = '<svg class="vibora-cursor__arrow" viewBox="0 0 80 80" aria-hidden="true"><path d="M9 5Q6 4 6 9v56q0 9 8 3l16-14 10 18q3 6 9 3l9-4q6-3 3-9L52 43l19-4q9-2 2-10L18 7Q12 5 9 5Z"/></svg>';
     document.body.append(cursor);
     document.body.classList.add('has-premium-cursor');
-    const arrow = cursor.querySelector('.vibora-cursor__arrow');
-    let targetX = -100;
-    let targetY = -100;
-    let ringX = targetX;
-    let ringY = targetY;
-    let frame = 0;
-    const moveCursor = () => {
-      ringX += (targetX - ringX) * .15;
-      ringY += (targetY - ringY) * .15;
-      arrow.style.transform = 'translate3d(' + (ringX-targetX) + 'px,' + (ringY-targetY) + 'px,0)';
-      if (Math.abs(targetX - ringX) > .25 || Math.abs(targetY - ringY) > .25) frame = requestAnimationFrame(moveCursor);
-      else frame = 0;
-    };
     document.addEventListener('pointermove', (event) => {
       if (event.pointerType !== 'mouse') return;
-      targetX = event.clientX;
-      targetY = event.clientY;
-      cursor.style.transform = 'translate3d(' + targetX + 'px,' + targetY + 'px,0)';
+      cursor.style.transform = 'translate3d(' + event.clientX + 'px,' + event.clientY + 'px,0)';
       cursor.classList.add('is-visible');
-      if (!frame) frame = requestAnimationFrame(moveCursor);
     }, { signal, passive: true });
     document.addEventListener('pointerover', (event) => {
       if (event.pointerType !== 'mouse') return;
