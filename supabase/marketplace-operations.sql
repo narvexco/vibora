@@ -49,6 +49,9 @@ revoke all on public.notifications from anon, authenticated;
 grant select on public.project_reviews to authenticated;
 grant insert (project_id, reviewer_id, reviewee_id, rating, comment) on public.project_reviews to authenticated;
 grant select, insert on public.project_reports to authenticated;
+-- The Vercel master-admin service reads report counts and triages reports.
+-- RLS bypass does not replace the table privilege, so grant only these actions.
+grant select, update on public.project_reports to service_role;
 grant select on public.notifications to authenticated;
 grant update (read_at) on public.notifications to authenticated;
 

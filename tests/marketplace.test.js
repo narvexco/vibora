@@ -71,6 +71,7 @@ test('operations SQL protects reviews and reports, and emits private activity no
   assert.match(sql, /alter table public\.project_reviews enable row level security/i);
   assert.match(sql, /alter table public\.project_reports enable row level security/i);
   assert.match(sql, /alter table public\.notifications enable row level security/i);
+  assert.match(sql, /grant select, update on public\.project_reports to service_role/i);
   assert.match(sql, /unique \(project_id, reviewer_id\)/i);
   assert.match(sql, /project_status.*completed|j\.status = 'completed'/i);
   assert.match(sql, /target_user_id = \(select public\.vibora_project_other_member\(project_id\)\)/i);
