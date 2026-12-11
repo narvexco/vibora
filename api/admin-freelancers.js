@@ -18,7 +18,7 @@ function json(res, status, payload) {
 
 async function getAuthorizedClients(req) {
   const url = process.env.SUPABASE_URL;
-  const publicKey = process.env.SUPABASE_ANON_KEY;
+  const publicKey = process.env.SUPABASE_ANON_KEY || process.env.SUPABASE_PUBLISHABLE_KEY;
   const serviceKey = getSupabaseSecretKey();
   const ownerEmail = process.env.MASTER_ADMIN_EMAIL?.trim().toLowerCase();
   if (!url || !publicKey || !serviceKey || !ownerEmail) {
@@ -70,10 +70,10 @@ async function listFreelancers(admin) {
     .eq('role', 'freelancer')
     .order('created_at', { ascending: false })
     .limit(1000);
-  if (profileError) throw profileError;
+  if (profileError) throw Object.assign(profileError, { viboraStage: 'profiles_query' });
 
   const { data: userPage, error: usersError } = await admin.auth.admin.listUsers({ page: 1, perPage: 1000 });
-  if (usersError) throw usersError;
+  if (usersError) throw Object.assign(usersError, { viboraStage: 'auth_admin_list_users' });
   const usersById = new Map((userPage?.users || []).map((user) => [user.id, user]));
 
   // Workspace records are the source of truth for project and bookkeeping totals.
@@ -87,8 +87,8 @@ async function listFreelancers(admin) {
   ]);
   const workspaceReady = !workResult.error && !chargeResult.error;
   const optionalSchemaCodes = new Set(['42P01', '42703', 'PGRST202', 'PGRST204', 'PGRST205']);
-  if (ratingResult.error && !optionalSchemaCodes.has(ratingResult.error.code)) throw ratingResult.error;
-  if (reportResult.error && !optionalSchemaCodes.has(reportResult.error.code)) throw reportResult.error;
+  if (ratingResult.error && !optionalSchemaCodes.has(ratingResult.error.code)) throw Object.assign(ratingResult.error, { viboraStage: 'rating_aggregate' });
+  if (reportResult.error && !optionalSchemaCodes.has(reportResult.error.code)) throw Object.assign(reportResult.error, { viboraStage: 'report_aggregate' });
   const ratingByOwner = new Map((ratingResult.error ? [] : (ratingResult.data || [])).map((item) => [item.freelancer_id, item]));
   const reportsByOwner = new Map();
   for (const report of reportResult.error ? [] : (reportResult.data || [])) {
@@ -258,7 +258,16 @@ export default async function handler(req, res) {
       },
     });
   } catch (error) {
-    console.error('Master admin freelancer service failed.');
-    return json(res, 503, { error: 'Freelancer account service is temporarily unavailable.' });
+    const stage = typeof error?.viboraStage === 'string' ? error.viboraStage : 'unknown';
+    const code = typeof error?.code === 'string' && /^[A-Z0-9_-]{1,32}$/i.test(error.code) ? error.code : '';
+    console.error(JSON.stringify({ event: 'master_admin.freelancer_service_failed', stage, ...(code ? { code } : {}) }));
+    const authAdminKeyRejected = stage === 'auth_admin_list_users'
+      && (error?.status === 401 || code === '401' || /invalid api key|invalid jwt/i.test(String(error?.message || '')));
+    const message = authAdminKeyRejected
+      ? 'Supabase rejected the admin key used to list accounts. In Vercel, set SUPABASE_SERVICE_ROLE_KEY to this project’s legacy service_role key (JWT format), then redeploy. Keep it server-only.'
+      : stage === 'profiles_query' && ['42P01', 'PGRST205'].includes(code)
+        ? 'The Supabase profiles table is unavailable. Run supabase/schema.sql in this project’s SQL Editor, then retry.'
+        : `Freelancer account service failed during ${stage}${code ? ` (${code})` : ''}. Check the Vercel function log for admin-freelancers.`;
+    return json(res, 503, { error: message });
   }
 }

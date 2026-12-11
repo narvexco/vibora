@@ -14,8 +14,9 @@ import {
   requestIsWithinLimit,
 } from '../api/security-policy.js';
 
-test('server key selection prefers the modern Supabase secret key', () => {
-  assert.equal(getSupabaseSecretKey({ SUPABASE_SECRET_KEY: 'sb_secret_value', SUPABASE_SERVICE_ROLE_KEY: 'legacy_value' }), 'sb_secret_value');
+test('server key selection prefers the service_role JWT for Supabase Auth Admin compatibility', () => {
+  assert.equal(getSupabaseSecretKey({ SUPABASE_SECRET_KEY: 'sb_secret_value', SUPABASE_SERVICE_ROLE_KEY: 'legacy_value' }), 'legacy_value');
+  assert.equal(getSupabaseSecretKey({ SUPABASE_SECRET_KEY: 'sb_secret_value' }), 'sb_secret_value');
   assert.equal(getSupabaseSecretKey({ SUPABASE_SERVICE_ROLE_KEY: 'legacy_value' }), 'legacy_value');
   assert.equal(getSupabaseSecretKey({}), '');
 });
