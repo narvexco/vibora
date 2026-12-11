@@ -1,6 +1,6 @@
 import { createClient } from '@supabase/supabase-js';
 import { consumeRequestRateLimit, extractBearerToken, getClientAddress, getSupabaseSecretKey, isApprovedPublicFreelancer, requestBodyIsWithinLimit } from './security-policy.js';
-import { parseAiRequest, runAiAction } from './ai-service.js';
+import { fallbackAiResult, isPublicAiAction, parseAiRequest, runAiAction } from './ai-service.js';
 
 const json = (res, status, body) => res.status(status).json(body);
 const authOptions = { auth: { autoRefreshToken: false, persistSession: false, detectSessionInUrl: false } };
@@ -44,11 +44,21 @@ export default async function handler(req, res) {
   }
   const parsed = parseAiRequest(req.body);
   if (parsed.error) return json(res, 400, { error: parsed.error });
-  if (!consumeRequestRateLimit(`ai-ip:${getClientAddress(req.headers)}`, 30)) {
+  const token = extractBearerToken(req.headers.authorization);
+  const limit = token ? 30 : 10;
+  if (!consumeRequestRateLimit(`ai-ip:${getClientAddress(req.headers)}`, limit)) {
     res.setHeader('Retry-After', '60');
     return json(res, 429, { error: 'Too many assistant requests. Wait a minute and try again.' });
   }
-  const token = extractBearerToken(req.headers.authorization);
+  if (!token) {
+    if (!isPublicAiAction(parsed.value.action)) return json(res, 401, { error: 'Sign in to use this freelancer tool.' });
+    try {
+      const people = parsed.value.action === 'recommend' ? await getRecommendationProfiles() : [];
+      return json(res, 200, fallbackAiResult(parsed.value.action, parsed.value, people));
+    } catch {
+      return json(res, 200, fallbackAiResult(parsed.value.action, parsed.value, []));
+    }
+  }
   const url = process.env.SUPABASE_URL;
   const publicKey = process.env.SUPABASE_ANON_KEY || process.env.SUPABASE_PUBLISHABLE_KEY;
   if (!token || !url || !publicKey) return json(res, 401, { error: 'Sign in to use these project tools.' });

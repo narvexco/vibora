@@ -1,6 +1,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { fallbackAiResult, parseAiRequest, runAiAction, validateAiOutput } from '../api/ai-service.js';
+import { fallbackAiResult, isPublicAiAction, parseAiRequest, runAiAction, validateAiOutput } from '../api/ai-service.js';
+
+test('unauthenticated visitors can use only local client-facing tools', () => {
+  assert.equal(isPublicAiAction('recommend'), true);
+  assert.equal(isPublicAiAction('estimate'), true);
+  assert.equal(isPublicAiAction('resume'), false);
+  assert.equal(isPublicAiAction('proposal'), false);
+  assert.equal(isPublicAiAction('skills'), false);
+});
 
 test('AI request parser accepts allowlisted actions and rejects unknown fields', () => {
   assert.equal(parseAiRequest({ action: 'recommend', brief: 'A small responsive site for a local studio.' }).value.action, 'recommend');

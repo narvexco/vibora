@@ -1,33 +1,16 @@
 import { getWorkspaceProfile, supabase } from './lib/supabase.js';
 import './ai-tools.scss';
 
-const safeText = (value) => String(value ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const formatRupees = (value) => new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 }).format(Number(value) || 0);
-
-function redirectToSignIn() {
-  window.history.replaceState(null, '', '/login?next=%2Fai-tools');
-  window.dispatchEvent(new PopStateEvent('popstate'));
-}
 
 export async function renderAiToolsPage(root) {
   document.title = 'Project assistant — Vibora';
-  if (!supabase) {
-    root.innerHTML = '<main class="ai-tools-shell"><section class="ai-tools-error"><h1>Assistant unavailable</h1><p>Sign-in is not connected on this deployment.</p><a href="/">Back to Vibora</a></section></main>';
-    return;
-  }
-  const { data } = await supabase.auth.getSession();
+  const { data } = supabase ? await supabase.auth.getSession() : { data: { session: null } };
   const user = data.session?.user;
-  if (!user) {
-    redirectToSignIn();
-    return;
-  }
-  const profile = await getWorkspaceProfile(user);
-  if (!profile || !['client', 'freelancer'].includes(profile.role)) {
-    redirectToSignIn();
-    return;
-  }
-  const isFreelancer = profile.role === 'freelancer';
-  root.innerHTML = `<main class="ai-tools-shell"><header class="ai-tools-topbar"><a class="ai-tools-brand" href="/">vibora<span>.</span></a><nav aria-label="Workspace navigation"><a href="/marketplace">Discover talent</a><a href="/projects">Projects</a>${isFreelancer ? '<a href="/app">My studio</a>' : ''}</nav><button type="button" data-ai-theme aria-label="Switch color theme">◐</button></header><section class="ai-tools-hero"><span class="ai-tools-eyebrow">VIBORA PROJECT ASSISTANT</span><h1>Make the next step<br><em>feel clearer.</em></h1><p>Practical project tools to help you frame the work, find a fit, and prepare a thoughtful next move.</p><div class="ai-provider-state" data-ai-provider-state><i></i><span>Checking assistant mode…</span></div></section><section class="ai-tools-board"><div class="ai-tools-tabs" role="tablist" aria-label="Assistant tools"></div><div class="ai-tools-layout"><form class="ai-tools-form" data-ai-form></form><section class="ai-tools-result" data-ai-result aria-live="polite"><span class="ai-result-icon">✳</span><b>Your project companion</b><p>Choose a tool and share only the details it needs. Results are drafts for you to review.</p></section></div><aside class="ai-tools-privacy"><span>◈</span><p><b>Your notes are not saved by Vibora.</b> When an AI provider is configured, the tool sends the text you submit to that provider to create a result. Resume email addresses and phone numbers are redacted first. Avoid sharing sensitive or confidential details.</p></aside></section><footer class="ai-tools-footer"><span>AI OUTPUT IS A STARTING POINT · YOUR JUDGMENT LEADS</span><a href="/projects">Back to your projects ↗</a></footer></main>`;
+  const profile = user ? await getWorkspaceProfile(user) : null;
+  const role = ['client', 'freelancer'].includes(profile?.role) ? profile.role : '';
+  const isFreelancer = role === 'freelancer';
+  root.innerHTML = `<main class="ai-tools-shell"><header class="ai-tools-topbar"><a class="ai-tools-brand" href="/">vibora<span>.</span></a><nav aria-label="Workspace navigation"><a href="/marketplace">Discover talent</a><a href="/projects">Projects</a>${isFreelancer ? '<a href="/app">My studio</a>' : ''}${role ? '' : '<a href="/login?next=%2Fai-tools">Sign in</a>'}</nav><button type="button" data-ai-theme aria-label="Switch color theme">◐</button></header><section class="ai-tools-hero"><span class="ai-tools-eyebrow">VIBORA PROJECT ASSISTANT</span><h1>Make the next step<br><em>feel clearer.</em></h1><p>Practical project tools to help you frame the work, find a fit, and prepare a thoughtful next move.</p><div class="ai-provider-state" data-ai-provider-state><i></i><span>Checking assistant mode…</span></div></section><section class="ai-tools-board"><div class="ai-tools-tabs" role="tablist" aria-label="Assistant tools"></div><div class="ai-tools-layout"><form class="ai-tools-form" data-ai-form></form><section class="ai-tools-result" data-ai-result aria-live="polite"><span class="ai-result-icon">✳</span><b>Your project companion</b><p>Choose a tool and share only the details it needs. Results are drafts for you to review.</p></section></div><aside class="ai-tools-privacy"><span>◈</span><p><b>Your notes are not saved by Vibora.</b> Visitor requests use local guidance only. When a signed-in user uses a configured AI provider, submitted text is sent to that provider; resume email addresses and phone numbers are redacted first. Avoid sharing sensitive or confidential details.</p></aside></section><footer class="ai-tools-footer"><span>AI OUTPUT IS A STARTING POINT · YOUR JUDGMENT LEADS</span><a href="/projects">Back to your projects ↗</a></footer></main>`;
 
   const tools = [
     { id: 'recommend', label: 'Find talent', audience: 'all', intro: 'Describe the outcome and get suggestions from real, approved Vibora profiles.', submit: 'Suggest freelancers' },
@@ -110,8 +93,13 @@ export async function renderAiToolsPage(root) {
   };
 
   const initial = await fetch('/api/public-config', { headers: { Accept: 'application/json' }, cache: 'no-store' }).then((response) => response.json()).catch(() => ({}));
-  providerState.querySelector('span').textContent = initial.aiConfigured ? 'AI service connected · review every result' : 'Guided fallback active · add a server AI key for model-generated help';
-  providerState.classList.toggle('is-connected', Boolean(initial.aiConfigured));
+  const canUseModel = Boolean(role && initial.aiConfigured);
+  providerState.querySelector('span').textContent = canUseModel
+    ? 'AI service connected · review every result'
+    : role && !initial.aiConfigured
+      ? 'Guided fallback active · model provider not configured'
+      : 'Visitor mode · local suggestions; sign in for more tools';
+  providerState.classList.toggle('is-connected', canUseModel);
 
   tabs.querySelectorAll('[data-ai-tab]').forEach((button) => button.addEventListener('click', () => {
     activeTool = tools.find((item) => item.id === button.dataset.aiTab) || tools[0];
@@ -136,7 +124,7 @@ export async function renderAiToolsPage(root) {
       const { data: sessionResult } = await supabase.auth.getSession();
       const response = await fetch('/api/ai', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${sessionResult.session?.access_token || ''}` },
+        headers: { 'Content-Type': 'application/json', ...(sessionResult.session?.access_token ? { Authorization: `Bearer ${sessionResult.session.access_token}` } : {}) },
         body: JSON.stringify({ action: activeTool.id, ...fields }),
       });
       const payload = await response.json().catch(() => ({}));

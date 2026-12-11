@@ -2,6 +2,8 @@ import { rankFreelancers } from '../src/marketplace-utils.js';
 import { isIP } from 'node:net';
 
 const categories = new Set(['Design', 'Development', 'Writing', 'Marketing', 'Video', 'Other']);
+const publicActions = new Set(['recommend', 'estimate']);
+export const isPublicAiAction = (action) => publicActions.has(action);
 const cleanText = (value, max) => typeof value === 'string'
   ? (() => { const clean = value.replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g, '').trim(); return clean.length <= max ? clean : null; })()
   : '';
