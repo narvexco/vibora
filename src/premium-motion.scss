@@ -419,6 +419,22 @@ body.has-premium-cursor, body.has-premium-cursor a, body.has-premium-cursor butt
 :root[data-theme="dark"] .auth-visual { background:radial-gradient(ellipse at 20% 70%,rgba(130,48,74,.4),transparent 43%),linear-gradient(145deg,#241820,#120f12 67%); }
 :root[data-theme="dark"] .auth-visual .public-brand { color:#f6efe7; }
 :root[data-theme="dark"] .auth-panel { border-left:1px solid rgba(246,239,231,.09); }
+:root[data-theme="dark"] .home-talent-section { background:radial-gradient(ellipse at 82% 12%,rgba(109,29,58,.22),transparent 42%),linear-gradient(160deg,#171216,#100d10 68%,#171116); color:#f6efe7; }
+:root[data-theme="dark"] .home-talent-heading h2,
+:root[data-theme="dark"] .home-talent-card__name,
+:root[data-theme="dark"] .home-talent-state>b { color:#f6efe7; }
+:root[data-theme="dark"] .home-talent-heading h2 em { color:#e2a6b3; }
+:root[data-theme="dark"] .home-talent-heading p,
+:root[data-theme="dark"] .home-talent-card__studio,
+:root[data-theme="dark"] .home-talent-card__about,
+:root[data-theme="dark"] .home-talent-state>small { color:#c2b3ba; }
+:root[data-theme="dark"] .home-talent-card { border-color:rgba(246,239,231,.13); background:linear-gradient(145deg,rgba(48,35,43,.92),rgba(27,20,26,.96)); color:#f6efe7; box-shadow:0 16px 38px rgba(0,0,0,.18),inset 0 1px rgba(255,255,255,.05); }
+:root[data-theme="dark"] .home-talent-card:hover { border-color:rgba(226,166,179,.38); box-shadow:0 22px 48px rgba(0,0,0,.3); }
+:root[data-theme="dark"] .home-talent-card__focus { border-color:rgba(226,166,179,.2); background:rgba(220,161,161,.12); color:#efbdc7; }
+:root[data-theme="dark"] .home-talent-card__link,
+:root[data-theme="dark"] .home-talent-state>a { color:#f0b8c6; }
+:root[data-theme="dark"] .home-talent-state { border-color:rgba(246,239,231,.14); background:rgba(35,27,33,.78); }
+:root[data-theme="dark"] .home-talent-orbit { border-color:rgba(226,166,179,.24); background:rgba(220,161,161,.12); color:#efbdc7; }
 .auth-visual::after { content:""; position:absolute; z-index:0; inset:10% -15% 5% 28%; pointer-events:none; opacity:.34; filter:blur(34px); background:radial-gradient(ellipse at 26% 30%,rgba(220,161,161,.35),transparent 36%),radial-gradient(ellipse at 70% 48%,rgba(109,29,58,.52),transparent 42%),radial-gradient(ellipse at 47% 80%,rgba(177,110,134,.3),transparent 39%); animation:auth-mesh-drift 16s ease-in-out infinite alternate; }
 .auth-visual>header, .auth-visual>.auth-story, .auth-visual>.auth-visual__foot { z-index:1; }
 @keyframes auth-mesh-drift { from { transform:translate3d(-2%,1%,0) scale(.96) rotate(-2deg); } to { transform:translate3d(2%,-1%,0) scale(1.05) rotate(2deg); } }

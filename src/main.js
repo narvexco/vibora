@@ -623,7 +623,7 @@ function setupHomeTalentPreview() {
         const work = Array.isArray(person.work) && person.work.length
           ? `<div class="public-profile-work"><span class="public-kicker">SELECTED WORK</span>${person.work.map((item) => `<article><b>${escapeAdminHtml(item.title)}</b><p>${escapeAdminHtml(item.description || 'Project details available on request.')}</p></article>`).join('')}</div>`
           : '<p class="public-profile-no-work">Selected work will appear here when this freelancer adds it.</p>';
-        openModal(person.name || 'Freelancer profile', `<div class="public-profile-modal"><span class="talent-avatar talent-avatar--rose">${escapeAdminHtml(person.initials || 'F')}</span><p class="public-profile-modal__studio">${escapeAdminHtml(person.studio || 'Independent studio')}</p><h3>${escapeAdminHtml(person.focus || 'Independent freelancer')}</h3><p>${escapeAdminHtml(person.about || '')}</p><span class="profile-data-state">APPROVED FOR DISCOVERY</span>${work}<a class="public-button public-button--small" href="/signup?role=client">Start a project ↗</a></div>`, true);
+      openModal(person.name || 'Freelancer profile', `<div class="public-profile-modal"><span class="talent-avatar talent-avatar--rose">${escapeAdminHtml(person.initials || 'F')}</span><p class="public-profile-modal__studio">${escapeAdminHtml(person.studio || 'Independent studio')}</p><h3>${escapeAdminHtml(person.focus || 'Independent freelancer')}</h3><p>${escapeAdminHtml(person.about || '')}</p><span class="profile-data-state">APPROVED FOR DISCOVERY</span>${work}<a class="public-button public-button--small" href="/projects">Start a project ↗</a></div>`, true);
       }));
       renderPremiumInteractions(app);
     })
@@ -1483,7 +1483,7 @@ function renderCustomerMarketplaceLaunch() {
     const whatsappText = `Hi ${person.name || 'there'}, I found your profile on Vibora and would like to discuss a project.\n${VIBORA_PRODUCTION_ORIGIN}${profilePath}`;
     const whatsappHref = person.whatsappNumber ? `https://wa.me/${encodeURIComponent(person.whatsappNumber)}?text=${encodeURIComponent(whatsappText)}` : '';
     const projects = Array.isArray(person.work) ? person.work : [];
-    app.innerHTML = `<main class="marketplace-page public-profile-page"><header class="marketplace-nav"><a class="public-profile-back" href="/marketplace">← <span>All freelancers</span></a>${wordmark}<div class="marketplace-nav__right"><span>APPROVED PROFILE</span><a href="/login?role=client&amp;next=%2Fprojects">Sign in</a></div></header><section class="public-profile-hero"><div class="public-profile-identity"><span class="talent-avatar talent-avatar--rose">${initials}</span><span class="public-kicker"><i></i> APPROVED FOR DISCOVERY</span><h1>${name}<em>.</em></h1><p>${studio} · ${focus}</p><div class="public-profile-rating">${Number(person.reviewCount) > 0 ? `★ ${Number(person.rating).toFixed(1)} · ${Number(person.reviewCount)} verified ${Number(person.reviewCount) === 1 ? 'review' : 'reviews'}` : 'New to Vibora · No reviews yet'}</div></div><div class="public-profile-intro"><span class="public-kicker">A LITTLE ABOUT THEIR WORK</span><p>${about}</p><div class="public-profile-actions"><a class="public-button public-button--small" href="/login?role=client&amp;next=%2Fprojects">Start a project ↗</a>${whatsappHref ? `<a class="public-profile-share" href="${escapeAdminHtml(whatsappHref)}" target="_blank" rel="noopener noreferrer">Message on WhatsApp ↗</a>` : '<span class="public-profile-contact-note">WhatsApp is not shared on this profile.</span>'}</div></div></section><section class="public-profile-work-page"><div><span class="public-kicker">SELECTED WORK</span><h2>Work that speaks<br><em>for itself.</em></h2></div>${projects.length ? `<div class="public-profile-work">${projects.map((item) => `<article><b>${escapeAdminHtml(item.title)}</b><p>${escapeAdminHtml(item.description || 'Project details available on request.')}</p><small>${escapeAdminHtml(item.status || 'Selected work')}</small></article>`).join('')}</div>` : '<p class="public-profile-no-work">Selected projects will appear here when this freelancer adds them to their portfolio.</p>'}</section><footer class="marketplace-footer">${wordmark}<span>VIBORA · A CLEARER WAY TO FIND GOOD WORK</span><a href="/marketplace">Back to all talent ↗</a></footer></main>`;
+    app.innerHTML = `<main class="marketplace-page public-profile-page"><header class="marketplace-nav"><a class="public-profile-back" href="/marketplace">← <span>All freelancers</span></a>${wordmark}<div class="marketplace-nav__right"><span>APPROVED PROFILE</span><a href="/login?role=client&amp;next=%2Fprojects">Sign in</a></div></header><section class="public-profile-hero"><div class="public-profile-identity"><span class="talent-avatar talent-avatar--rose">${initials}</span><span class="public-kicker"><i></i> APPROVED FOR DISCOVERY</span><h1>${name}<em>.</em></h1><p>${studio} · ${focus}</p><div class="public-profile-rating">${Number(person.reviewCount) > 0 ? `★ ${Number(person.rating).toFixed(1)} · ${Number(person.reviewCount)} verified ${Number(person.reviewCount) === 1 ? 'review' : 'reviews'}` : 'New to Vibora · No reviews yet'}</div></div><div class="public-profile-intro"><span class="public-kicker">A LITTLE ABOUT THEIR WORK</span><p>${about}</p><div class="public-profile-actions"><a class="public-button public-button--small" href="/projects">Start a project ↗</a>${whatsappHref ? `<a class="public-profile-share" href="${escapeAdminHtml(whatsappHref)}" target="_blank" rel="noopener noreferrer">Message on WhatsApp ↗</a>` : '<span class="public-profile-contact-note">WhatsApp is not shared on this profile.</span>'}</div></div></section><section class="public-profile-work-page"><div><span class="public-kicker">SELECTED WORK</span><h2>Work that speaks<br><em>for itself.</em></h2></div>${projects.length ? `<div class="public-profile-work">${projects.map((item) => `<article><b>${escapeAdminHtml(item.title)}</b><p>${escapeAdminHtml(item.description || 'Project details available on request.')}</p><small>${escapeAdminHtml(item.status || 'Selected work')}</small></article>`).join('')}</div>` : '<p class="public-profile-no-work">Selected projects will appear here when this freelancer adds them to their portfolio.</p>'}</section><footer class="marketplace-footer">${wordmark}<span>VIBORA · A CLEARER WAY TO FIND GOOD WORK</span><a href="/marketplace">Back to all talent ↗</a></footer></main>`;
     document.title = `${person.name || 'Freelancer'} — Vibora`;
   };
   void (async () => {
@@ -1772,6 +1772,7 @@ async function completeOAuthCallback() {
     if (sessionError || !session?.access_token) throw new Error('Google sign-in could not be completed.');
 
     if (role === 'master-admin' || session.user?.app_metadata?.role === 'master_admin') {
+      showAdminLoading();
       const user = await bootstrapMasterAdmin(session);
       masterPreviewAuthenticated = true;
       sessionStorage.setItem(masterAdminTabKey, '1');
@@ -1780,7 +1781,7 @@ async function completeOAuthCallback() {
       adminDirectoryStatus = 'idle';
       adminDirectoryError = '';
       sessionStorage.setItem('vibora:account', JSON.stringify({ name: user.user_metadata?.display_name || 'Vibora admin', email: user.email || '', role: 'master-admin' }));
-      showAdminLoading();
+      navigateTo('/admin', true);
       return;
     }
 
@@ -1983,11 +1984,18 @@ function setupPublicInteractions() {
       if (error) throw error;
       let user = result.user;
       if (role === 'master-admin') {
+        showAdminLoading();
         try {
           user = await bootstrapMasterAdmin(result.session);
         } catch (bootstrapError) {
           await supabase.auth.signOut();
-          showFeedback(bootstrapError?.message || 'This account does not have master administrator access.', true);
+          renderAuthPage();
+          const restoredFeedback = document.querySelector('.auth-feedback');
+          if (restoredFeedback) {
+            restoredFeedback.hidden = false;
+            restoredFeedback.textContent = bootstrapError?.message || 'This account does not have master administrator access.';
+            restoredFeedback.closest('.auth-form')?.classList.add('auth-form--error');
+          }
           return;
         }
         masterPreviewAuthenticated = true;
@@ -1997,7 +2005,7 @@ function setupPublicInteractions() {
         adminDirectoryStatus = 'idle';
         adminDirectoryError = '';
         sessionStorage.setItem('vibora:account', JSON.stringify({ name: user.user_metadata?.display_name || 'Vibora admin', email: user.email || email, role }));
-        showAdminLoading();
+        navigateTo('/admin', true);
         return;
       }
 
@@ -2205,7 +2213,6 @@ async function bootstrapMasterAdmin(session) {
 function showAdminLoading() {
   document.title = 'Opening your platform desk — Vibora';
   app.innerHTML = `<main class="admin-loader"><div class="loader-sky"><i></i><i></i><i></i><i></i><i></i></div><div class="loader-card"><div class="loader-mascot"><span class="mascot-ear mascot-ear--left"></span><span class="mascot-ear mascot-ear--right"></span><span class="mascot-face">☺</span><i class="mascot-blush mascot-blush--left"></i><i class="mascot-blush mascot-blush--right"></i><span class="mascot-heart">♥</span><span class="mascot-sparkle">✦</span></div><div class="loader-wordmark">${wordmark}</div><span class="loader-kicker">MASTER ADMIN · VERIFIED</span><h1>Your little corner<br>of <em>Vibora</em> is opening</h1><p>Waking up your workspace and gathering the good stuff…</p><div class="loader-progress"><i></i></div><div class="loader-status"><span><i></i> Preparing your platform desk</span><b class="loader-dots"><i></i><i></i><i></i></b></div></div><p class="loader-footer">A little patience. A lot of good work. <span>✿</span></p></main>`;
-  window.setTimeout(()=>{if(sessionStorage.getItem(masterAdminTabKey)!=='1')return;masterPreviewAuthenticated=true;navigateTo('/admin');},1750);
 }
 function getRouteUrl() {
   if (location.protocol === 'file:') {
