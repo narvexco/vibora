@@ -8,7 +8,7 @@
     "dev": "vite --host 0.0.0.0",
     "build": "vite build",
     "preview": "vite preview --host 0.0.0.0",
-    "test:security": "node --test tests/security-policy.test.js"
+    "test:security": "node --test tests/*.test.js"
   },
   "dependencies": {
     "@supabase/supabase-js": "2.120.0",

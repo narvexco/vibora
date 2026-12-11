@@ -66,9 +66,11 @@ export default async function handler(req, res) {
       const studio = cleanText(profile.workspace_name || metadata.workspace_name, 80) || 'Independent studio';
       const focus = cleanText(metadata.primary_skill || metadata.discipline, 90) || 'Independent freelancer';
       const about = cleanText(metadata.public_bio || metadata.bio, 280) || 'This freelancer is completing their public introduction.';
+      const rawSkills = Array.isArray(metadata.skills) ? metadata.skills : String(metadata.skills || '').split(',');
+      const skills = rawSkills.map((skill) => cleanText(skill, 40)).filter(Boolean).slice(0, 12);
       const work = showcaseByOwner.get(profile.id) || [];
       const initials = name.split(/\s+/).map((part) => part[0]).join('').slice(0, 2).toUpperCase();
-      return [{ name, studio, focus, about, initials: initials || 'F', work }];
+      return [{ id: profile.id, name, studio, focus, about, skills, initials: initials || 'F', work }];
     }).slice(0, 100);
 
     return json(res, 200, { people });

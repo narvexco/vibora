@@ -1,5 +1,7 @@
 import './style.scss';
 import './premium-motion.scss';
+import { renderProjectsPage } from './projects.js';
+import { rankFreelancers } from './marketplace-utils.js';
 import { checkGoogleOAuthProvider, getWorkspaceProfile, initializeSupabase, recordAuthEvent, supabase, supabaseConfigured } from './lib/supabase.js';
 
 const VIBORA_PRODUCTION_ORIGIN = import.meta.env.VITE_PUBLIC_APP_URL?.trim() || 'https://vibora-psi.vercel.app';
@@ -95,7 +97,7 @@ async function renderFreelancerLaunchWorkspace() {
   const safeName = escapeAdminHtml(account.name || 'Your studio');
   const initials = escapeAdminHtml(String(account.name || 'V').trim().split(/\s+/).map((part) => part[0]).join('').slice(0, 2).toUpperCase() || 'V');
   app.innerHTML = `<main class="freelancer-launch"><header class="freelancer-launch-nav">${wordmark}<span class="freelancer-launch-secure">${icon('lock',13)} PRIVATE WORKSPACE</span><button type="button" class="freelancer-signout" data-freelancer-signout>Sign out ${icon('arrow',13)}</button></header>
-    <section class="freelancer-launch-hero"><span class="public-kicker"><i></i> YOUR INDEPENDENT PRACTICE</span><h1>Your studio<br><em>starts here.</em></h1><p>A clear place to introduce your work, meet a good-fit client, and make the next step feel simple.</p><div class="freelancer-launch-actions"><button type="button" class="public-button" data-profile-edit>Complete your profile <span>↗</span></button><span class="freelancer-account-status" data-freelancer-status>${icon('clock',13)} PROFILE IN REVIEW</span><button type="button" class="freelancer-review-refresh" data-refresh-freelancer-status hidden>Check approval status ↻</button></div></section>
+    <section class="freelancer-launch-hero"><span class="public-kicker"><i></i> YOUR INDEPENDENT PRACTICE</span><h1>Your studio<br><em>starts here.</em></h1><p>A clear place to introduce your work, meet a good-fit client, and make the next step feel simple.</p><div class="freelancer-launch-actions"><button type="button" class="public-button" data-profile-edit>Complete your profile <span>↗</span></button><a class="freelancer-edit-link" href="/projects">Browse projects ${icon('arrow',12)}</a><span class="freelancer-account-status" data-freelancer-status>${icon('clock',13)} PROFILE IN REVIEW</span><button type="button" class="freelancer-review-refresh" data-refresh-freelancer-status hidden>Check approval status ↻</button></div></section>
     <section class="freelancer-launch-grid"><article class="freelancer-studio-card"><div class="freelancer-studio-card__head"><span class="public-kicker">YOUR PROFILE PREVIEW</span><button type="button" class="freelancer-edit-link" data-profile-edit>Edit profile ${icon('arrow',12)}</button></div><div class="freelancer-studio-identity"><span class="freelancer-studio-avatar" data-freelancer-avatar>${initials}</span><div><h2 data-freelancer-name>${safeName}</h2><p data-freelancer-workspace>${escapeAdminHtml(account.workspace || 'Add your studio name')}</p></div></div><p class="freelancer-studio-focus" data-freelancer-focus>Choose the skills you want clients to find.</p><p class="freelancer-studio-bio" data-freelancer-bio>Your introduction will appear here after you add it.</p><div class="freelancer-studio-foot"><span>${icon('shield',13)} Only you can see this preview while it is under review</span><span data-freelancer-profile-state>PROFILE NEEDS DETAILS</span></div></article>
       <article class="freelancer-first-work"><span class="freelancer-orbit" aria-hidden="true"><i></i><b></b><strong>V</strong></span><div><span class="public-kicker" data-workspace-opening-label>YOUR NEXT GOOD THING</span><h2 data-workspace-opening-title>No projects yet.</h2><p data-workspace-opening-copy>Your account is being reviewed. You can prepare your profile now; after approval, your private tools for clients, work, and earnings will unlock.</p><span class="freelancer-data-note" data-workspace-opening-note>PROFILE PREVIEW · NOT PUBLIC YET</span></div></article>
     </section><section class="freelancer-manage" data-approved-workspace hidden><div class="freelancer-manage-head"><div><span class="public-kicker">YOUR PRIVATE STUDIO</span><h2>Keep your work <em>in motion.</em></h2><p>Manage your own client list, projects, and money records in this private workspace.</p></div><div class="freelancer-manage-actions"><button type="button" class="button button--quiet" data-add-client>${icon('plus',14)} Add client</button><button type="button" class="button button--quiet" data-add-work>${icon('plus',14)} Add work</button><button type="button" class="button button--primary" data-add-charge>${icon('plus',14)} Add charge</button></div></div><div class="freelancer-earnings-strip"><article><small>RECORDED AS PAID</small><b data-earnings-paid>₹0</b></article><article><small>OPEN CHARGES</small><b data-earnings-open>₹0</b></article><article><small>PROJECT VALUE</small><b data-earnings-projects>₹0</b></article><span>Private bookkeeping records · Vibora does not collect or transfer money.</span></div><div class="freelancer-manage-grid"><article class="freelancer-manage-card"><div><span>CLIENTS</span><b data-client-count>0</b></div><div class="freelancer-record-list" data-client-list><p class="freelancer-record-empty">Your clients will appear here.</p></div></article><article class="freelancer-manage-card"><div><span>YOUR WORK</span><b data-work-count>0</b></div><div class="freelancer-record-list" data-work-list><p class="freelancer-record-empty">Add a project to keep its details in one place.</p></div></article><article class="freelancer-manage-card"><div><span>CHARGES & EARNINGS</span><b data-charge-count>0</b></div><div class="freelancer-record-list" data-charge-list><p class="freelancer-record-empty">Track a quote, payment request, or amount received.</p></div></article></div><article class="freelancer-account-settings"><div><span class="public-kicker">ACCOUNT & PERSONAL DETAILS</span><h3>Your account, your keys.</h3><p><span>Email address</span><b data-freelancer-account-email></b></p></div><button type="button" class="button button--quiet" data-change-freelancer-password>${icon('lock',14)} Change password</button></article><p class="freelancer-manage-feedback" data-workspace-feedback hidden></p></section><footer class="freelancer-launch-footer">${wordmark}<span>INDEPENDENT WORK, HELD WITH CARE.</span><a href="/">Visit Vibora ↗</a></footer></main>`;
@@ -625,16 +627,7 @@ function setupProjectGuide() {
     appendMessage(text.slice(0, 1000), 'client');
     const hindi = isHindi(text);
     const combined = notes.join(' ');
-    const terms = combined.toLocaleLowerCase().match(/[\p{L}\p{N}]{3,}/gu) || [];
-    const matches = publicFreelancerProfiles
-      .map((person) => {
-        const skills = Array.isArray(person.skills) ? person.skills.join(' ') : String(person.skills || '');
-        const haystack = `${person.focus || ''} ${person.about || ''} ${person.studio || ''} ${skills}`.toLocaleLowerCase();
-        return { person, score: terms.reduce((score, term) => score + (haystack.includes(term) ? 1 : 0), 0) };
-      })
-      .filter((item) => item.score > 0)
-      .sort((a, b) => b.score - a.score)
-      .slice(0, 3);
+    const matches = rankFreelancers(combined, publicFreelancerProfiles);
     appendMessage(hindi
       ? `समझ गया — “${text.slice(0, 90)}” आपके project brief में जोड़ दिया है। मैं आपके काम से मिलते-जुलते freelancers ढूँढ रहा हूँ। Audience, जरूरी deliverables या deadline भी बताना चाहेंगे?`
       : `That sounds like a great project. I’ve added “${text.slice(0, 90)}” to your brief. I’m looking for freelancers whose profiles fit. Who is it for, and do you have a deadline or must-have deliverables?`, 'assistant');
@@ -645,7 +638,7 @@ function setupProjectGuide() {
         heading.className = 'guide-recommendations-title';
         heading.textContent = hindi ? 'आपके काम के लिए संभावित मेल' : 'Freelancers who may fit';
         recommendations.append(heading);
-        matches.forEach(({ person }) => {
+        matches.forEach((person) => {
           const link = document.createElement('a');
           link.href = `/marketplace?search=${encodeURIComponent(person.focus || person.name || '')}`;
           link.className = 'guide-recommendation';
@@ -1647,7 +1640,7 @@ async function completeOAuthCallback() {
     }));
     if (result.role === 'freelancer') sessionStorage.setItem('vibora:freelancerPreviewAuth', '1');
     recordAuthEvent('login_completed', result.role, session.access_token);
-    navigateTo(result.role === 'client' ? '/marketplace' : '/app', true);
+    navigateTo(result.role === 'client' ? '/projects' : '/app', true);
   } catch (error) {
     console.error(isEmailConfirmation ? 'Vibora email confirmation callback failed:' : 'Vibora OAuth callback failed:', error);
     await supabase?.auth.signOut({ scope: 'local' });
@@ -1814,7 +1807,7 @@ function setupPublicInteractions() {
         sessionStorage.setItem('vibora:account', JSON.stringify({ name: profile.display_name, workspace: profile.workspace_name, email, role: profile.role }));
         recordAuthEvent('signup_completed', role, result.session.access_token);
         if (role === 'freelancer') sessionStorage.setItem('vibora:freelancerPreviewAuth', '1');
-        navigateTo(role === 'client' ? '/marketplace' : '/app');
+        navigateTo(role === 'client' ? '/projects' : '/app');
         return;
       }
 
@@ -1849,7 +1842,7 @@ function setupPublicInteractions() {
       sessionStorage.setItem('vibora:account', JSON.stringify({ name: profile.display_name, workspace: profile.workspace_name, email, role: profile.role }));
       recordAuthEvent('login_completed', role, result.session.access_token);
       if (role === 'freelancer') sessionStorage.setItem('vibora:freelancerPreviewAuth', '1');
-      navigateTo(role === 'client' ? '/marketplace' : '/app');
+      navigateTo(role === 'client' ? '/projects' : '/app');
     } catch (error) {
       const message = friendlyAuthError(error, form.dataset.mode);
       showFeedback(message, true);
@@ -2076,6 +2069,7 @@ function renderCurrentRoute() {
     else navigateTo('/login?role=master-admin', true);
   }
   else if (pathname === '/login' || pathname === '/signup') renderAuthPage();
+  else if (pathname === '/projects') void renderProjectsPage(app);
   else if (pathname === '/marketplace') {
     renderCustomerMarketplace();
   } else if (pathname === '/' || pathname === '/index.html') renderLanding();

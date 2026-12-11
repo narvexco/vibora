@@ -1,0 +1,56 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import { rankFreelancers, validateProjectDraft } from '../src/marketplace-utils.js';
+
+const sampleDraft = {
+  title: 'Brand system for a cafe',
+  description: 'Create a flexible brand system for a neighborhood cafe opening this summer.',
+  category: 'Design',
+  currency: 'INR',
+  budget_min: '15000',
+  budget_max: '45000',
+  deadline: '',
+};
+
+test('project draft validation trims values and normalizes budget numbers', () => {
+  const result = validateProjectDraft({ ...sampleDraft, title: ` ${sampleDraft.title} ` });
+  assert.equal(result.error, undefined);
+  assert.equal(result.value.title, sampleDraft.title);
+  assert.equal(result.value.budget_min, 15000);
+  assert.equal(result.value.budget_max, 45000);
+  assert.equal(result.value.deadline, null);
+});
+
+test('project draft rejects short descriptions, invalid categories, and reversed budgets', () => {
+  assert.match(validateProjectDraft({ ...sampleDraft, description: 'Too short' }).error, /description/i);
+  assert.match(validateProjectDraft({ ...sampleDraft, category: 'Admin' }).error, /category/i);
+  assert.match(validateProjectDraft({ ...sampleDraft, budget_min: '50000', budget_max: '100' }).error, /budget/i);
+  assert.match(validateProjectDraft({ ...sampleDraft, currency: 'SECRET' }).error, /currency/i);
+});
+
+test('freelancer matching ranks relevant public profiles and returns no fabricated matches', () => {
+  const people = [
+    { name: 'Ada', focus: 'Brand identity and visual design', skills: ['Illustrator'] },
+    { name: 'Ben', focus: 'Web development', skills: ['React'] },
+    { name: 'Cy', focus: 'Cafe brand design', skills: ['Typography'] },
+  ];
+  assert.deepEqual(rankFreelancers('I need a cafe brand design', people).map((person) => person.name), ['Cy', 'Ada']);
+  assert.deepEqual(rankFreelancers('wedding photography', people), []);
+  assert.deepEqual(rankFreelancers('', people), []);
+});
+
+test('marketplace SQL keeps projects and proposals owner-scoped with atomic proposal selection', async () => {
+  const sql = await readFile(new URL('../supabase/marketplace.sql', import.meta.url), 'utf8');
+  assert.match(sql, /alter table public\.projects enable row level security/i);
+  assert.match(sql, /alter table public\.proposals enable row level security/i);
+  assert.match(sql, /alter table public\.project_messages enable row level security/i);
+  assert.match(sql, /client_id = \(select auth\.uid\(\)\)/i);
+  assert.match(sql, /freelancer_id = \(select auth\.uid\(\)\)/i);
+  assert.match(sql, /vibora_is_approved_freelancer/);
+  assert.match(sql, /accept_vibora_proposal[\s\S]*?project_owner_id <> \(select auth\.uid\(\)\)/i);
+  assert.match(sql, /grant update \(status\) on public\.proposals to authenticated/i);
+  assert.match(sql, /project_messages[\s\S]*?sender_id = \(select auth\.uid\(\)\)/i);
+  assert.match(sql, /alter publication supabase_realtime add table public\.project_messages/i);
+  assert.doesNotMatch(sql, /grant all on public\.(projects|proposals)/i);
+});
