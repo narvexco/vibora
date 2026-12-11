@@ -1389,6 +1389,17 @@ function renderCustomerMarketplaceLaunch() {
   const search = app.querySelector('#talent-search');
   const searchBar = search.closest('.marketplace-search');
   const noMatch = app.querySelector('.talent-empty');
+  const signInLink = app.querySelector('.marketplace-nav__right a');
+  void (async () => {
+    if (!supabase) return;
+    const { data: sessionData } = await supabase.auth.getSession();
+    const user = sessionData.session?.user;
+    if (!user) return;
+    const profile = await getWorkspaceProfile(user);
+    if (!profile) return;
+    signInLink.textContent = 'My workspace';
+    signInLink.href = profile.role === 'freelancer' ? '/app' : '/projects';
+  })();
   const renderPeople = (people) => {
     list.innerHTML = people.map((person, index) => {
       const name = escapeAdminHtml(person.name || 'Independent freelancer');
@@ -1400,18 +1411,23 @@ function renderCustomerMarketplaceLaunch() {
         ? '<span>★ ' + escapeAdminHtml(Number(person.rating).toFixed(1)) + ' · ' + escapeAdminHtml(person.reviewCount) + ' verified project review' + (Number(person.reviewCount) === 1 ? '' : 's') + '</span>'
         : '<span>New to Vibora</span>';
       const searchText = escapeAdminHtml([person.name, person.studio, person.focus, person.about].join(' ').toLowerCase());
-      return '<button class="talent-card talent-card--live" type="button" data-public-profile data-search="' + searchText + '" style="--talent-order:' + index + '">'
+      return '<button class="talent-card talent-card--live" type="button" data-public-profile data-profile-id="' + escapeAdminHtml(person.id) + '" data-search="' + searchText + '" style="--talent-order:' + index + '">'
         + '<span class="talent-card__top"><span class="talent-avatar talent-avatar--rose">' + initials + '</span><span class="talent-profile-state"><i></i> APPROVED</span></span>'
         + '<span class="talent-card__identity"><b>' + name + '</b><small>' + studio + '</small></span><span class="talent-card__tags"><span>' + focus + '</span></span>'
         + '<span class="talent-card__about">' + about + '</span><span class="talent-card__proof">' + ratingProof + '<b>Meet this freelancer ↗</b></span></button>';
     }).join('');
     list.querySelectorAll('[data-public-profile]').forEach((card, index) => card.addEventListener('click', () => {
       const person = people[index];
+      const profilePath = '/marketplace?profile=' + encodeURIComponent(person.id);
+      const profileUrl = VIBORA_PRODUCTION_ORIGIN + profilePath;
+      const whatsappText = `Vibora freelancer: ${person.name} · ${person.focus}\nView their approved profile: ${profileUrl}`;
+      const whatsappHref = 'https://wa.me/?text=' + encodeURIComponent(whatsappText);
+      window.history.replaceState(null, '', profilePath);
       const showcase = Array.isArray(person.work) && person.work.length
         ? '<section class="public-profile-work"><span class="public-kicker">SELECTED WORK</span>' + person.work.map((item) => '<article><b>' + escapeAdminHtml(item.title) + '</b><p>' + escapeAdminHtml(item.description || 'Project details available on request.') + '</p><small>' + escapeAdminHtml(item.status) + '</small></article>').join('') + '</section>'
         : '<p class="public-profile-no-work">Selected projects will appear here when this freelancer adds them to their portfolio.</p>';
       const reviewBadge = Number(person.reviewCount) > 0 ? '★ ' + Number(person.rating).toFixed(1) + ' · ' + Number(person.reviewCount) + ' project reviews' : 'NEW TO VIBORA · NO REVIEWS YET';
-      openModal(person.name || 'Freelancer profile', '<div class="public-profile-modal"><span class="talent-avatar talent-avatar--rose">' + escapeAdminHtml(person.initials || 'F') + '</span><p class="public-profile-modal__studio">' + escapeAdminHtml(person.studio || 'Independent studio') + '</p><h3>' + escapeAdminHtml(person.focus || 'Independent freelancer') + '</h3><p>' + escapeAdminHtml(person.about || 'A new independent profile, ready to be discovered.') + '</p><span class="profile-data-state">APPROVED FOR DISCOVERY · ' + escapeAdminHtml(reviewBadge) + '</span>' + showcase + '<a class="public-button public-button--small" href="/signup?role=client">Start a project ↗</a></div>', true);
+      openModal(person.name || 'Freelancer profile', '<div class="public-profile-modal"><span class="talent-avatar talent-avatar--rose">' + escapeAdminHtml(person.initials || 'F') + '</span><p class="public-profile-modal__studio">' + escapeAdminHtml(person.studio || 'Independent studio') + '</p><h3>' + escapeAdminHtml(person.focus || 'Independent freelancer') + '</h3><p>' + escapeAdminHtml(person.about || 'A new independent profile, ready to be discovered.') + '</p><span class="profile-data-state">APPROVED FOR DISCOVERY · ' + escapeAdminHtml(reviewBadge) + '</span>' + showcase + '<div class="public-profile-actions"><a class="public-button public-button--small" href="/projects">Start a project ↗</a><a class="public-profile-share" href="' + whatsappHref + '" target="_blank" rel="noopener noreferrer">Share profile on WhatsApp ↗</a></div></div>', true);
     }));
     const updateSearch = () => {
       const term = search.value.trim().toLowerCase();
@@ -1429,6 +1445,10 @@ function renderCustomerMarketplaceLaunch() {
       search.value = initialSearch;
       updateSearch();
     }
+    const linkedProfile = new URLSearchParams(window.location.search).get('profile');
+    if (linkedProfile) list.querySelectorAll('[data-public-profile]').forEach((card) => {
+      if (card.dataset.profileId === linkedProfile) card.click();
+    });
     count.textContent = people.length + ' ' + (people.length === 1 ? 'PROFILE' : 'PROFILES');
     empty.hidden = people.length > 0;
     searchBar.hidden = people.length === 0;

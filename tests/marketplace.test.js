@@ -40,6 +40,17 @@ test('freelancer matching ranks relevant public profiles and returns no fabricat
   assert.deepEqual(rankFreelancers('', people), []);
 });
 
+test('client project workspace offers problem posting, talent matching, and WhatsApp profile sharing', async () => {
+  const projects = await readFile(new URL('../src/projects.js', import.meta.url), 'utf8');
+  const main = await readFile(new URL('../src/main.js', import.meta.url), 'utf8');
+  assert.match(projects, /What are you trying to solve\?/);
+  assert.match(projects, /href="\/ai-tools">Match freelancers to my need/);
+  assert.match(projects, /href="\/marketplace">Browse all freelancers/);
+  assert.match(projects, /Share profile on WhatsApp/);
+  assert.match(main, /data-profile-id=/);
+  assert.match(main, /marketplace\?profile=/);
+});
+
 test('marketplace SQL keeps projects and proposals owner-scoped with atomic proposal selection', async () => {
   const sql = await readFile(new URL('../supabase/marketplace.sql', import.meta.url), 'utf8');
   assert.match(sql, /alter table public\.projects enable row level security/i);
