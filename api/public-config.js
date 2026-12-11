@@ -32,5 +32,5 @@ export default function handler(req, res) {
   if (!supabaseUrl || !supabaseAnonKey) {
     return res.status(503).json({ error: 'Public Supabase configuration is missing.' });
   }
-  return res.status(200).json({ supabaseUrl, supabaseAnonKey });
+  return res.status(200).json({ supabaseUrl, supabaseAnonKey, aiConfigured: Boolean(String(process.env.AI_API_KEY || '').trim()) });
 }

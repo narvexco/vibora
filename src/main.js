@@ -1,6 +1,7 @@
 import './style.scss';
 import './premium-motion.scss';
 import { renderProjectsPage } from './projects.js';
+import { renderAiToolsPage } from './ai-tools.js';
 import { rankFreelancers } from './marketplace-utils.js';
 import { checkGoogleOAuthProvider, getWorkspaceProfile, initializeSupabase, recordAuthEvent, supabase, supabaseConfigured } from './lib/supabase.js';
 
@@ -2070,6 +2071,7 @@ function renderCurrentRoute() {
   }
   else if (pathname === '/login' || pathname === '/signup') renderAuthPage();
   else if (pathname === '/projects') void renderProjectsPage(app);
+  else if (pathname === '/ai-tools') void renderAiToolsPage(app);
   else if (pathname === '/marketplace') {
     renderCustomerMarketplace();
   } else if (pathname === '/' || pathname === '/index.html') renderLanding();

@@ -8,7 +8,7 @@ The deployed application is a Vite single-page app written in JavaScript and SCS
 Browser (Vite SPA)
   ├─ Supabase Auth / Postgres (publishable key + user's access token)
   ├─ /api/freelancers (server-only public-profile projection)
-  └─ Vercel API handlers (admin, OAuth onboarding, analytics)
+  └─ Vercel API handlers (admin, OAuth onboarding, analytics, AI assistant)
 Supabase
   ├─ Auth: identity, email confirmation, sessions, protected app metadata
   ├─ Postgres: profiles, projects, proposals, private freelancer records
@@ -42,7 +42,9 @@ Indexes cover open-project ordering, client project history, proposal lists by p
 
 Project and proposal browser requests use Supabase PostgREST with the signed-in user's access token. RLS protects every row; the browser never supplies an admin credential. The acceptance action is a Postgres RPC because several related rows must change together. Public directory data is served by `/api/freelancers`, which uses a server-only secret and emits only confirmed, approved public profiles.
 
-Potential future API areas are `/api/ai/*`, `/api/payments/*`, and admin/reporting routes. They are not represented as live features until their services and authorization checks exist.
+The `/api/ai` handler validates a strict action-specific input shape, checks the Supabase bearer session and `profiles.role`, and restricts resume review, proposal drafting, and skill-gap analysis to freelancer accounts. It fetches recommendation candidates with a server-only key, filters them to email-confirmed and admin-approved profiles, then sends only public profile fields to the AI service. The model may return IDs only from that server-approved list. Results are validated, bounded, and returned with `Cache-Control: no-store`; request text is not written to application logs or the Vibora database. Resume email addresses and phone numbers are redacted before an external model request.
+
+The AI adapter uses an OpenAI-compatible HTTPS endpoint configured with server-only `AI_API_KEY`, `AI_BASE_URL`, and `AI_MODEL`. It uses a fixed system instruction, bounded prompt/output sizes, a short timeout, and structured JSON output. On missing configuration or provider failure, it returns a visibly labeled local fallback. The INR estimate is an approximate planning range, never a quote. The current per-instance request buckets are best-effort only: serverless instances do not share durable counters, so production-wide usage quotas still require a shared rate-limit store. `/api/payments/*` and a payment ledger remain future work.
 
 ## Current implementation versus roadmap
 
@@ -55,7 +57,7 @@ Potential future API areas are `/api/ai/*`, `/api/payments/*`, and admin/reporti
 | Freelancer proposal submission | Added, limited to approved freelancers |
 | Proposal review and selection | Added, atomic database function; does not move money |
 | Project collaboration chat | Added for selected projects; row-level membership checks and Supabase Realtime |
-| AI analyzer, generator, estimator | Not connected to a model service |
+| AI assistant | `/ai-tools` offers approved-profile keyword matching, scope estimates, and freelancer resume, proposal, and skill-gap tools; model output is optional and requires a server key |
 | Payments, payouts, escrow | Not connected; no payment is collected or held |
 | Reviews, complaint workflow, email notifications | Existing UI concepts are not a complete production workflow |
 | Realtime updates, advanced search, report/help center | Future implementation |
@@ -63,6 +65,6 @@ Potential future API areas are `/api/ai/*`, `/api/payments/*`, and admin/reporti
 ## Next architecture phases
 
 1. Complete collaboration operations: email/in-app notifications, reviews, complaint handling, message pagination, and moderation tools.
-2. Add server-side AI adapters with structured outputs, usage budgets, and explicit fallback behavior.
+2. Add durable cross-instance AI usage limits, provider spend alerts, and integration tests with a mock AI server.
 3. Add a payment provider sandbox and idempotent verified webhook ledger; validate marketplace payment support for each region before launch.
 4. Migrate high-change frontend areas to TypeScript incrementally, add stronger end-to-end coverage, operational monitoring, and tested backup/restore procedures.
