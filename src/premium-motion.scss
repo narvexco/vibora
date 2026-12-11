@@ -760,3 +760,43 @@ body.has-premium-cursor, body.has-premium-cursor a, body.has-premium-cursor butt
 .project-map-copy{margin-top:8px}
 @media(max-width:620px){.home-talent-section{padding:52px 17px}.home-talent-heading{align-items:flex-start;flex-direction:column;gap:14px}.home-talent-grid{grid-template-columns:1fr}.home-talent-card{min-height:208px}.project-guide{right:10px;bottom:10px;width:min(380px,calc(100vw - 20px))}.project-guide-panel{padding:12px;border-radius:16px}}
 @media(prefers-reduced-motion:reduce){.home-talent-card,.project-guide-launch,.project-guide-actions button{transition:none!important}}
+
+// Make every authentication choice comfortable to read and tap on phones.
+@media(max-width:740px){
+  .auth-panel{padding:18px clamp(16px,5vw,26px) 22px}
+  .auth-panel__top{min-height:42px;gap:10px;font-size:12px;font-weight:600}
+  .auth-panel__top>a{font-size:12px;font-weight:600;color:#64444f}
+  .auth-panel__top>a b{font-size:13px;font-weight:800}
+  .auth-panel__controls{gap:10px}
+  .auth-form-wrap{width:min(100%,520px);padding:clamp(20px,5vw,28px);border-radius:18px}
+  .auth-form-heading .public-kicker{font-size:10px;letter-spacing:.12em}
+  .auth-form-heading h2{font-size:clamp(32px,8vw,40px)}
+  .auth-form-heading>p{margin-bottom:19px;font-size:13px;line-height:1.6}
+  .auth-role-picker{max-width:none;gap:6px;margin-bottom:13px;padding:5px;border-radius:12px}
+  .auth-role-picker button{min-height:48px;padding:8px 10px;border-radius:9px;font-size:14px;font-weight:750;line-height:1.25}
+  .auth-browse-link{display:block;margin:0 0 14px;font-size:12px;font-weight:750;line-height:1.5}
+  .auth-form{gap:14px}
+  .auth-form .auth-field>span:first-child{font-size:13px!important;font-weight:750}
+  .auth-form .auth-field>input,.auth-form .auth-field .auth-password-wrap>input{height:54px!important;min-height:54px!important;padding-inline:14px!important;font-size:16px!important}
+  .auth-options{gap:10px;font-size:12px;font-weight:600;flex-wrap:wrap}
+  .auth-options label{gap:8px;min-height:34px}
+  .auth-options input,.auth-consent input{width:18px;height:18px;flex:none}
+  .auth-options a{font-size:12px;font-weight:750}
+  .auth-submit{min-height:56px;font-size:14px;font-weight:800}
+  .auth-feedback{padding:12px 13px;border-radius:10px;font-size:12px;line-height:1.55}
+  .auth-divider{margin:16px 0 12px;font-size:10px}
+  .social-signin{height:52px;min-height:52px;border-radius:10px;font-size:14px;font-weight:750}
+  .auth-demo-note{margin:10px 0 14px;font-size:10px;line-height:1.5;text-align:center}
+  .auth-switch-role{align-items:flex-start;gap:8px;padding-top:12px;font-size:11px;line-height:1.5;flex-wrap:wrap}
+  .auth-switch-role>div{gap:8px;font-size:11px}
+  .auth-panel__foot{gap:8px;font-size:8px;line-height:1.5}
+}
+@media(max-width:380px){
+  .auth-panel{padding-inline:13px}
+  .auth-form-wrap{padding:18px 15px}
+  .auth-panel__top{font-size:11px}
+  .auth-panel__top>a,.auth-panel__top>a b{font-size:11px}
+  .auth-role-picker button{font-size:12px}
+  .auth-options{font-size:11px}
+  .auth-switch-role{font-size:10px}
+}
