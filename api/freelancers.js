@@ -62,12 +62,11 @@ export default async function handler(req, res) {
       const user = usersById.get(profile.id);
       if (!isApprovedPublicFreelancer(profile, user)) return [];
       const metadata = user.user_metadata || {};
-      const name = cleanText(profile.display_name || metadata.display_name, 72) || 'Independent freelancer';
+      const name = cleanText(profile.display_name || metadata.display_name || metadata.full_name || metadata.name, 72) || 'Independent freelancer';
       const studio = cleanText(profile.workspace_name || metadata.workspace_name, 80) || 'Independent studio';
       const focus = cleanText(metadata.primary_skill || metadata.discipline, 90) || 'Independent freelancer';
-      const about = cleanText(metadata.public_bio || metadata.bio, 280);
+      const about = cleanText(metadata.public_bio || metadata.bio, 280) || 'This freelancer is completing their public introduction.';
       const work = showcaseByOwner.get(profile.id) || [];
-      if (!name || !focus || !about) return [];
       const initials = name.split(/\s+/).map((part) => part[0]).join('').slice(0, 2).toUpperCase();
       return [{ name, studio, focus, about, initials: initials || 'F', work }];
     }).slice(0, 100);
