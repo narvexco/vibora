@@ -35,7 +35,7 @@ export async function renderProjectsPage(root) {
   }
   const isClient = profile.role === 'client';
   const accountActive = isClient || user.app_metadata?.vibora_account_status === 'Active';
-  root.innerHTML = `<main class="projects-shell"><header class="projects-topbar"><a class="projects-brand" href="/">vibora<span>.</span></a><nav aria-label="Workspace"><a href="/marketplace">Discover talent</a><a class="is-current" href="/projects">${isClient ? 'My projects' : 'Find projects'}</a><a href="/ai-tools">Assistant</a>${isClient ? '' : '<a href="/app">My studio</a>'}</nav><div class="projects-account"><button type="button" data-project-theme aria-label="Switch color theme">◐</button><span>${escape(profile.display_name || user.email?.split('@')[0] || 'Vibora member')}</span><button type="button" data-project-signout>Sign out</button></div></header><section class="projects-hero"><div><span class="projects-eyebrow">${isClient ? 'CLIENT WORKSPACE' : 'INDEPENDENT WORK'}</span><h1>${isClient ? 'Bring your next idea\nto life.' : 'Find work that\nfits your craft.'}</h1><p>${isClient ? 'Post a clear brief, review proposals, and choose the person who feels right for the work.' : 'Browse real project briefs and send a thoughtful proposal to clients.'}</p></div><div class="projects-count-card"><span>${isClient ? 'YOUR PROJECTS' : 'OPEN OPPORTUNITIES'}</span><b data-project-count>—</b><small>${isClient ? 'A clearer start for good work' : 'A good fit starts with a good brief'}</small></div></section><div class="projects-notice" data-project-notice hidden role="status"></div>${!accountActive ? '<div class="projects-review-notice"><b>Your freelancer profile is in review.</b><span>You can explore the marketplace, but project applications unlock after admin approval.</span><a href="/app">Complete your profile ↗</a></div>' : ''}<section class="projects-content"><div class="projects-section-head"><div><span class="projects-eyebrow">${isClient ? 'YOUR WORK, IN ONE PLACE' : 'PROJECT BOARD'}</span><h2>${isClient ? 'Project room' : 'Open projects'}</h2></div>${isClient ? '<button class="projects-primary" type="button" data-new-project>Post a project <span>＋</span></button>' : '<div class="project-filters"><label class="projects-search"><span aria-hidden="true">⌕</span><input data-project-search type="search" placeholder="Search projects" aria-label="Search projects"></label><select data-project-category aria-label="Filter by project category"><option value="">All categories</option><option>Design</option><option>Development</option><option>Writing</option><option>Marketing</option><option>Video</option><option>Other</option></select></div>'}</div>${isClient ? '<form class="project-create-form" data-project-create hidden><div class="project-form-heading"><b>Start with the essentials</b><button type="button" data-cancel-project aria-label="Close form">×</button></div><label>Project title<input name="title" maxlength="120" required placeholder="e.g. A new identity for a neighborhood café"></label><label>What do you need?<textarea name="description" rows="4" maxlength="5000" required minlength="30" placeholder="Describe the outcome, audience, and what a good result looks like…"></textarea></label><div class="project-form-grid"><label>Category<select name="category" required><option>Design</option><option>Development</option><option>Writing</option><option>Marketing</option><option>Video</option><option>Other</option></select></label><label>Currency<select name="currency"><option value="INR">INR · ₹</option><option value="USD">USD · $</option><option value="EUR">EUR · €</option><option value="GBP">GBP · £</option></select></label><label>Budget from<input name="budget_min" type="number" min="0" step="1" required placeholder="15000"></label><label>Budget up to<input name="budget_max" type="number" min="1" step="1" required placeholder="50000"></label><label class="project-deadline">Target date <span>optional</span><input name="deadline" type="date"></label></div><div class="project-form-foot"><small>Approved freelancers can review this brief and send a proposal.</small><button class="projects-primary" type="submit">Publish brief <span>↗</span></button></div></form>' : ''}<div class="projects-list" data-project-list aria-live="polite"><div class="projects-loading"><i></i><p>Loading projects…</p></div></div></section><footer class="projects-footer"><span>VIBORA · INDEPENDENT WORK, HELD WITH CARE</span><a href="/marketplace">Browse freelancer profiles ↗</a></footer></main>`;
+  root.innerHTML = `<main class="projects-shell"><header class="projects-topbar"><a class="projects-brand" href="/">vibora<span>.</span></a><nav aria-label="Workspace"><a href="/marketplace">Discover talent</a><a class="is-current" href="/projects">${isClient ? 'My projects' : 'Find projects'}</a><a href="/ai-tools">Assistant</a><a href="/activity">Activity & trust</a>${isClient ? '' : '<a href="/app">My studio</a>'}</nav><div class="projects-account"><button type="button" data-project-theme aria-label="Switch color theme">◐</button><span>${escape(profile.display_name || user.email?.split('@')[0] || 'Vibora member')}</span><button type="button" data-project-signout>Sign out</button></div></header><section class="projects-hero"><div><span class="projects-eyebrow">${isClient ? 'CLIENT WORKSPACE' : 'INDEPENDENT WORK'}</span><h1>${isClient ? 'Bring your next idea\nto life.' : 'Find work that\nfits your craft.'}</h1><p>${isClient ? 'Post a clear brief, review proposals, and choose the person who feels right for the work.' : 'Browse real project briefs and send a thoughtful proposal to clients.'}</p></div><div class="projects-count-card"><span>${isClient ? 'YOUR PROJECTS' : 'OPEN OPPORTUNITIES'}</span><b data-project-count>—</b><small>${isClient ? 'A clearer start for good work' : 'A good fit starts with a good brief'}</small></div></section><div class="projects-notice" data-project-notice hidden role="status"></div>${!accountActive ? '<div class="projects-review-notice"><b>Your freelancer profile is in review.</b><span>You can explore the marketplace, but project applications unlock after admin approval.</span><a href="/app">Complete your profile ↗</a></div>' : ''}<section class="projects-content"><div class="projects-section-head"><div><span class="projects-eyebrow">${isClient ? 'YOUR WORK, IN ONE PLACE' : 'PROJECT BOARD'}</span><h2>${isClient ? 'Project room' : 'Open projects'}</h2></div>${isClient ? '<button class="projects-primary" type="button" data-new-project>Post a project <span>＋</span></button>' : '<div class="project-filters"><label class="projects-search"><span aria-hidden="true">⌕</span><input data-project-search type="search" placeholder="Search projects" aria-label="Search projects"></label><select data-project-category aria-label="Filter by project category"><option value="">All categories</option><option>Design</option><option>Development</option><option>Writing</option><option>Marketing</option><option>Video</option><option>Other</option></select></div>'}</div>${isClient ? '<form class="project-create-form" data-project-create hidden><div class="project-form-heading"><b>Start with the essentials</b><button type="button" data-cancel-project aria-label="Close form">×</button></div><label>Project title<input name="title" maxlength="120" required placeholder="e.g. A new identity for a neighborhood café"></label><label>What do you need?<textarea name="description" rows="4" maxlength="5000" required minlength="30" placeholder="Describe the outcome, audience, and what a good result looks like…"></textarea></label><div class="project-form-grid"><label>Category<select name="category" required><option>Design</option><option>Development</option><option>Writing</option><option>Marketing</option><option>Video</option><option>Other</option></select></label><label>Currency<select name="currency"><option value="INR">INR · ₹</option><option value="USD">USD · $</option><option value="EUR">EUR · €</option><option value="GBP">GBP · £</option></select></label><label>Budget from<input name="budget_min" type="number" min="0" step="1" required placeholder="15000"></label><label>Budget up to<input name="budget_max" type="number" min="1" step="1" required placeholder="50000"></label><label class="project-deadline">Target date <span>optional</span><input name="deadline" type="date"></label></div><div class="project-form-foot"><small>Approved freelancers can review this brief and send a proposal.</small><button class="projects-primary" type="submit">Publish brief <span>↗</span></button></div></form>' : ''}<div class="projects-list" data-project-list aria-live="polite"><div class="projects-loading"><i></i><p>Loading projects…</p></div></div></section><footer class="projects-footer"><span>VIBORA · INDEPENDENT WORK, HELD WITH CARE</span><a href="/marketplace">Browse freelancer profiles ↗</a></footer></main>`;
 
   const list = root.querySelector('[data-project-list]');
   const notice = root.querySelector('[data-project-notice]');
@@ -104,7 +104,7 @@ export async function renderProjectsPage(root) {
       const freelancerApply = !isClient ? `<p class="project-proposal-count">${projectProposals.length ? `Your proposal · ${escape(projectProposals[0].status)}` : 'Interested in the work?'}</p>${projectProposals.length ? '' : accountActive ? `<details class="proposal-compose"><summary>Send a proposal ↗</summary><form data-proposal-form="${escape(project.id)}"><label>Your note<textarea name="cover_note" minlength="30" maxlength="3000" required placeholder="Tell the client how you would approach this work…"></textarea></label><div><label>Your price<input type="number" min="1" step="1" name="proposed_amount" required></label><label>Days to deliver<input type="number" min="1" max="3650" name="delivery_days" required></label></div><button type="submit" class="projects-primary">Submit proposal ↗</button></form></details>` : ''}` : '';
       const selectedProposal = projectProposals.find((proposal) => proposal.status === 'accepted');
       const canChat = (isClient && project.status === 'in_progress') || (!isClient && selectedProposal);
-      const projectChat = canChat ? `<details class="project-chat" data-project-chat="${escape(project.id)}"><summary>Open project conversation <span>Live for both project members</span></summary><div class="project-chat-messages" data-chat-messages aria-live="polite"><p class="project-chat-empty">Say hello and align on the first step.</p></div><form class="project-chat-form" data-chat-form="${escape(project.id)}"><label class="sr-only" for="project-message-${escape(project.id)}">Write a message</label><textarea id="project-message-${escape(project.id)}" name="body" rows="2" maxlength="3000" placeholder="Write a message…" required></textarea><button type="submit" aria-label="Send message">↗</button></form></details>` : '';
+      const projectChat = canChat ? `<details class="project-chat" data-project-chat="${escape(project.id)}"><summary>Open project conversation <span>Live for both project members</span></summary><button type="button" class="project-chat-older" data-chat-older hidden>Load earlier messages</button><div class="project-chat-messages" data-chat-messages aria-live="polite"><p class="project-chat-empty">Say hello and align on the first step.</p></div><form class="project-chat-form" data-chat-form="${escape(project.id)}"><label class="sr-only" for="project-message-${escape(project.id)}">Write a message</label><textarea id="project-message-${escape(project.id)}" name="body" rows="2" maxlength="3000" placeholder="Write a message…" required></textarea><button type="submit" aria-label="Send message">↗</button></form></details>` : '';
       return `<article class="project-card" data-project-card><div class="project-card-heading"><span class="project-index">${escape(project.category.toUpperCase())} · ${escape(new Date(project.created_at).toLocaleDateString(undefined, { month: 'short', year: 'numeric' }))}</span><h3>${escape(project.title)}</h3><p>${escape(project.description)}</p></div><div class="project-card-meta">${details}</div>${clientApplications}${freelancerApply}${projectChat}</article>`;
     }).join('') + '<div class="projects-filter-empty" data-filter-empty hidden>No projects match these filters. Try a different search or category.</div>';
 
@@ -120,20 +120,21 @@ export async function renderProjectsPage(root) {
       const projectId = details.dataset.projectChat;
       const messages = details.querySelector('[data-chat-messages]');
       const seen = new Set();
-      const appendMessage = (message) => {
+      const appendMessage = (message, prepend = false) => {
         if (!message?.id || seen.has(message.id) || messages.querySelector(`[data-message-id="${message.id}"]`)) return;
         seen.add(message.id);
         messages.querySelector('.project-chat-empty')?.remove();
         const article = document.createElement('article');
         article.className = `project-chat-message${message.sender_id === user.id ? ' is-mine' : ''}`;
         article.dataset.messageId = message.id;
+        article.dataset.createdAt = message.created_at;
         const meta = document.createElement('small');
         meta.textContent = `${message.sender_id === user.id ? 'You' : 'Project partner'} · ${new Date(message.created_at).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })}`;
         const body = document.createElement('p');
         body.textContent = message.body;
         article.append(meta, body);
-        messages.append(article);
-        messages.scrollTop = messages.scrollHeight;
+        if (prepend) messages.prepend(article);
+        else { messages.append(article); messages.scrollTop = messages.scrollHeight; }
       };
       details.addEventListener('toggle', async () => {
         if (!details.open || details.dataset.loaded === 'true') return;
@@ -143,14 +144,33 @@ export async function renderProjectsPage(root) {
           .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'project_messages', filter: `project_id=eq.${projectId}` }, (event) => appendMessage(event.new))
           .subscribe();
         activeProjectChatChannels.push(channel);
-        const { data: existing, error: chatError } = await supabase.from('project_messages')
+        const { data: recent, error: chatError } = await supabase.from('project_messages')
           .select('id, sender_id, body, created_at').eq('project_id', projectId)
-          .order('created_at', { ascending: true }).limit(100);
+          .order('created_at', { ascending: false }).limit(100);
         if (chatError) {
           messages.innerHTML = `<p class="project-chat-empty">Conversation could not load: ${escape(backendHint(chatError))}</p>`;
           return;
         }
-        (existing || []).forEach(appendMessage);
+        const existing = (recent || []).reverse();
+        existing.forEach(appendMessage);
+        const olderButton = details.querySelector('[data-chat-older]');
+        olderButton.hidden = recent.length < 100;
+        olderButton.addEventListener('click', async () => {
+          const oldest = messages.querySelector('[data-created-at]')?.dataset.createdAt;
+          if (!oldest) { olderButton.hidden = true; return; }
+          olderButton.disabled = true;
+          const height = messages.scrollHeight;
+          const top = messages.scrollTop;
+          const { data: older, error: olderError } = await supabase.from('project_messages')
+            .select('id, sender_id, body, created_at').eq('project_id', projectId)
+            .lt('created_at', oldest).order('created_at', { ascending: false }).limit(100);
+          if (olderError) setNotice(`Earlier messages could not load: ${backendHint(olderError)}`, true);
+          const rows = (older || []).reverse();
+          rows.forEach((message) => appendMessage(message, true));
+          messages.scrollTop = top + (messages.scrollHeight - height);
+          olderButton.hidden = rows.length < 100;
+          olderButton.disabled = false;
+        });
       });
     });
     root.querySelectorAll('[data-chat-form]').forEach((form) => form.addEventListener('submit', async (event) => {
@@ -171,6 +191,7 @@ export async function renderProjectsPage(root) {
           const article = document.createElement('article');
           article.className = 'project-chat-message is-mine';
           article.dataset.messageId = message.id;
+          article.dataset.createdAt = message.created_at;
           const meta = document.createElement('small');
           meta.textContent = `You · ${new Date(message.created_at).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })}`;
           const text = document.createElement('p');

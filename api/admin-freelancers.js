@@ -79,11 +79,22 @@ async function listFreelancers(admin) {
   // Workspace records are the source of truth for project and bookkeeping totals.
   // Empty tables correctly produce zero values; a missing table is reported as
   // setup-required instead of presenting fabricated financial data.
-  const [workResult, chargeResult] = await Promise.all([
+  const [workResult, chargeResult, ratingResult, reportResult] = await Promise.all([
     admin.from('freelancer_work').select('freelancer_id, status'),
     admin.from('freelancer_charges').select('freelancer_id, amount, status, created_at, currency'),
+    admin.rpc('vibora_public_freelancer_ratings'),
+    admin.from('project_reports').select('target_user_id, status'),
   ]);
   const workspaceReady = !workResult.error && !chargeResult.error;
+  const optionalSchemaCodes = new Set(['42P01', '42703', 'PGRST202', 'PGRST204', 'PGRST205']);
+  if (ratingResult.error && !optionalSchemaCodes.has(ratingResult.error.code)) throw ratingResult.error;
+  if (reportResult.error && !optionalSchemaCodes.has(reportResult.error.code)) throw reportResult.error;
+  const ratingByOwner = new Map((ratingResult.error ? [] : (ratingResult.data || [])).map((item) => [item.freelancer_id, item]));
+  const reportsByOwner = new Map();
+  for (const report of reportResult.error ? [] : (reportResult.data || [])) {
+    const current = reportsByOwner.get(report.target_user_id) || 0;
+    reportsByOwner.set(report.target_user_id, current + (report.status === 'open' || report.status === 'triaged' ? 1 : 0));
+  }
   const workByOwner = new Map();
   for (const work of workResult.data || []) {
     const current = workByOwner.get(work.freelancer_id) || { active: 0, completed: 0 };
@@ -123,6 +134,7 @@ async function listFreelancers(admin) {
     const planKey = Object.hasOwn(plans, appMetadata.vibora_plan) ? appMetadata.vibora_plan : 'starter';
     const work = workByOwner.get(user.id) || { active: 0, completed: 0 };
     const charges = chargeByOwner.get(user.id) || { earned: {}, monthly: {}, pending: {} };
+    const rating = ratingByOwner.get(user.id);
 
     return [{
       id: user.id,
@@ -139,14 +151,14 @@ async function listFreelancers(admin) {
       status: normalizeStatus(appMetadata.vibora_account_status),
       verified: false,
       emailVerified: Boolean(user.email_confirmed_at),
-      rating: null,
+      rating: rating && Number(rating.review_count) ? Number(rating.average_rating).toFixed(1) : null,
+      complaintsCount: reportsByOwner.get(user.id) || 0,
       earned: money(charges.earned),
       monthly: money(charges.monthly),
       pending: money(charges.pending),
       workspaceReady,
       planKey,
       plan: plans[planKey],
-      complaints: [],
       source: 'supabase',
     }];
   });

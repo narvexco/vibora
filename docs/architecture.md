@@ -33,6 +33,7 @@ The initial Phase 1 implementation keeps this deployment working and adds typed-
 - `projects`: client owner, short brief, category, budget range, currency, optional target date, and workflow status.
 - `proposals`: project/freelancer pair, cover note, offered amount, currency, delivery estimate, and status. A freelancer can submit only one proposal per project.
 - `project_messages`: bounded plain-text messages available only to a project's client and selected freelancer. The table is added to Supabase Realtime when that publication is available.
+- `project_reviews`, `project_reports`, and `notifications` are added by `supabase/marketplace-operations.sql`. Reviews are one-per-member/project after completion; reports are private to the reporter and master admin; notification rows are private to their recipient.
 - Security-definer helpers used by RLS to check approved freelancer and selected-project access without recursive policy lookups.
 - `accept_vibora_proposal`: an atomic, owner-checked transaction that accepts one proposal, declines the other submitted proposals, and marks the project in progress.
 
@@ -43,6 +44,8 @@ Indexes cover open-project ordering, client project history, proposal lists by p
 Project and proposal browser requests use Supabase PostgREST with the signed-in user's access token. RLS protects every row; the browser never supplies an admin credential. The acceptance action is a Postgres RPC because several related rows must change together. Public directory data is served by `/api/freelancers`, which uses a server-only secret and emits only confirmed, approved public profiles.
 
 The `/api/ai` handler validates a strict action-specific input shape. Visitors can use only local recommendations and broad scope estimates; they cannot trigger model-provider calls. Signed-in requests are checked against the Supabase bearer session and `profiles.role`, and resume review, proposal drafting, and skill-gap analysis are limited to freelancer accounts. Recommendation candidates are fetched with a server-only key and filtered to email-confirmed, admin-approved profiles; only public profile fields are used, and model results can reference only IDs from that approved server list. Results are validated, bounded, and returned with `Cache-Control: no-store`; request text is not written to application logs or the Vibora database. Resume email addresses and phone numbers are redacted before an external model request.
+
+`/activity` uses the current member's bearer session and RLS for notifications, completed-project reviews, and project reports. Database triggers notify project members when a proposal arrives or changes state, a chat message is sent, or the client completes a project. A project completion RPC verifies client ownership and current status. The master-only `/api/admin-reports` endpoint is the only path that lists report details or changes their status. A public ratings RPC returns only per-freelancer average and count; it does not expose reviewer identity or comment text.
 
 The AI adapter uses an OpenAI-compatible HTTPS endpoint configured with server-only `AI_API_KEY`, `AI_BASE_URL`, and `AI_MODEL`. It uses a fixed system instruction, bounded prompt/output sizes, a short timeout, and structured JSON output. On missing configuration or provider failure, it returns a visibly labeled local fallback. The INR estimate is an approximate planning range, never a quote. The current per-instance request buckets are best-effort only: serverless instances do not share durable counters, so production-wide usage quotas still require a shared rate-limit store. `/api/payments/*` and a payment ledger remain future work.
 
@@ -59,12 +62,13 @@ The AI adapter uses an OpenAI-compatible HTTPS endpoint configured with server-o
 | Project collaboration chat | Added for selected projects; row-level membership checks and Supabase Realtime |
 | AI assistant | Public local recommendations and estimates at `/ai-tools`; signed-in model responses when configured; freelancer-only resume, proposal, and skill-gap tools |
 | Payments, payouts, escrow | Not connected; no payment is collected or held |
-| Reviews, complaint workflow, email notifications | Existing UI concepts are not a complete production workflow |
+| Reviews and project reports | Implemented in `/activity`; report details are available to the master admin under Trust reports |
+| Notifications | In-app and realtime database notifications for proposal, chat, and project-complete events; email delivery is not configured |
 | Realtime updates, advanced search, report/help center | Future implementation |
 
 ## Next architecture phases
 
-1. Complete collaboration operations: email/in-app notifications, reviews, complaint handling, message pagination, and moderation tools.
+1. Configure a trusted transactional email sender and test delivery, bounces, and user notification preferences.
 2. Add durable cross-instance AI usage limits, provider spend alerts, and integration tests with a mock AI server.
 3. Add a payment provider sandbox and idempotent verified webhook ledger; validate marketplace payment support for each region before launch.
 4. Migrate high-change frontend areas to TypeScript incrementally, add stronger end-to-end coverage, operational monitoring, and tested backup/restore procedures.

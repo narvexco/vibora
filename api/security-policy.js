@@ -49,6 +49,15 @@ export function parseFreelancerMutation(body) {
   return { value: { id: body.id, action: body.action } };
 }
 
+export function parseReportStatusMutation(body) {
+  const allowed = new Set(['open', 'triaged', 'resolved', 'dismissed']);
+  if (!body || typeof body !== 'object' || Array.isArray(body)
+    || Object.keys(body).some((key) => !['id', 'status'].includes(key))
+    || typeof body.id !== 'string' || !validUuid.test(body.id)
+    || !allowed.has(body.status)) return { error: 'Choose a valid report and status.' };
+  return { value: { id: body.id, status: body.status } };
+}
+
 export function requestIsWithinLimit(contentLength, maximum = 4096) {
   if (contentLength === undefined || contentLength === null || contentLength === '') return true;
   const length = Number(contentLength);

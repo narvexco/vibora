@@ -9,6 +9,7 @@ import {
   parseWorkspaceRole,
   isConfiguredMasterAdmin,
   parseFreelancerMutation,
+  parseReportStatusMutation,
   requestBodyIsWithinLimit,
   requestIsWithinLimit,
 } from '../api/security-policy.js';
@@ -50,6 +51,12 @@ test('freelancer actions allow only known fields, IDs, actions, and plan values'
   assert.equal(Boolean(parseFreelancerMutation({ id: uuid, action: 'delete-all' }).error), true);
   assert.equal(Boolean(parseFreelancerMutation({ id: uuid, action: 'set_plan', plan: 'enterprise' }).error), true);
   assert.equal(Boolean(parseFreelancerMutation({ id: uuid, action: 'pause', plan: 'pro' }).error), true);
+});
+
+test('admin report updates accept only a valid report ID and a supported status', () => {
+  assert.deepEqual(parseReportStatusMutation({ id: uuid, status: 'resolved' }), { value: { id: uuid, status: 'resolved' } });
+  assert.equal(Boolean(parseReportStatusMutation({ id: uuid, status: 'deleted' }).error), true);
+  assert.equal(Boolean(parseReportStatusMutation({ id: uuid, status: 'resolved', reporter_id: uuid }).error), true);
 });
 
 test('only confirmed, approved freelancer profiles are exposed publicly', () => {

@@ -54,3 +54,17 @@ test('marketplace SQL keeps projects and proposals owner-scoped with atomic prop
   assert.match(sql, /alter publication supabase_realtime add table public\.project_messages/i);
   assert.doesNotMatch(sql, /grant all on public\.(projects|proposals)/i);
 });
+
+test('operations SQL protects reviews and reports, and emits private activity notifications', async () => {
+  const sql = await readFile(new URL('../supabase/marketplace-operations.sql', import.meta.url), 'utf8');
+  assert.match(sql, /alter table public\.project_reviews enable row level security/i);
+  assert.match(sql, /alter table public\.project_reports enable row level security/i);
+  assert.match(sql, /alter table public\.notifications enable row level security/i);
+  assert.match(sql, /unique \(project_id, reviewer_id\)/i);
+  assert.match(sql, /project_status.*completed|j\.status = 'completed'/i);
+  assert.match(sql, /target_user_id = \(select public\.vibora_project_other_member\(project_id\)\)/i);
+  assert.match(sql, /complete_vibora_project[\s\S]*?j\.client_id = \(select auth\.uid\(\)\)/i);
+  assert.match(sql, /vibora_public_freelancer_ratings/);
+  assert.match(sql, /vibora_notify_message_event/);
+  assert.match(sql, /alter publication supabase_realtime add table public\.notifications/i);
+});

@@ -42,6 +42,10 @@ export default async function handler(req, res) {
     const { data: users, error: usersError } = await admin.auth.admin.listUsers({ page: 1, perPage: 1000 });
     if (usersError) throw usersError;
     const usersById = new Map((users?.users || []).map((user) => [user.id, user]));
+    const { data: ratingRows, error: ratingsError } = await admin.rpc('vibora_public_freelancer_ratings');
+    const ratingsUnavailable = ratingsError && ['PGRST202', '42883'].includes(ratingsError.code);
+    if (ratingsError && !ratingsUnavailable) throw ratingsError;
+    const ratingsById = new Map((ratingsUnavailable ? [] : (ratingRows || [])).map((rating) => [rating.freelancer_id, rating]));
     stage = 'public_work_query';
     const { data: workRows, error: workError } = await admin
       .from('freelancer_work')
@@ -69,8 +73,10 @@ export default async function handler(req, res) {
       const rawSkills = Array.isArray(metadata.skills) ? metadata.skills : String(metadata.skills || '').split(',');
       const skills = rawSkills.map((skill) => cleanText(skill, 40)).filter(Boolean).slice(0, 12);
       const work = showcaseByOwner.get(profile.id) || [];
+      const rating = ratingsById.get(profile.id);
       const initials = name.split(/\s+/).map((part) => part[0]).join('').slice(0, 2).toUpperCase();
-      return [{ id: profile.id, name, studio, focus, about, skills, initials: initials || 'F', work }];
+      return [{ id: profile.id, name, studio, focus, about, skills, initials: initials || 'F', work,
+        rating: rating ? Number(rating.average_rating) : null, reviewCount: rating ? Number(rating.review_count) : 0 }];
     }).slice(0, 100);
 
     return json(res, 200, { people });
