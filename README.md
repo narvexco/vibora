@@ -42,6 +42,10 @@ Signed-in clients and freelancers can visit `/activity` for project notification
 
 For implementation details, data ownership, and the roadmap, read [`docs/architecture.md`](docs/architecture.md).
 
+### Two-sided proposal agreement
+
+For the current project flow, apply [`supabase/marketplace-agreement.sql`](supabase/marketplace-agreement.sql) after `schema.sql`, `freelancer-workspace.sql`, `marketplace.sql`, and `marketplace-operations.sql`. A client's choice sends an invitation; work starts only after the freelancer confirms. Confirmation creates private client and project records in that freelancer's studio. Either side may decline before mutual acceptance. There is no automatic 24-hour charge: Vibora has no payment gateway or transactional email service connected. The admin client directory shows client-declined proposal counts as a prompt for human review, not as proof of fraud. Automatic competing-proposal declines are excluded from that count.
+
 ## Accounts and administration
 
 - Clients and freelancers use the same sign-in/sign-up flow with role-specific workspaces.

@@ -78,6 +78,57 @@ async function listFreelancers(admin) {
   if (usersError) throw Object.assign(usersError, { viboraStage: 'auth_admin_list_users' });
   const usersById = new Map((userPage?.users || []).map((user) => [user.id, user]));
 
+  const { data: clientProfiles, error: clientProfilesError } = await admin.from('profiles')
+    .select('id, display_name, workspace_name, created_at').eq('role', 'client').order('created_at', { ascending: false }).limit(1000);
+  if (clientProfilesError) throw Object.assign(clientProfilesError, { viboraStage: 'client_profiles_query' });
+  const [clientProjectsResult, proposalsResult] = await Promise.all([
+    admin.from('projects').select('id, client_id, status').limit(2000),
+    admin.from('proposals').select('project_id, status, declined_by').limit(4000),
+  ]);
+  const optionalSchemaCodes = new Set(['42P01', '42703', 'PGRST202', 'PGRST204', 'PGRST205']);
+  if (clientProjectsResult.error && !optionalSchemaCodes.has(clientProjectsResult.error.code)) throw Object.assign(clientProjectsResult.error, { viboraStage: 'client_projects_query' });
+  if (proposalsResult.error && !optionalSchemaCodes.has(proposalsResult.error.code)) throw Object.assign(proposalsResult.error, { viboraStage: 'client_proposals_query' });
+  const projectsByClient = new Map();
+  const clientProjectOwnerById = new Map();
+  for (const project of clientProjectsResult.data || []) {
+    const totals = projectsByClient.get(project.client_id) || { total: 0, open: 0, active: 0 };
+    totals.total += 1;
+    if (project.status === 'open') totals.open += 1;
+    if (project.status === 'in_progress' || project.status === 'awaiting_freelancer') totals.active += 1;
+    projectsByClient.set(project.client_id, totals);
+    clientProjectOwnerById.set(project.id, project.client_id);
+  }
+  const proposalsByClient = new Map();
+  const clientDeclinesByClient = new Map();
+  for (const proposal of proposalsResult.data || []) {
+    const ownerId = clientProjectOwnerById.get(proposal.project_id);
+    if (!ownerId) continue;
+    proposalsByClient.set(ownerId, (proposalsByClient.get(ownerId) || 0) + 1);
+    if (proposal.declined_by === 'client') clientDeclinesByClient.set(ownerId, (clientDeclinesByClient.get(ownerId) || 0) + 1);
+  }
+  const clients = (clientProfiles || []).flatMap((profile) => {
+    const user = usersById.get(profile.id);
+    if (!user) return [];
+    const metadata = user.user_metadata || {};
+    const name = String(profile.display_name || metadata.display_name || metadata.full_name || metadata.name || user.email?.split('@')[0] || 'Client')
+      .replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, 72);
+    const rawPhone = user.phone_confirmed_at ? user.phone : metadata.whatsapp_public === true ? metadata.whatsapp_number : '';
+    const phone = String(rawPhone || '').replace(/\D/g, '').slice(0, 15);
+    const projects = projectsByClient.get(profile.id) || { total: 0, open: 0, active: 0 };
+    return [{
+      id: profile.id,
+      name,
+      email: String(user.email || '').slice(0, 254),
+      phone: /^\d{8,15}$/.test(phone) ? phone : '',
+      joined: profile.created_at ? new Date(profile.created_at).toLocaleDateString('en-IN', { month: 'short', year: 'numeric' }) : '—',
+      projects: projects.total,
+      openProjects: projects.open,
+      activeProjects: projects.active,
+      proposals: proposalsByClient.get(profile.id) || 0,
+      clientProposalDeclines: clientDeclinesByClient.get(profile.id) || 0,
+    }];
+  });
+
   // Workspace records are the source of truth for project and bookkeeping totals.
   // Empty tables correctly produce zero values; a missing table is reported as
   // setup-required instead of presenting fabricated financial data.
@@ -88,7 +139,6 @@ async function listFreelancers(admin) {
     admin.from('project_reports').select('target_user_id, status'),
   ]);
   const workspaceReady = !workResult.error && !chargeResult.error;
-  const optionalSchemaCodes = new Set(['42P01', '42703', 'PGRST202', 'PGRST204', 'PGRST205']);
   if (ratingResult.error && !optionalSchemaCodes.has(ratingResult.error.code)) throw Object.assign(ratingResult.error, { viboraStage: 'rating_aggregate' });
   if (reportResult.error && !optionalSchemaCodes.has(reportResult.error.code)) throw Object.assign(reportResult.error, { viboraStage: 'report_aggregate' });
   const ratingByOwner = new Map((ratingResult.error ? [] : (ratingResult.data || [])).map((item) => [item.freelancer_id, item]));
@@ -165,7 +215,7 @@ async function listFreelancers(admin) {
     }];
   });
 
-  return { accounts, clientCount: Number(clientCount) || 0 };
+  return { accounts, clients, clientCount: Number(clientCount) || 0 };
 }
 
 export default async function handler(req, res) {

@@ -27,6 +27,9 @@ test('master freelancer directory reports client accounts separately from freela
   assert.match(source, /\.eq\('role', 'freelancer'\)/);
   assert.match(source, /\.eq\('role', 'client'\)/);
   assert.match(source, /clientCount/);
+  assert.match(source, /clientProposalDeclines/);
+  assert.match(source, /proposal\.declined_by === 'client'/);
+  assert.match(source, /whatsapp_public === true/);
 });
 
 const owner = { email: 'owner@example.com', app_metadata: { role: 'master_admin' } };

@@ -61,8 +61,10 @@ export async function renderProjectsPage(root) {
     try { localStorage.setItem('vibora:theme', theme); } catch { /* Keep the selected theme for this page. */ }
   });
   root.querySelector('[data-refresh-projects]')?.addEventListener('click', () => void loadProjects());
-  const backendHint = (error) => ['42P01', 'PGRST205', 'PGRST204'].includes(error?.code)
-    ? 'Run supabase/marketplace.sql in your Supabase SQL Editor, then reload this page.'
+  const backendHint = (error) => ['PGRST202', '42883'].includes(error?.code)
+    ? 'Run supabase/marketplace-agreement.sql after the marketplace and freelancer workspace SQL, then reload this page.'
+    : ['42P01', 'PGRST205', 'PGRST204'].includes(error?.code)
+      ? 'Run supabase/marketplace.sql in your Supabase SQL Editor, then reload this page.'
     : error?.message || 'Please try again.';
 
   async function loadProjects() {
@@ -72,7 +74,7 @@ export async function renderProjectsPage(root) {
     const { data: projects, error } = isClient
       ? await supabase.from('projects').select('*').eq('client_id', user.id).order('created_at', { ascending: false }).limit(100)
       : accountActive
-        ? await supabase.from('projects').select('*').or('status.eq.open,status.eq.in_progress').order('created_at', { ascending: false }).limit(100)
+        ? await supabase.from('projects').select('*').or('status.eq.open,status.eq.awaiting_freelancer,status.eq.in_progress').order('created_at', { ascending: false }).limit(100)
         : { data: [], error: null };
     if (error) {
       list.innerHTML = `<div class="projects-error"><b>Projects could not load.</b><p>${escape(backendHint(error))}</p></div>`;
@@ -117,9 +119,11 @@ export async function renderProjectsPage(root) {
         const contactLink = whatsappHref
           ? `<a href="${whatsappHref}" target="_blank" rel="noopener noreferrer">Message freelancer · Share profile on WhatsApp ↗</a>`
           : '<span>WhatsApp not shared · open their profile to contact in Vibora</span>';
-        return `<article class="project-proposal"><div><strong>${escape(freelancer?.name || `Freelancer ${proposal.freelancer_id.slice(0, 8)}`)}</strong><small>${escape(freelancer?.focus || 'Vibora freelancer')}</small><p>${escape(proposal.cover_note)}</p><div class="project-proposal-links"><a href="${profileHref}">View full Vibora profile ↗</a>${contactLink}</div></div><div class="proposal-offer"><b>${escape(money(proposal.proposed_amount, proposal.currency))}</b><small>${proposal.delivery_days} days</small><span class="proposal-state">${escape(proposal.status)}</span>${proposal.status === 'submitted' && project.status === 'open' ? `<button type="button" data-accept-proposal="${escape(proposal.id)}">Choose freelancer</button>` : ''}</div></article>`;
+        return `<article class="project-proposal"><div><strong>${escape(freelancer?.name || `Freelancer ${proposal.freelancer_id.slice(0, 8)}`)}</strong><small>${escape(freelancer?.focus || 'Vibora freelancer')}</small><p>${escape(proposal.cover_note)}</p><div class="project-proposal-links"><a href="${profileHref}">View full Vibora profile ↗</a>${contactLink}</div></div><div class="proposal-offer"><b>${escape(money(proposal.proposed_amount, proposal.currency))}</b><small>${proposal.delivery_days} days</small><span class="proposal-state">${escape(proposal.status === 'client_selected' ? 'awaiting freelancer' : proposal.status)}</span>${proposal.status === 'submitted' && project.status === 'open' ? `<button type="button" data-accept-proposal="${escape(proposal.id)}">Invite freelancer</button><button type="button" data-decline-proposal="${escape(proposal.id)}">Decline</button>` : proposal.status === 'client_selected' ? `<button type="button" data-decline-proposal="${escape(proposal.id)}">Cancel invitation</button>` : ''}</div></article>`;
       }).join('') : '<p class="project-subtle">Proposals will appear here when freelancers apply.</p>'}</div>` : '';
-      const freelancerApply = !isClient ? `<p class="project-proposal-count">${projectProposals.length ? `Your proposal · ${escape(projectProposals[0].status)}` : 'Interested in the work?'}</p>${accountActive ? `<button type="button" class="projects-empty-secondary project-contact-client" data-contact-client="${escape(project.id)}">Contact client on WhatsApp ↗</button>` : ''}${projectProposals.length ? '' : accountActive ? `<details class="proposal-compose"><summary>Send a proposal ↗</summary><form data-proposal-form="${escape(project.id)}"><label>Your note<textarea name="cover_note" minlength="30" maxlength="3000" required placeholder="Tell the client how you would approach this work…"></textarea></label><div><label>Your price<input type="number" min="1" step="1" name="proposed_amount" required></label><label>Days to deliver<input type="number" min="1" max="3650" name="delivery_days" required></label></div><button type="submit" class="projects-primary">Submit proposal ↗</button></form></details>` : ''}` : '';
+      const ownProposal = projectProposals[0];
+      const selectedResponse = ownProposal?.status === 'client_selected' ? `<div class="proposal-response"><b>The client selected your proposal.</b><p>Accept to start the project and save it to your private work list, or decline the invitation.</p><button type="button" class="projects-primary" data-freelancer-confirm="${escape(ownProposal.id)}" data-accept="true">Accept project ↗</button><button type="button" class="projects-empty-secondary" data-freelancer-confirm="${escape(ownProposal.id)}" data-accept="false">Decline invitation</button></div>` : '';
+      const freelancerApply = !isClient ? `<p class="project-proposal-count">${ownProposal ? `Your proposal · ${escape(ownProposal.status === 'client_selected' ? 'selected by client' : ownProposal.status)}` : 'Interested in the work?'}</p>${selectedResponse}${accountActive ? `<button type="button" class="projects-empty-secondary project-contact-client" data-contact-client="${escape(project.id)}">Contact client on WhatsApp ↗</button>` : ''}${projectProposals.length ? '' : accountActive ? `<details class="proposal-compose"><summary>Send a proposal ↗</summary><form data-proposal-form="${escape(project.id)}"><label>Your note<textarea name="cover_note" minlength="30" maxlength="3000" required placeholder="Tell the client how you would approach this work…"></textarea></label><div><label>Your price<input type="number" min="1" step="1" name="proposed_amount" required></label><label>Days to deliver<input type="number" min="1" max="3650" name="delivery_days" required></label></div><button type="submit" class="projects-primary">Submit proposal ↗</button></form></details>` : ''}` : '';
       const selectedProposal = projectProposals.find((proposal) => proposal.status === 'accepted');
       const canChat = (isClient && project.status === 'in_progress') || (!isClient && selectedProposal);
       const projectChat = canChat ? `<details class="project-chat" data-project-chat="${escape(project.id)}"><summary>Open project conversation <span>Live for both project members</span></summary><button type="button" class="project-chat-older" data-chat-older hidden>Load earlier messages</button><div class="project-chat-messages" data-chat-messages aria-live="polite"><p class="project-chat-empty">Say hello and align on the first step.</p></div><form class="project-chat-form" data-chat-form="${escape(project.id)}"><label class="sr-only" for="project-message-${escape(project.id)}">Write a message</label><textarea id="project-message-${escape(project.id)}" name="body" rows="2" maxlength="3000" placeholder="Write a message…" required></textarea><button type="submit" aria-label="Send message">↗</button></form></details>` : '';
@@ -127,11 +131,34 @@ export async function renderProjectsPage(root) {
     }).join('') + '<div class="projects-filter-empty" data-filter-empty hidden>No projects match these filters. Try a different search or category.</div>';
 
     root.querySelectorAll('[data-accept-proposal]').forEach((button) => button.addEventListener('click', async () => {
-      if (!window.confirm('Choose this freelancer for the project? Other submitted proposals will be declined. This does not collect payment.')) return;
+      if (!window.confirm('Invite this freelancer to the project? They must accept before work starts. Vibora does not collect or hold payment.')) return;
       button.disabled = true;
+      const { data: agreementReady, error: readinessError } = await supabase.rpc('vibora_marketplace_agreement_ready');
+      if (readinessError || agreementReady !== true) {
+        setNotice(readinessError ? backendHint(readinessError) : 'Run supabase/marketplace-agreement.sql before sending project invitations.', true);
+        button.disabled = false;
+        return;
+      }
       const { error: acceptError } = await supabase.rpc('accept_vibora_proposal', { p_proposal_id: button.dataset.acceptProposal });
       if (acceptError) { setNotice(backendHint(acceptError), true); button.disabled = false; return; }
-      setNotice('Freelancer selected. Your project is now marked in progress. Payment setup is not part of this phase.');
+      setNotice('Invitation sent. The project starts after the freelancer accepts.');
+      await loadProjects();
+    }));
+    root.querySelectorAll('[data-decline-proposal]').forEach((button) => button.addEventListener('click', async () => {
+      if (!window.confirm('Decline this proposal? The freelancer will be notified.')) return;
+      button.disabled = true;
+      const { error: declineError } = await supabase.rpc('decline_vibora_proposal', { p_proposal_id: button.dataset.declineProposal });
+      if (declineError) { setNotice(backendHint(declineError), true); button.disabled = false; return; }
+      setNotice('Proposal declined. Other applicants remain available for review.');
+      await loadProjects();
+    }));
+    root.querySelectorAll('[data-freelancer-confirm]').forEach((button) => button.addEventListener('click', async () => {
+      const accept = button.dataset.accept === 'true';
+      if (accept && !window.confirm('Accept this project? It will be added to your private work list. No payment is collected by Vibora.')) return;
+      button.disabled = true;
+      const { error: confirmationError } = await supabase.rpc('confirm_vibora_proposal', { p_proposal_id: button.dataset.freelancerConfirm, p_accept: accept });
+      if (confirmationError) { setNotice(backendHint(confirmationError), true); button.disabled = false; return; }
+      setNotice(accept ? 'Project accepted and added to your private work list.' : 'Invitation declined. The client can review other proposals.');
       await loadProjects();
     }));
     root.querySelectorAll('[data-project-chat]').forEach((details) => {

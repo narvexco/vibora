@@ -93,6 +93,8 @@ const navItems = [
 const app = document.querySelector('#app');
 let toastRegion = document.querySelector('.toast-region');
 let modalLayer = document.querySelector('.modal-layer');
+let modalHistoryOpen = false;
+let modalPreviousUrl = '';
 
 async function renderFreelancerLaunchWorkspace() {
   document.title = 'Your studio — Vibora';
@@ -259,12 +261,15 @@ async function setupFreelancerManagement(user) {
     listNodes.charges.innerHTML = records.charges.length ? records.charges.map((charge) => `<article class="freelancer-record"><span><b>${display(charge.description)}</b><small>${money(charge.amount, charge.currency)} · ${display(charge.status)}${clientById.has(charge.client_id) ? ` · ${display(clientById.get(charge.client_id).name)}` : ''}${workById.has(charge.work_id) ? ` · ${display(workById.get(charge.work_id).title)}` : ''}</small></span><button type="button" data-workspace-delete="charges" data-id="${display(charge.id)}" aria-label="Remove ${display(charge.description)}">×</button></article>`).join('') : `<p class="freelancer-record-empty">${emptyText.charges}</p>`;
   };
   const load = async () => {
+    let timeoutId;
     try {
-      const results = await Promise.all(Object.entries(tableNames).map(async ([key, table]) => {
+      const requests = Promise.all(Object.entries(tableNames).map(async ([key, table]) => {
         const { data, error } = await supabase.from(table).select('*').eq('freelancer_id', user.id).order('created_at', { ascending: false }).limit(100);
         if (error) throw error;
         return [key, data || []];
       }));
+      const timeout = new Promise((_, reject) => { timeoutId = window.setTimeout(() => reject(new Error('Workspace request timed out.')), 15000); });
+      const results = await Promise.race([requests, timeout]);
       records = Object.fromEntries(results);
       feedback.hidden = true;
       redraw();
@@ -272,7 +277,15 @@ async function setupFreelancerManagement(user) {
       feedback.hidden = false;
       feedback.textContent = error?.code === '42P01' || error?.code === 'PGRST205'
         ? 'Workspace storage needs setup. Apply supabase/freelancer-workspace.sql in Supabase SQL Editor, then reload.'
-        : 'Your private records could not be loaded. Check the connection and try again.';
+        : error?.message === 'Workspace request timed out.'
+          ? 'Your workspace is taking too long to respond. Check the connection and retry.'
+          : 'Your private records could not be loaded. Check the connection and try again.';
+      Object.values(listNodes).forEach((list) => {
+        list.innerHTML = '<p class="freelancer-record-empty">Could not load this list. <button type="button" data-workspace-retry>Try again</button></p>';
+        list.querySelector('[data-workspace-retry]')?.addEventListener('click', () => void load());
+      });
+    } finally {
+      window.clearTimeout(timeoutId);
     }
   };
   const optionList = (items, label) => `<option value="">${label}</option>${items.map((item) => `<option value="${display(item.id)}">${display(item.title || item.name)}</option>`).join('')}`;
@@ -296,16 +309,26 @@ async function setupFreelancerManagement(user) {
       if (kind === 'work') row = { title: String(values.title).trim(), client_id: values.client_id || null, description: String(values.description || '').trim(), amount: Number(values.amount), currency: 'INR', status: values.status, is_public: values.is_public === 'on' };
       if (kind === 'charges') row = { description: String(values.description).trim(), client_id: values.client_id || null, work_id: values.work_id || null, amount: Number(values.amount), currency: 'INR', status: values.status, due_date: values.due_date || null };
       submit.disabled = true;
+      submit.textContent = kind === 'clients' ? 'Saving client…' : kind === 'work' ? 'Saving work…' : 'Saving charge…';
+      const saveController = new AbortController();
+      const saveTimeout = window.setTimeout(() => saveController.abort(), 15000);
       try {
-        const { error } = await supabase.from(tableNames[kind]).insert({ freelancer_id: user.id, ...row });
+        const { error } = await supabase.from(tableNames[kind]).insert({ freelancer_id: user.id, ...row }).abortSignal(saveController.signal);
         if (error) throw error;
         closeModal();
         await load();
         showToast(kind === 'clients' ? 'Client saved' : kind === 'work' ? 'Work saved' : 'Charge recorded', 'Your private workspace has been updated.');
-      } catch {
+      } catch (error) {
         feedbackNode.hidden = false;
-        feedbackNode.textContent = 'This could not be saved. Confirm that your account is approved and workspace storage is set up.';
+        feedbackNode.textContent = error?.code === '42P01' || error?.code === 'PGRST205'
+          ? 'Workspace storage is not set up yet. Apply supabase/freelancer-workspace.sql in Supabase, then try again.'
+          : saveController.signal.aborted || error?.name === 'AbortError'
+            ? 'The save took too long to confirm. Refresh the list before retrying so you do not create a duplicate.'
+            : 'This could not be saved. Confirm that your account is approved and workspace storage is set up.';
         submit.disabled = false;
+        submit.textContent = kind === 'clients' ? 'Save client' : kind === 'work' ? 'Save work' : 'Save charge';
+      } finally {
+        window.clearTimeout(saveTimeout);
       }
     });
   };
@@ -396,16 +419,32 @@ function showToast(title, message = '', type = 'success') {
 }
 function openModal(title, content, wide = false) {
   const safeTitle = escapeAdminHtml(title);
+  if (modalLayer.getAttribute('aria-hidden') !== 'false' && location.protocol !== 'file:') {
+    modalPreviousUrl = `${location.pathname}${location.search}${location.hash}`;
+    history.pushState({ ...(history.state || {}), viboraModal: true }, '', `${location.pathname}${location.search}#dialog`);
+    modalHistoryOpen = true;
+  }
   modalLayer.innerHTML = `<div class="modal-backdrop" data-action="close-modal"><section class="modal ${wide ? 'modal--wide' : ''}" role="dialog" aria-modal="true" aria-label="${safeTitle}"><div class="modal__head"><div><p class="overline">VIBORA WORKSPACE</p><h2>${safeTitle}</h2></div><button class="icon-button modal-close" data-action="close-modal" aria-label="Close dialog">×</button></div>${content}</section></div>`;
   modalLayer.querySelectorAll('a, button, [role="button"]').forEach((element) => { element.dataset.touchFx = 'true'; });
   modalLayer.setAttribute('aria-hidden', 'false'); document.body.classList.add('modal-open');
   modalLayer.querySelector('.modal__input')?.focus();
 }
-function closeModal() {
+function closeModal(options = {}) {
   modalLayer.setAttribute('aria-hidden', 'true');
   modalLayer.innerHTML = '';
   document.body.classList.remove('modal-open');
+  if (modalHistoryOpen) {
+    if (options.navigating) {
+      modalHistoryOpen = false;
+      const { viboraModal: _ignored, ...state } = history.state || {};
+      history.replaceState(state, '', modalPreviousUrl || `${location.pathname}${location.search}`);
+    } else if (options.fromHistory) modalHistoryOpen = false;
+    else history.back();
+  }
 }
+modalLayer.addEventListener('click', (event) => {
+  if (event.target.closest('a[href]') && modalHistoryOpen) closeModal({ navigating: true });
+});
 function setRoute(route) {
   state.route = route;
   document.querySelectorAll('.route-panel').forEach((panel) => panel.classList.toggle('is-visible', panel.dataset.panel === route));
@@ -728,6 +767,7 @@ function setupProjectGuide() {
 
 let adminDirectoryStatus = 'idle';
 let adminDirectoryAccounts = [];
+let adminDirectoryClients = [];
 let adminDirectoryClientCount = null;
 let adminDirectoryError = '';
 let adminDirectoryRequest = null;
@@ -754,6 +794,7 @@ async function loadAdminFreelancers() {
       const result = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(result.error || 'The live directory is unavailable.');
       adminDirectoryAccounts = Array.isArray(result.accounts) ? result.accounts : [];
+      adminDirectoryClients = Array.isArray(result.clients) ? result.clients : [];
       adminDirectoryClientCount = Number.isInteger(result.clientCount) ? result.clientCount : null;
       adminDirectoryStatus = 'live';
     } catch (error) {
@@ -777,6 +818,29 @@ function renderAdminDashboard() {
     <div class="admin-overview-grid"><section class="admin-panel freelancer-directory" id="directory"><div class="admin-panel-head"><div><span class="admin-section-kicker">THE PEOPLE BEHIND THE WORK</span><h2>Freelancer accounts <span>0</span></h2><p>Review, verify, and manage marketplace access.</p></div><button class="admin-export-button" data-admin-export>${icon('arrow',14)} Export list</button></div><div class="admin-directory-toolbar"><label class="admin-search">${icon('search',15)}<input type="search" id="freelancer-search" placeholder="Find a freelancer or studio…"></label><select id="freelancer-filter" aria-label="Filter account status"><option value="all">All accounts</option><option value="Active">Active</option><option value="Review">Needs review</option><option value="Paused">Paused</option></select></div><div class="admin-table-wrap"><table class="admin-table"><thead><tr><th>FREELANCER</th><th>ACCOUNT STATUS</th><th>PROJECTS</th><th>VALUE COMPLETED</th><th>JOINED</th><th></th></tr></thead><tbody></tbody></table><div class="admin-no-results" hidden>No freelancers match those filters.</div></div><div class="admin-directory-foot"><span>Loading live freelancer accounts</span><button data-admin-more>View all accounts <span>→</span></button></div></section>
     </div></div></main></div>`;
   const dashboardContent = app.querySelector('.admin-content');
+  const freelancerNav = app.querySelector('.admin-nav a[href="#directory"]');
+  const clientNav = document.createElement('a');
+  clientNav.className = 'admin-nav-link';
+  clientNav.dataset.adminNav = 'true';
+  clientNav.href = '#clients';
+  clientNav.innerHTML = `${icon('leads',16)}<span>Clients</span><b>${adminDirectoryStatus === 'live' ? adminDirectoryClients.length : '…'}</b>`;
+  freelancerNav?.after(clientNav);
+  const clientPanel = document.createElement('section');
+  clientPanel.className = 'admin-panel admin-client-directory';
+  clientPanel.id = 'clients';
+  clientPanel.innerHTML = '<div class="admin-panel-head"><div><span class="admin-section-kicker">CLIENT WORKSPACES</span><h2>Clients <span data-admin-client-count>…</span></h2><p>Review client contact details, briefs, and proposal activity.</p></div><label class="admin-search">Search clients <input type="search" data-admin-client-search placeholder="Name, email, phone…"></label></div><div class="admin-client-list" data-admin-client-list><p>Loading client accounts…</p></div><p class="admin-client-policy">Repeated declines are a review signal only, never an automatic fraud finding. Vibora has no payment or email collection service connected.</p>';
+  dashboardContent?.querySelector('.admin-overview-grid')?.after(clientPanel);
+  const renderAdminClients = () => {
+    const list = clientPanel.querySelector('[data-admin-client-list]');
+    const filter = clientPanel.querySelector('[data-admin-client-search]');
+    clientPanel.querySelector('[data-admin-client-count]').textContent = adminDirectoryStatus === 'live' ? String(adminDirectoryClients.length) : '…';
+    if (adminDirectoryStatus !== 'live') { list.innerHTML = `<p>${escapeAdminHtml(adminDirectoryError || 'Loading client accounts…')}</p>`; return; }
+    const query = filter.value.trim().toLowerCase();
+    const clients = adminDirectoryClients.filter((client) => `${client.name} ${client.email} ${client.phone}`.toLowerCase().includes(query));
+    list.innerHTML = clients.length ? clients.map((client) => `<article class="admin-client-row"><div><b>${escapeAdminHtml(client.name)}</b><small>${escapeAdminHtml(client.email || 'Email unavailable')}</small></div><div><b>${escapeAdminHtml(client.phone ? `+${client.phone}` : 'Phone not provided')}</b><small>${client.projects} briefs · ${client.openProjects} open · ${client.proposals} proposals</small></div><div class="admin-client-activity"><small>Client declines</small><b>${Number(client.clientProposalDeclines) || 0}</b>${Number(client.clientProposalDeclines) >= 3 ? '<span>Review pattern</span>' : ''}</div><small>Joined ${escapeAdminHtml(client.joined)}</small></article>`).join('') : '<p class="admin-client-empty">No client accounts match.</p>';
+  };
+  clientPanel.querySelector('[data-admin-client-search]')?.addEventListener('input', renderAdminClients);
+  renderAdminClients();
   const reportsPanel = document.createElement('section');
   reportsPanel.className = 'admin-panel admin-trust-reports';
   reportsPanel.id = 'trust-reports';
@@ -1409,6 +1473,19 @@ function renderCustomerMarketplaceLaunch() {
   const searchBar = search.closest('.marketplace-search');
   const noMatch = app.querySelector('.talent-empty');
   const signInLink = app.querySelector('.marketplace-nav__right a');
+  const renderFullProfile = (person) => {
+    const name = escapeAdminHtml(person.name || 'Independent freelancer');
+    const studio = escapeAdminHtml(person.studio || 'Independent studio');
+    const focus = escapeAdminHtml(person.focus || 'Independent freelancer');
+    const about = escapeAdminHtml(person.about || 'A new independent profile, ready to be discovered.');
+    const initials = escapeAdminHtml(person.initials || 'F');
+    const profilePath = `/marketplace?profile=${encodeURIComponent(person.id)}`;
+    const whatsappText = `Hi ${person.name || 'there'}, I found your profile on Vibora and would like to discuss a project.\n${VIBORA_PRODUCTION_ORIGIN}${profilePath}`;
+    const whatsappHref = person.whatsappNumber ? `https://wa.me/${encodeURIComponent(person.whatsappNumber)}?text=${encodeURIComponent(whatsappText)}` : '';
+    const projects = Array.isArray(person.work) ? person.work : [];
+    app.innerHTML = `<main class="marketplace-page public-profile-page"><header class="marketplace-nav"><a class="public-profile-back" href="/marketplace">← <span>All freelancers</span></a>${wordmark}<div class="marketplace-nav__right"><span>APPROVED PROFILE</span><a href="/login?role=client&amp;next=%2Fprojects">Sign in</a></div></header><section class="public-profile-hero"><div class="public-profile-identity"><span class="talent-avatar talent-avatar--rose">${initials}</span><span class="public-kicker"><i></i> APPROVED FOR DISCOVERY</span><h1>${name}<em>.</em></h1><p>${studio} · ${focus}</p><div class="public-profile-rating">${Number(person.reviewCount) > 0 ? `★ ${Number(person.rating).toFixed(1)} · ${Number(person.reviewCount)} verified ${Number(person.reviewCount) === 1 ? 'review' : 'reviews'}` : 'New to Vibora · No reviews yet'}</div></div><div class="public-profile-intro"><span class="public-kicker">A LITTLE ABOUT THEIR WORK</span><p>${about}</p><div class="public-profile-actions"><a class="public-button public-button--small" href="/login?role=client&amp;next=%2Fprojects">Start a project ↗</a>${whatsappHref ? `<a class="public-profile-share" href="${escapeAdminHtml(whatsappHref)}" target="_blank" rel="noopener noreferrer">Message on WhatsApp ↗</a>` : '<span class="public-profile-contact-note">WhatsApp is not shared on this profile.</span>'}</div></div></section><section class="public-profile-work-page"><div><span class="public-kicker">SELECTED WORK</span><h2>Work that speaks<br><em>for itself.</em></h2></div>${projects.length ? `<div class="public-profile-work">${projects.map((item) => `<article><b>${escapeAdminHtml(item.title)}</b><p>${escapeAdminHtml(item.description || 'Project details available on request.')}</p><small>${escapeAdminHtml(item.status || 'Selected work')}</small></article>`).join('')}</div>` : '<p class="public-profile-no-work">Selected projects will appear here when this freelancer adds them to their portfolio.</p>'}</section><footer class="marketplace-footer">${wordmark}<span>VIBORA · A CLEARER WAY TO FIND GOOD WORK</span><a href="/marketplace">Back to all talent ↗</a></footer></main>`;
+    document.title = `${person.name || 'Freelancer'} — Vibora`;
+  };
   void (async () => {
     if (!supabase) return;
     const { data: sessionData } = await supabase.auth.getSession();
@@ -1420,6 +1497,15 @@ function renderCustomerMarketplaceLaunch() {
     signInLink.href = profile.role === 'freelancer' ? '/app' : '/projects';
   })();
   const renderPeople = (people) => {
+    const linkedProfile = new URLSearchParams(window.location.search).get('profile');
+    if (linkedProfile) {
+      const person = people.find((entry) => entry.id === linkedProfile);
+      if (person) renderFullProfile(person);
+      else {
+        app.innerHTML = `<main class="marketplace-page public-profile-page"><header class="marketplace-nav">${wordmark}<a href="/marketplace">← All freelancers</a></header><section class="marketplace-empty"><h1>Profile unavailable</h1><p>This profile is not public or may have been removed.</p><a class="public-button public-button--small" href="/marketplace">Browse approved freelancers ↗</a></section></main>`;
+      }
+      return;
+    }
     list.innerHTML = people.map((person, index) => {
       const name = escapeAdminHtml(person.name || 'Independent freelancer');
       const studio = escapeAdminHtml(person.studio || 'Independent studio');
@@ -1438,18 +1524,7 @@ function renderCustomerMarketplaceLaunch() {
     list.querySelectorAll('[data-public-profile]').forEach((card, index) => card.addEventListener('click', () => {
       const person = people[index];
       const profilePath = '/marketplace?profile=' + encodeURIComponent(person.id);
-      const profileUrl = VIBORA_PRODUCTION_ORIGIN + profilePath;
-      const whatsappText = `Hi ${person.name}, I found your profile on Vibora and would like to discuss a project.\n${profileUrl}`;
-      const whatsappHref = person.whatsappNumber ? 'https://wa.me/' + encodeURIComponent(person.whatsappNumber) + '?text=' + encodeURIComponent(whatsappText) : '';
-      window.history.replaceState(null, '', profilePath);
-      const showcase = Array.isArray(person.work) && person.work.length
-        ? '<section class="public-profile-work"><span class="public-kicker">SELECTED WORK</span>' + person.work.map((item) => '<article><b>' + escapeAdminHtml(item.title) + '</b><p>' + escapeAdminHtml(item.description || 'Project details available on request.') + '</p><small>' + escapeAdminHtml(item.status) + '</small></article>').join('') + '</section>'
-        : '<p class="public-profile-no-work">Selected projects will appear here when this freelancer adds them to their portfolio.</p>';
-      const reviewBadge = Number(person.reviewCount) > 0 ? '★ ' + Number(person.rating).toFixed(1) + ' · ' + Number(person.reviewCount) + ' project reviews' : 'NEW TO VIBORA · NO REVIEWS YET';
-      const contactAction = whatsappHref
-        ? '<a class="public-profile-share" href="' + whatsappHref + '" target="_blank" rel="noopener noreferrer">Message on WhatsApp ↗</a>'
-        : '<span class="public-profile-contact-note">WhatsApp is not shared on this profile. A project chat opens in Vibora after a freelancer is selected.</span>';
-      openModal(person.name || 'Freelancer profile', '<div class="public-profile-modal"><span class="talent-avatar talent-avatar--rose">' + escapeAdminHtml(person.initials || 'F') + '</span><p class="public-profile-modal__studio">' + escapeAdminHtml(person.studio || 'Independent studio') + '</p><h3>' + escapeAdminHtml(person.focus || 'Independent freelancer') + '</h3><p>' + escapeAdminHtml(person.about || 'A new independent profile, ready to be discovered.') + '</p><span class="profile-data-state">APPROVED FOR DISCOVERY · ' + escapeAdminHtml(reviewBadge) + '</span>' + showcase + '<div class="public-profile-actions"><a class="public-button public-button--small" href="/projects">Start a project ↗</a>' + contactAction + '</div></div>', true);
+      navigateTo(profilePath);
     }));
     const updateSearch = () => {
       const term = search.value.trim().toLowerCase();
@@ -1467,10 +1542,6 @@ function renderCustomerMarketplaceLaunch() {
       search.value = initialSearch;
       updateSearch();
     }
-    const linkedProfile = new URLSearchParams(window.location.search).get('profile');
-    if (linkedProfile) list.querySelectorAll('[data-public-profile]').forEach((card) => {
-      if (card.dataset.profileId === linkedProfile) card.click();
-    });
     count.textContent = people.length + ' ' + (people.length === 1 ? 'PROFILE' : 'PROFILES');
     empty.hidden = people.length > 0;
     searchBar.hidden = people.length === 0;
@@ -2144,6 +2215,7 @@ function getRouteUrl() {
   return new URL(location.href);
 }
 function navigateTo(target, replace = false) {
+  if (modalLayer.getAttribute('aria-hidden') === 'false') closeModal({ navigating: true });
   if (location.protocol === 'file:') {
     const nextHash = `#${target.startsWith('/') ? target : `/${target}`}`;
     if (location.hash === nextHash) { renderCurrentRoute(); return; }
@@ -2178,7 +2250,10 @@ function renderCurrentRoute() {
     else navigateTo('/auth/freelancer-admin/login', true);
   } else renderLanding();
 }
-window.addEventListener('popstate', renderCurrentRoute);
+window.addEventListener('popstate', () => {
+  if (modalHistoryOpen) { closeModal({ fromHistory: true }); return; }
+  renderCurrentRoute();
+});
 window.addEventListener('hashchange', () => { if (location.protocol === 'file:') renderCurrentRoute(); });
 async function hydrateSupabaseSession() {
   if (!supabaseConfigured || !supabase) return;

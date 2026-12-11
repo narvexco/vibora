@@ -80,3 +80,28 @@ test('operations SQL protects reviews and reports, and emits private activity no
   assert.match(sql, /vibora_notify_message_event/);
   assert.match(sql, /alter publication supabase_realtime add table public\.notifications/i);
 });
+
+test('mutual proposal agreement starts work only after freelancer confirmation and syncs private records', async () => {
+  const sql = await readFile(new URL('../supabase/marketplace-agreement.sql', import.meta.url), 'utf8');
+  const projects = await readFile(new URL('../src/projects.js', import.meta.url), 'utf8');
+  assert.match(sql, /awaiting_freelancer/);
+  assert.match(sql, /client_selected/);
+  assert.match(sql, /vibora_marketplace_agreement_ready/);
+  assert.match(sql, /create or replace function public\.confirm_vibora_proposal[\s\S]*?status = 'in_progress'/i);
+  assert.match(sql, /insert into public\.freelancer_clients/);
+  assert.match(sql, /insert into public\.freelancer_work[\s\S]*?is_public, amount, currency, source_project_id/i);
+  assert.match(sql, /unique index if not exists freelancer_work_source_project_unique/i);
+  assert.match(sql, /declined_by = 'client'/i);
+  assert.match(sql, /create or replace function public\.decline_vibora_proposal/i);
+  assert.match(projects, /Invite freelancer/);
+  assert.match(projects, /data-freelancer-confirm/);
+  assert.match(projects, /confirm_vibora_proposal/);
+  assert.match(projects, /vibora_marketplace_agreement_ready/);
+});
+
+test('public freelancer profiles open as direct pages and modal back closes without rerendering the route', async () => {
+  const main = await readFile(new URL('../src/main.js', import.meta.url), 'utf8');
+  assert.match(main, /const renderFullProfile = \(person\) =>/);
+  assert.match(main, /navigateTo\(profilePath\)/);
+  assert.match(main, /if \(modalHistoryOpen\) \{ closeModal\(\{ fromHistory: true \}\); return; \}/);
+});

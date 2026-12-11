@@ -40,7 +40,13 @@ export default async function handler(req, res) {
     const { data: project, error: projectError } = await admin.from('projects')
       .select('id, client_id, title, status').eq('id', projectId).maybeSingle();
     if (projectError) throw projectError;
-    if (!project || !['open', 'in_progress'].includes(project.status)) return json(res, 404, { error: 'This project is no longer open for contact.' });
+    if (!project || !['open', 'awaiting_freelancer', 'in_progress'].includes(project.status)) return json(res, 404, { error: 'This project is no longer open for contact.' });
+    if (project.status === 'awaiting_freelancer') {
+      const { data: invitation, error: invitationError } = await admin.from('proposals')
+        .select('id').eq('project_id', project.id).eq('freelancer_id', freelancer.id).eq('status', 'client_selected').maybeSingle();
+      if (invitationError) throw invitationError;
+      if (!invitation) return json(res, 403, { error: 'Only the invited freelancer can contact this client right now.' });
+    }
 
     const { data: clientData, error: clientError } = await admin.auth.admin.getUserById(project.client_id);
     if (clientError) throw clientError;
