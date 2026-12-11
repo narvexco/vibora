@@ -10,6 +10,7 @@ This document describes the controls implemented in this repository and the depl
 - Freelancer and client account identifiers, profile details, and account status.
 - Service-role, Supabase, and MongoDB credentials.
 - Admin operations: account approval, pause, freeze, removal, plan metadata, and permanent deletion.
+- Test-mode project payment orders, provider event IDs, payment status, and the Razorpay sandbox credentials.
 - Marketplace-visible freelancer profile fields and the integrity of analytics events.
 
 ### Roles and likely threat actors
@@ -22,7 +23,7 @@ This document describes the controls implemented in this repository and the depl
 
 ### Entry points and trust boundaries
 
-- Entry points: `/`, `/login`, `/signup`, `/reset-password`, `/marketplace`, `/app`, `/admin`, and the `/api/*` Vercel functions.
+- Entry points: `/`, `/login`, `/signup`, `/reset-password`, `/marketplace`, `/app`, `/admin`, `/api/payment-order`, `/api/payment-verify`, `/api/payment-webhook`, and other `/api/*` Vercel functions.
 - Browser to Vercel static app and serverless functions.
 - Browser to Supabase Auth and Postgres APIs.
 - Vercel functions to Supabase Auth/Postgres using server-only credentials.
@@ -43,6 +44,7 @@ This document describes the controls implemented in this repository and the depl
 | 8 | Information disclosure | A service-role key is exposed in browser code, a log, or Git history. | The service-role key is read only from server environment variables. `.env*` files are ignored and `.env.example` contains empty placeholders. Never use a `VITE_` prefix for a secret. Rotate any key that has been pasted into chat or committed. |
 | 9 | Tampering / repudiation | A freelancer is shown publicly before review, or an admin action cannot be traced. | The public directory returns only email-confirmed freelancer profiles whose server-owned status is `Active`. Review, pause, freeze, and delete actions emit structured server logs without email addresses. Vercel log retention is provider-managed, so this is not a durable audit ledger. |
 | 10 | Supply-chain / configuration | A compromised package, permissive CSP, or misconfigured RLS undermines the app. | Direct dependency versions are pinned and `pnpm-lock.yaml` records the dependency tree. A GitHub Actions workflow runs Semgrep, Gitleaks, `pnpm audit`, tests, and a production build; Dependabot proposes package/action updates. A scheduled/manual ZAP baseline is configured. Review scanner findings and prove restore procedures operationally. |
+| 11 | Payment tampering / replay | A client changes the amount or forges/replays a checkout result or webhook. | Order totals come from the accepted Postgres proposal; checkout callbacks are HMAC checked and confirmed against Razorpay; webhooks verify raw bytes and use a unique provider event ID in a SQL transaction. Only test-mode keys are accepted. Provider credentials and live settlement are not configured. |
 
 ## 2. Implemented controls
 
@@ -55,6 +57,7 @@ This document describes the controls implemented in this repository and the depl
 - **Profile data:** the public directory omits email and account IDs, and includes only confirmed, approved freelancer profiles. Avatar URLs shown only in the admin view are restricted to an allowlist of HTTPS hosts.
 - **Database:** `supabase/schema.sql` enables RLS and limits profile reads/updates to the signed-in owner. The browser cannot change the role column.
 - **HTTP headers:** Vercel configuration sets HSTS, anti-framing, content-type, referrer, permissions, COOP/CORP, and CSP policies.
+- **Sandbox payments:** Razorpay order creation is server-side and amount-derived from an accepted proposal. Checkout signatures are verified and the provider payment is fetched before marking captured. Raw webhook signatures use HMAC-SHA256, event IDs are deduplicated atomically, and RLS limits transaction reads to project participants. The app rejects live key IDs; these controls are not a live funds or escrow implementation.
 - **Logging:** successful admin account changes and admin permission denials are structured Vercel function logs. They omit emails, credentials, tokens, and profile text.
 - **Security checks:** run `pnpm test:security` for authorization policy, bearer-only auth, input allowlist, public directory eligibility, and request-size cases.
 
@@ -68,10 +71,10 @@ Vibora uses hosted Supabase Auth and a static Vite browser client. This keeps th
 - **Strict nonce CSP:** scripts are same-origin only and `unsafe-eval` is not allowed. `style-src 'unsafe-inline'` remains because existing Vite UI code uses runtime style properties for progress, motion, and pointer effects. Removing it requires migrating those dynamic styles to classes/CSS variables delivered through a nonce-aware server.
 - **Rate limiting:** Supabase Auth provides provider-side limits for login, signup, and reset. Vercel functions have bounded process-local per-user/per-route limits, which slow bursts but do not provide globally shared counters across cold/serverless instances. Use Vercel WAF/Firewall or a shared rate-limit store for stronger enforcement before scaling.
 - **Audit durability:** admin actions are written to Vercel function logs, not a tamper-evident audit table. Use a dedicated append-only audit store before regulated or financial workflows.
-- **Payments and financial records:** the app does not currently have a payment ledger or project transaction schema. Earnings, client ratings, complaints, and payouts are intentionally not fabricated or inferred from profile metadata.
+- **Payments and financial records:** this release only supports Razorpay sandbox orders and test records. It has no escrow, split settlement, freelancer payouts, refunds, dispute workflow, or real revenue figures. Webhook delivery, payment success/failure, duplicates, and recovery still need deployment-level test runs.
 - **Uploads:** direct file uploads are not implemented. Do not add uploads without private object storage, server-side size/type checks, random object names, and malware scanning.
 
-These limits mean the code is not represented as ASVS Level 2/3 certified. They are explicit platform decisions that must be revisited before payments, sensitive client records, or a larger admin team are introduced.
+These limits mean the code is not represented as ASVS Level 2/3 certified. They are explicit platform decisions that must be revisited before live payments, sensitive client records, or a larger admin team are introduced.
 
 ## 4. Deployment hardening checklist
 
@@ -90,6 +93,7 @@ These limits mean the code is not represented as ASVS Level 2/3 certified. They 
 - [ ] Set browser-safe `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY`.
 - [ ] Set server-only `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, and `MASTER_ADMIN_EMAIL`. Keep the owner email out of browser `VITE_` variables. Keep `MONGODB_URI` and `MONGODB_DATABASE` server-only if analytics are enabled.
 - [ ] Apply variables to Production (and Preview only when needed), then redeploy.
+- [ ] For sandbox payment testing only, set server-only `RAZORPAY_MODE=test`, `RAZORPAY_KEY_ID` beginning `rzp_test_`, `RAZORPAY_KEY_SECRET`, and `RAZORPAY_WEBHOOK_SECRET`. Configure the Test Mode webhook at `/api/payment-webhook`; never add these as `VITE_` variables.
 - [ ] Confirm the deployment response includes the security headers in `vercel.json` and that `/api/*` requests still reach functions.
 - [ ] Enable Vercel Firewall/WAF rate controls for Auth-adjacent and mutation routes. Review function logs for structured denial/action events.
 - [ ] Attach the custom domain only after Supabase Auth Site URL and redirect allowlist are updated to that domain.
@@ -101,7 +105,7 @@ These limits mean the code is not represented as ASVS Level 2/3 certified. They 
 - [x] CI runs Semgrep OWASP/security rules, Gitleaks across Git history, `pnpm audit`, the local security-policy suite, and a production build. The scheduled/manual ZAP baseline targets the Vercel deployment and does not write issues.
 - [x] Dependabot updates npm/pnpm dependencies and GitHub Actions.
 - [ ] Enable automated Supabase backups and document a restore test. Keep Mongo analytics retention separate from account/profile records.
-- [ ] Before adding payments or client complaints, add schema migrations, server authorization tests, idempotency controls, durable audit storage, and a tested recovery procedure.
+- [ ] Before enabling live settlement, complete provider approval and legal review, add durable financial audit storage and refund/dispute/recovery procedures, then test against the production provider requirements.
 
 ## 5. Security tests
 

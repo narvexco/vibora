@@ -49,11 +49,13 @@ The `/api/ai` handler validates a strict action-specific input shape. Visitors c
 
 `/activity` uses the current member's bearer session and RLS for notifications, completed-project reviews, and project reports. Database triggers notify project members when a proposal arrives or changes state, a chat message is sent, or the client completes a project. A project completion RPC verifies client ownership and current status. The master-only `/api/admin-reports` endpoint is the only path that lists report details or changes their status. A public ratings RPC returns only per-freelancer average and count; it does not expose reviewer identity or comment text.
 
-The AI adapter uses an OpenAI-compatible HTTPS endpoint configured with server-only `AI_API_KEY`, `AI_BASE_URL`, and `AI_MODEL`. It uses a fixed system instruction, bounded prompt/output sizes, a short timeout, and structured JSON output. On missing configuration or provider failure, it returns a visibly labeled local fallback. The INR estimate is an approximate planning range, never a quote. The current per-instance request buckets are best-effort only: serverless instances do not share durable counters, so production-wide usage quotas still require a shared rate-limit store. Automatic WhatsApp delivery remains future work and requires a WhatsApp Business provider, credentials, any required approved templates, and recipient opt-in. `/api/payments/*` and a payment ledger remain future work.
+Phase 3 payment wiring is locked to Razorpay Test Mode. `/api/payment-order` authenticates the confirmed client, reloads the project and accepted proposal from Postgres, and derives the amount from that trusted proposal. Client-supplied amounts are never used. `/api/payment-verify` validates the Checkout HMAC and then fetches the payment from Razorpay before recording a captured state. `/api/payment-webhook` reads the raw request bytes, verifies `X-Razorpay-Signature` with constant-time comparison, hashes the body, and applies `payment.captured` / `payment.failed` through a service-role-only SQL function. The provider event ID is unique, making delivery retries idempotent. The transaction table is readable only to its project participants and the server-side master-admin endpoint. All payment endpoints reject live keys. Test records do not represent revenue, escrow, or freelancer payouts.
+
+The AI adapter uses an OpenAI-compatible HTTPS endpoint configured with server-only `AI_API_KEY`, `AI_BASE_URL`, and `AI_MODEL`. It uses a fixed system instruction, bounded prompt/output sizes, a short timeout, and structured JSON output. On missing configuration or provider failure, it returns a visibly labeled local fallback. The INR estimate is an approximate planning range, never a quote. The current per-instance request buckets are best-effort only: serverless instances do not share durable counters, so production-wide usage quotas still require a shared rate-limit store. Automatic WhatsApp delivery remains future work and requires a WhatsApp Business provider, credentials, any required approved templates, and recipient opt-in.
 
 ## Current implementation versus roadmap
 
-| Capability | Phase 1 state |
+| Capability | Current state |
 |---|---|
 | Public freelancer discovery | Existing public directory, approved profiles only |
 | Role-based signup and login | Existing Supabase Auth flow for client/freelancer |
@@ -65,7 +67,7 @@ The AI adapter uses an OpenAI-compatible HTTPS endpoint configured with server-o
 | Client WhatsApp contact | Freelancer opt-in; confirmed clients can open a prefilled direct WhatsApp message from a profile or proposal. Automatic messages are not sent. |
 | Freelancer-to-client WhatsApp | Client opts in when posting a brief; only approved freelancers can request that client's number for an open or active project. |
 | AI assistant | Public local recommendations and estimates at `/ai-tools`; signed-in model responses when configured; freelancer-only resume, proposal, and skill-gap tools |
-| Payments, payouts, escrow | Not connected; no payment is collected or held |
+| Payments | Razorpay sandbox wiring and an idempotent test ledger; live collection, escrow, split settlement, and payouts are not enabled |
 | Reviews and project reports | Implemented in `/activity`; report details are available to the master admin under Trust reports |
 | Notifications | In-app and realtime database notifications for proposal, chat, and project-complete events; email delivery is not configured |
 | Realtime updates, advanced search, report/help center | Future implementation |
@@ -74,5 +76,5 @@ The AI adapter uses an OpenAI-compatible HTTPS endpoint configured with server-o
 
 1. Configure a trusted transactional email sender and test delivery, bounces, and user notification preferences.
 2. Add durable cross-instance AI usage limits, provider spend alerts, and integration tests with a mock AI server.
-3. Add a payment provider sandbox and idempotent verified webhook ledger; validate marketplace payment support for each region before launch.
+3. Configure test credentials and the payment webhook; exercise success, failure, duplicate delivery, and mismatch cases. Live payments, split settlement, escrow, and payouts require separate provider approval, legal/compliance review, and further implementation.
 4. Migrate high-change frontend areas to TypeScript incrementally, add stronger end-to-end coverage, operational monitoring, and tested backup/restore procedures.

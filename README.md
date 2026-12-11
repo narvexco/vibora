@@ -27,6 +27,7 @@ Open `http://localhost:5173`. Build the Vercel output with `pnpm build`; Vercel 
 10. Add the same environment variables to the required Vercel environments and redeploy. Keep the service-role key server-only and rotate any credential that has been exposed.
 11. To enable Google sign-in, create a Google OAuth web client in Google Cloud. Set its authorized redirect URI to `https://<project-ref>.supabase.co/auth/v1/callback` (use the callback shown in Supabase), and add `https://vibora-psi.vercel.app` plus `http://localhost:5173` to authorized JavaScript origins. In Supabase Authentication → Sign In / Providers → Google, enable the provider and enter the Google client ID and client secret. Keep the Google client secret in Supabase only, never in Vercel frontend variables or GitHub.
 12. Optional: add server-only `AI_API_KEY` to Vercel Production and Preview to enable model-generated results in the assistant. `AI_BASE_URL` and `AI_MODEL` are optional; defaults are the OpenAI-compatible API URL and `gpt-4o-mini`. Never prefix these variables with `VITE_`. Without a key, the assistant remains usable with clearly labeled local guidance and keyword matches. Redeploy after changing environment variables.
+13. Phase 3 sandbox payments: apply [`supabase/payments.sql`](supabase/payments.sql) after the marketplace migrations, then set server-only `RAZORPAY_MODE=test`, `RAZORPAY_KEY_ID` (`rzp_test_…`), `RAZORPAY_KEY_SECRET`, and `RAZORPAY_WEBHOOK_SECRET` in Vercel. In Razorpay Test Mode, configure `/api/payment-webhook` for `payment.captured` and `payment.failed`. The app rejects live keys and only permits checkout for an accepted INR project. Redeploy after setting these values.
 
 Email confirmation and Google OAuth both return through `/auth/callback`; the callback creates or repairs the user's profile row, then opens the selected private workspace. Workspace selection is limited to client or freelancer; the master-admin role is never offered through public signup or Google sign-in.
 
@@ -34,7 +35,7 @@ For local UI work, copy `.env.example` to `.env.local` and fill only the public 
 
 ## Project workflow
 
-Clients and approved freelancers open `/projects` after signing in. Clients can publish a project brief with category, budget range, and optional target date, then review proposal notes, price, and delivery estimate. Approved freelancers can filter open briefs, submit one proposal per project, and see their application status. Selecting a proposal moves the project into progress, declines other submitted offers, and unlocks a project-scoped realtime chat for those two accounts. No payments or email notifications are connected to this workflow yet.
+Clients and approved freelancers open `/projects` after signing in. Clients can publish a project brief with category, budget range, and optional target date, then review proposal notes, price, and delivery estimate. Approved freelancers can filter open briefs, submit one proposal per project, and see their application status. Selecting a proposal moves the project into progress, declines other submitted offers, and unlocks a project-scoped realtime chat for those two accounts. Phase 3 adds Razorpay test checkout and a server-verified test ledger. It does not hold or transfer funds, provide escrow, or enable live payments. Transactional email is still disconnected.
 
 Anyone can open `/ai-tools` to get local keyword-based freelancer suggestions from approved public profiles and a broad INR scope estimate. Sign-in unlocks model-generated help when `AI_API_KEY` is configured; freelancers also get resume feedback, proposal drafts, and skill-gap suggestions. Visitor requests always use local guidance and cannot trigger provider charges. These estimates are not quotes. Signed-in requests go through the Vercel server; resume email addresses and phone numbers are redacted before any model request. Vibora does not save submitted assistant text. Per-instance request limits are best-effort and are not a durable global quota.
 
@@ -44,7 +45,7 @@ For implementation details, data ownership, and the roadmap, read [`docs/archite
 
 ### Two-sided proposal agreement
 
-For the current project flow, apply [`supabase/marketplace-agreement.sql`](supabase/marketplace-agreement.sql) after `schema.sql`, `freelancer-workspace.sql`, `marketplace.sql`, and `marketplace-operations.sql`. A client's choice sends an invitation; work starts only after the freelancer confirms. Confirmation creates private client and project records in that freelancer's studio. Either side may decline before mutual acceptance. There is no automatic 24-hour charge: Vibora has no payment gateway or transactional email service connected. The admin client directory shows client-declined proposal counts as a prompt for human review, not as proof of fraud. Automatic competing-proposal declines are excluded from that count.
+For the current project flow, apply [`supabase/marketplace-agreement.sql`](supabase/marketplace-agreement.sql) after `schema.sql`, `freelancer-workspace.sql`, `marketplace.sql`, and `marketplace-operations.sql`. A client's choice sends an invitation; work starts only after the freelancer confirms. Confirmation creates private client and project records in that freelancer's studio. Either side may decline before mutual acceptance. No automatic 24-hour charge is enabled. Razorpay test records are not revenue, do not transfer funds to freelancers, and are not escrow. The admin client directory shows client-declined proposal counts as a prompt for human review, not as proof of fraud. Automatic competing-proposal declines are excluded from that count.
 
 ## Accounts and administration
 
@@ -52,7 +53,7 @@ For the current project flow, apply [`supabase/marketplace-agreement.sql`](supab
 - `/admin` is the only master-admin route. It requires the configured owner email and a server-assigned Supabase `app_metadata` role. New freelancers enter review and do not appear publicly until approved.
 - The master directory supports viewing profiles, approving, pausing, freezing, removing, reactivating, changing plan metadata, and permanently deleting freelancer accounts. Destructive deletion requires confirmation.
 - Master sessions use tab-scoped session state, lock on page hide/exit, and expire after 15 minutes idle or 8 hours absolute. The master admin can change their own password from the dashboard after re-authentication.
-- Project activity, payouts, revenue, client ratings, and complaints are not connected to a production ledger yet. The admin UI says so and does not fabricate these records.
+- The admin transaction ledger reports sandbox-only payment events. Live revenue, payouts, and escrow are not enabled; it does not treat test transactions as earnings.
 
 ## Security and checks
 

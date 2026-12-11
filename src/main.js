@@ -841,6 +841,33 @@ function renderAdminDashboard() {
   };
   clientPanel.querySelector('[data-admin-client-search]')?.addEventListener('input', renderAdminClients);
   renderAdminClients();
+  const paymentPanel = document.createElement('section');
+  paymentPanel.className = 'admin-panel admin-payment-ledger';
+  paymentPanel.id = 'platform-pulse';
+  paymentPanel.innerHTML = '<div class="admin-panel-head"><div><span class="admin-section-kicker">PAYMENTS · TEST MODE</span><h2>Sandbox transaction ledger <span data-payment-count>…</span></h2><p>Verified Razorpay test events only. No live payments, escrow, or freelancer payouts.</p></div><button class="admin-export-button" type="button" data-payment-retry>Refresh ledger ↻</button></div><div class="admin-payment-summary" data-payment-summary><span>Captured in test mode <b>—</b></span><span>Live revenue <b>Not enabled</b></span></div><div class="admin-payment-list" data-payment-list><p>Loading sandbox records…</p></div>';
+  dashboardContent?.append(paymentPanel);
+  const renderAdminPayments = async () => {
+    const list = paymentPanel.querySelector('[data-payment-list]');
+    const summary = paymentPanel.querySelector('[data-payment-summary]');
+    list.innerHTML = '<p>Loading sandbox records…</p>';
+    try {
+      const { data } = await supabase.auth.getSession();
+      const response = await fetch('/api/admin-payments', { headers: { Authorization: `Bearer ${data.session?.access_token || ''}`, Accept: 'application/json' }, cache: 'no-store' });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(result.error || 'Payment ledger could not load.');
+      const rows = Array.isArray(result.transactions) ? result.transactions : [];
+      paymentPanel.querySelector('[data-payment-count]').textContent = String(rows.length);
+      const captured = rows.filter((row) => row.status === 'captured').reduce((sum, row) => sum + (Number(row.amount_paise) || 0), 0);
+      summary.innerHTML = `<span>Captured in test mode <b>${escapeAdminHtml(new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 }).format(captured / 100))}</b></span><span>Live revenue <b>Not enabled</b></span>`;
+      list.innerHTML = rows.length ? rows.map((row) => `<article class="admin-payment-row"><div><b>${escapeAdminHtml(row.project_title)}</b><small>${escapeAdminHtml(row.client_name)} → ${escapeAdminHtml(row.freelancer_name)}</small></div><div><b>${escapeAdminHtml(new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 }).format((Number(row.amount_paise) || 0) / 100))}</b><small>${escapeAdminHtml(row.mode)} mode · ${escapeAdminHtml(new Date(row.created_at).toLocaleString())}</small></div><span class="admin-payment-state admin-payment-state--${escapeAdminHtml(row.status)}">${escapeAdminHtml(row.status)}</span></article>`).join('') : '<p class="admin-payment-empty">No sandbox transactions yet. Apply the payments SQL and configure Razorpay test keys to enable checkout.</p>';
+    } catch (error) {
+      paymentPanel.querySelector('[data-payment-count]').textContent = '—';
+      summary.innerHTML = '<span>Captured in test mode <b>—</b></span><span>Live revenue <b>Not enabled</b></span>';
+      list.innerHTML = `<p class="admin-payment-empty">${escapeAdminHtml(error?.message || 'Payment ledger unavailable.')}</p>`;
+    }
+  };
+  paymentPanel.querySelector('[data-payment-retry]')?.addEventListener('click', () => void renderAdminPayments());
+  void renderAdminPayments();
   const reportsPanel = document.createElement('section');
   reportsPanel.className = 'admin-panel admin-trust-reports';
   reportsPanel.id = 'trust-reports';
@@ -869,7 +896,7 @@ function renderAdminDashboard() {
     emptyState.innerHTML = `<div class="admin-launch-empty-art" aria-hidden="true"><span>V</span><i></i><b></b></div><div class="admin-launch-empty-copy"><span class="admin-section-kicker">THE FIRST COHORT</span><h3>No freelancer accounts yet.</h3><p>Your directory is ready. New accounts will appear here for review; only approved freelancers show up in the public marketplace.</p><a href="/" class="admin-empty-link">Preview the public launch ${icon('arrow',13)}</a></div>`;
     tableWrap.after(emptyState);
   }
-  app.querySelectorAll('.admin-nav a[href="#platform-pulse"], .admin-nav a[href="#analytics"]').forEach(link => link.remove());
+  app.querySelectorAll('.admin-nav a[href="#analytics"]').forEach(link => link.remove());
   app.querySelector('.admin-nav a[href="#overview"] i')?.remove();
   const adminLiveLabel = app.querySelector('.admin-live-label');
   if (adminLiveLabel) adminLiveLabel.innerHTML = '<i></i> PRIVATE CONTROL ROOM';

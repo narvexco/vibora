@@ -13,6 +13,24 @@ const money = (amount, currency = 'INR') => new Intl.NumberFormat('en-IN', {
   style: 'currency', currency, maximumFractionDigits: 0,
 }).format(Number(amount) || 0);
 const date = (value) => value ? new Date(value).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' }) : 'Flexible';
+let razorpayCheckoutPromise;
+function loadRazorpayCheckout() {
+  if (window.Razorpay) return Promise.resolve(true);
+  if (!razorpayCheckoutPromise) razorpayCheckoutPromise = new Promise((resolve) => {
+    const script = document.createElement('script');
+    script.src = 'https://checkout.razorpay.com/v1/checkout.js';
+    script.async = true;
+    script.onload = () => resolve(Boolean(window.Razorpay));
+    script.onerror = () => { razorpayCheckoutPromise = null; resolve(false); };
+    document.head.append(script);
+  });
+  return razorpayCheckoutPromise;
+}
+const newPaymentRequestKey = () => globalThis.crypto?.randomUUID?.()
+  || 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (char) => {
+    const random = Math.floor(Math.random() * 16);
+    return (char === 'x' ? random : (random & 0x3) | 0x8).toString(16);
+  });
 
 export async function renderProjectsPage(root) {
   document.title = 'Projects — Vibora';
@@ -125,10 +143,70 @@ export async function renderProjectsPage(root) {
       const selectedResponse = ownProposal?.status === 'client_selected' ? `<div class="proposal-response"><b>The client selected your proposal.</b><p>Accept to start the project and save it to your private work list, or decline the invitation.</p><button type="button" class="projects-primary" data-freelancer-confirm="${escape(ownProposal.id)}" data-accept="true">Accept project ↗</button><button type="button" class="projects-empty-secondary" data-freelancer-confirm="${escape(ownProposal.id)}" data-accept="false">Decline invitation</button></div>` : '';
       const freelancerApply = !isClient ? `<p class="project-proposal-count">${ownProposal ? `Your proposal · ${escape(ownProposal.status === 'client_selected' ? 'selected by client' : ownProposal.status)}` : 'Interested in the work?'}</p>${selectedResponse}${accountActive ? `<button type="button" class="projects-empty-secondary project-contact-client" data-contact-client="${escape(project.id)}">Contact client on WhatsApp ↗</button>` : ''}${projectProposals.length ? '' : accountActive ? `<details class="proposal-compose"><summary>Send a proposal ↗</summary><form data-proposal-form="${escape(project.id)}"><label>Your note<textarea name="cover_note" minlength="30" maxlength="3000" required placeholder="Tell the client how you would approach this work…"></textarea></label><div><label>Your price<input type="number" min="1" step="1" name="proposed_amount" required></label><label>Days to deliver<input type="number" min="1" max="3650" name="delivery_days" required></label></div><button type="submit" class="projects-primary">Submit proposal ↗</button></form></details>` : ''}` : '';
       const selectedProposal = projectProposals.find((proposal) => proposal.status === 'accepted');
+      const paymentControl = isClient && project.status === 'in_progress' && selectedProposal
+        ? `<div class="project-payment-box"><div><b>Project payment · sandbox only</b><small>${project.currency === 'INR' ? 'Test checkout uses simulated money. No real charge or freelancer payout.' : 'Payment sandbox currently supports INR projects only.'}</small></div>${project.currency === 'INR' ? `<button type="button" class="projects-primary" data-test-payment data-project="${escape(project.id)}" data-proposal="${escape(selectedProposal.id)}">Try test checkout ↗</button>` : ''}</div>`
+        : '';
       const canChat = (isClient && project.status === 'in_progress') || (!isClient && selectedProposal);
       const projectChat = canChat ? `<details class="project-chat" data-project-chat="${escape(project.id)}"><summary>Open project conversation <span>Live for both project members</span></summary><button type="button" class="project-chat-older" data-chat-older hidden>Load earlier messages</button><div class="project-chat-messages" data-chat-messages aria-live="polite"><p class="project-chat-empty">Say hello and align on the first step.</p></div><form class="project-chat-form" data-chat-form="${escape(project.id)}"><label class="sr-only" for="project-message-${escape(project.id)}">Write a message</label><textarea id="project-message-${escape(project.id)}" name="body" rows="2" maxlength="3000" placeholder="Write a message…" required></textarea><button type="submit" aria-label="Send message">↗</button></form></details>` : '';
-      return `<article class="project-card" data-project-card><div class="project-card-heading"><span class="project-index">${escape(project.category.toUpperCase())} · ${escape(new Date(project.created_at).toLocaleDateString(undefined, { month: 'short', year: 'numeric' }))}</span><h3>${escape(project.title)}</h3><p>${escape(project.description)}</p></div><div class="project-card-meta">${details}</div>${clientApplications}${freelancerApply}${projectChat}</article>`;
+      return `<article class="project-card" data-project-card><div class="project-card-heading"><span class="project-index">${escape(project.category.toUpperCase())} · ${escape(new Date(project.created_at).toLocaleDateString(undefined, { month: 'short', year: 'numeric' }))}</span><h3>${escape(project.title)}</h3><p>${escape(project.description)}</p></div><div class="project-card-meta">${details}</div>${clientApplications}${paymentControl}${freelancerApply}${projectChat}</article>`;
     }).join('') + '<div class="projects-filter-empty" data-filter-empty hidden>No projects match these filters. Try a different search or category.</div>';
+
+    root.querySelectorAll('[data-test-payment]').forEach((button) => button.addEventListener('click', async () => {
+      button.disabled = true;
+      setNotice('Preparing a Razorpay test order… No real money will be charged.');
+      try {
+        if (!await loadRazorpayCheckout()) throw new Error('Razorpay Checkout could not load. Check your connection and try again.');
+        const sessionResult = await supabase.auth.getSession();
+        const accessToken = sessionResult.data.session?.access_token;
+        if (!accessToken) throw new Error('Your sign-in expired. Sign in again to continue.');
+        const requestKey = button.dataset.requestKey || newPaymentRequestKey();
+        button.dataset.requestKey = requestKey;
+        const orderResponse = await fetch('/api/payment-order', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${accessToken}` },
+          body: JSON.stringify({ project_id: button.dataset.project, proposal_id: button.dataset.proposal, request_key: requestKey }),
+        });
+        const orderResult = await orderResponse.json().catch(() => ({}));
+        if (!orderResponse.ok) {
+          button.dataset.requestKey = '';
+          throw new Error(orderResult.error || 'Sandbox checkout is unavailable.');
+        }
+        const checkout = new window.Razorpay({
+          key: orderResult.key_id,
+          amount: orderResult.amount,
+          currency: orderResult.currency,
+          name: 'Vibora · Test checkout',
+          description: 'Sandbox transaction · no real payment',
+          order_id: orderResult.order_id,
+          theme: { color: '#6d1d3a' },
+          handler: async (confirmation) => {
+            setNotice('Verifying the test payment with Razorpay…');
+            const verifyResponse = await fetch('/api/payment-verify', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${accessToken}` },
+              body: JSON.stringify({
+                transaction_id: orderResult.transaction_id,
+                razorpay_order_id: confirmation.razorpay_order_id,
+                razorpay_payment_id: confirmation.razorpay_payment_id,
+                razorpay_signature: confirmation.razorpay_signature,
+              }),
+            });
+            const verifyResult = await verifyResponse.json().catch(() => ({}));
+            if (!verifyResponse.ok) { setNotice(verifyResult.error || 'Test payment verification is still pending. Refresh the project in a moment.', true); return; }
+            setNotice('Sandbox payment verified. No real money was collected or paid out.');
+            await loadProjects();
+          },
+          modal: { ondismiss: () => setNotice('Test checkout closed. No real payment was made.') },
+        });
+        checkout.on('payment.failed', () => setNotice('Razorpay test payment failed. No real money was charged.', true));
+        checkout.open();
+        setNotice('Razorpay sandbox opened. Use test-mode payment details only.');
+      } catch (error) {
+        setNotice(error?.message || 'Sandbox checkout could not start.', true);
+      } finally {
+        button.disabled = false;
+      }
+    }));
 
     root.querySelectorAll('[data-accept-proposal]').forEach((button) => button.addEventListener('click', async () => {
       if (!window.confirm('Invite this freelancer to the project? They must accept before work starts. Vibora does not collect or hold payment.')) return;
