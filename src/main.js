@@ -523,7 +523,7 @@ function renderLanding() {
     <section class="public-intro" id="safety"><p class="public-kicker">A BETTER WAY TO WORK, TOGETHER</p><h2>Less chasing.<br><em>More making.</em></h2><p class="intro-aside">Vibora brings trust, clear agreements, and thoughtful tools into one workspace, so good work can start with confidence.</p><div class="intro-rule"></div><div class="value-grid"><article><span>01 / FIND YOUR FIT</span><div>${icon('projects',19)}</div><h3>Good people.<br>Right projects.</h3><p>A considered marketplace helps clients discover independent talent who match the work and the way they want to work.</p></article><article><span>02 / GET ON THE SAME PAGE</span><div>${icon('copilot',19)}</div><h3>Clarity before<br>the kickoff.</h3><p>Copilot shapes conversations into a useful brief, a grounded estimate, and the questions worth asking early.</p></article><article><span>03 / DO YOUR BEST WORK</span><div>${icon('shield',19)}</div><h3>Safe milestones.<br>Clear handoffs.</h3><p>Shield keeps scope, approvals, delivery, and handoff visible so everyone knows what happens next.</p></article></div></section>
     <section class="deck-section" id="appledeck"><div class="deck-kicker"><span>THE VIBORA TOOLKIT</span><span>PRODUCT STORY / 01—03</span></div><div class="deck-heading"><div><p class="public-kicker">MEET YOUR NEW WORKFLOW</p><h2>Smart tools.<br><em>Human choices.</em></h2></div><p>Everything helpful about a great studio manager, built right into the way you work.</p></div><div class="appledeck-stage"><button class="deck-arrow deck-arrow--prev" data-deck="prev" aria-label="Previous feature">←</button><div class="deck-cards"><article class="deck-feature deck-feature--active"><div class="deck-feature__meta"><span>01 / LISTEN CLOSELY</span><span>${icon('copilot',16)}</span></div><div class="deck-feature__art art--copilot"><div class="signal-ring signal-ring--a"></div><div class="signal-ring signal-ring--b"></div><div class="signal-core">${icon('copilot',26)}</div><span class="signal-tag signal-tag--one">THE REAL NEED</span><span class="signal-tag signal-tag--two">NEXT RIGHT STEP</span><span class="signal-tag signal-tag--three">YOUR CALL</span></div><div class="deck-feature__copy"><span>01 — COPILOT</span><h3>Find the signal<br>in every brief.</h3><p>From first conversation to considered quote, Copilot helps you get to the heart of a project.</p><a href="/signup?role=freelancer">See how it works ↗</a></div></article><article class="deck-feature"><div class="deck-feature__meta"><span>02 / PROTECT THE WORK</span><span>${icon('shield',16)}</span></div><div class="deck-feature__art art--shield"><div class="shield-halo"></div><div class="shield-crystal">${icon('lock',29)}</div><span class="shield-orbit-label shield-orbit-label--a">FUNDED</span><span class="shield-orbit-label shield-orbit-label--b">REVIEWED</span><span class="shield-orbit-label shield-orbit-label--c">RELEASED</span></div><div class="deck-feature__copy"><span>02 — SHIELD</span><h3>Security for<br>every milestone.</h3><p>Keep the next step visible before work moves ahead. Keep the finish line clear for everyone.</p><a href="/signup?role=freelancer">Discover Shield ↗</a></div></article><article class="deck-feature"><div class="deck-feature__meta"><span>03 / FIND YOUR PEOPLE</span><span>${icon('leads',16)}</span></div><div class="deck-feature__art art--market"><div class="market-tiles"><span>IDEAS</span><b>✳</b><span>PEOPLE</span><b>↗</b><span>PROJECTS</span><b>∞</b><span>IN MOTION</span></div><span class="market-caption">INDEPENDENT, TOGETHER</span></div><div class="deck-feature__copy"><span>03 — MARKETPLACE</span><h3>Good work<br>finds a way.</h3><p>Connect the people with the vision to the people with the craft. Make the first introduction count.</p><a href="/marketplace">Explore the marketplace ↗</a></div></article></div><button class="deck-arrow deck-arrow--next" data-deck="next" aria-label="Next feature">→</button><div class="deck-pagination"><div class="deck-dots"><button class="is-active" data-deck-index="0" aria-label="Feature 1"></button><button data-deck-index="1" aria-label="Feature 2"></button><button data-deck-index="2" aria-label="Feature 3"></button></div><span class="deck-count">01 <i>/</i> 03</span></div></div></section>
     <section class="closing-cta"><div class="closing-glow"></div><span class="public-kicker">YOUR NEXT CHAPTER STARTS HERE</span><h2>Make good work<br><em>feel good, too.</em></h2><p>A thoughtful workspace for the people who care about what they make.</p><div><a class="public-button" href="/signup?role=client">I’m looking to hire <span>↗</span></a><a class="public-button public-button--glass" href="/signup?role=freelancer">I’m an independent <span>↗</span></a></div></section></main>
-    <footer class="public-footer">${wordmark}<span>INDEPENDENT WORK, HELD WITH CARE.</span><div><a href="/login">Sign in</a><a href="/signup?role=client">Create a client account</a></div><small>© 2026 VIBORA STUDIO</small></footer><div class="apple-dock" role="navigation" aria-label="AppleDeck quick navigation"><a href="#platform" aria-label="Home" title="Home">⌂</a><a href="#safety" aria-label="Platform" title="Platform">✳</a><a class="dock-apple" href="#appledeck" aria-label="AppleDeck" title="AppleDeck">◈</a><a href="/signup?role=freelancer" aria-label="Freelancer" title="Freelancers">↗</a><a href="/marketplace" aria-label="Client" title="Browse freelancers">◎</a></div><aside class="project-guide" data-project-guide><button class="project-guide-launch" type="button" data-guide-toggle aria-expanded="false" aria-controls="project-guide-panel"><span class="project-guide-launch-mark">✳</span><span>Shape a project brief</span><span class="project-guide-launch-arrow">↗</span></button><section class="project-guide-panel" id="project-guide-panel" role="dialog" aria-label="Vibora project brief guide" hidden><header class="project-guide-head"><span class="project-guide-avatar">V</span><div><b>Project brief guide</b><small>Automated assistant · English / हिन्दी</small></div><button type="button" data-guide-close aria-label="Close project brief guide">×</button></header><p class="project-guide-disclosure">I’m an automated guide, not a human. Your notes stay in this browser and are not sent to Vibora.</p><div class="project-guide-chat" data-guide-chat aria-live="polite"><article class="guide-message guide-message--assistant"><b>Vibora guide</b><p>Hi! Tell me what you’re hoping to make, even if the idea is still rough. I can help organize the brief and point out useful details to think about.</p></article></div><form class="project-guide-form" data-guide-form><label class="sr-only" for="project-guide-input">Describe your project</label><textarea id="project-guide-input" name="message" maxlength="1000" rows="2" placeholder="What are you hoping to make?" required></textarea><button type="submit" aria-label="Add your project note">↗</button></form><div class="project-guide-actions"><button type="button" data-guide-map disabled>Create project map</button><button type="button" data-guide-clear>Clear notes</button></div><div class="project-guide-map" data-guide-map-output hidden></div><small class="project-guide-foot">No contact details requested. Copy your brief when you’re ready to share it.</small></section></aside></div>`;
+    <footer class="public-footer">${wordmark}<span>INDEPENDENT WORK, HELD WITH CARE.</span><div><a href="/login">Sign in</a><a href="/signup?role=client">Create a client account</a></div><small>© 2026 VIBORA STUDIO</small></footer><div class="apple-dock" role="navigation" aria-label="AppleDeck quick navigation"><a href="#platform" aria-label="Home" title="Home">⌂</a><a href="#safety" aria-label="Platform" title="Platform">✳</a><a class="dock-apple" href="#appledeck" aria-label="AppleDeck" title="AppleDeck">◈</a><a href="/signup?role=freelancer" aria-label="Freelancer" title="Freelancers">↗</a><a href="/marketplace" aria-label="Client" title="Browse freelancers">◎</a></div><aside class="project-guide" data-project-guide><button class="project-guide-launch" type="button" data-guide-toggle aria-expanded="false" aria-controls="project-guide-panel"><span class="project-guide-launch-mark" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><path d="M8 9.5h8a4 4 0 0 1 4 4v2a3 3 0 0 1-3 3h-1.4l-2-2h-3.2l-2 2H7a3 3 0 0 1-3-3v-2a4 4 0 0 1 4-4Z"/><path d="M9 13h.01M15 13h.01M12 4v3m-2-1.5h4"/></svg></span><span>Tell us what you want to make</span><span class="project-guide-launch-arrow">↗</span></button><section class="project-guide-panel" id="project-guide-panel" role="dialog" aria-label="Vibora project guide" hidden><header class="project-guide-head"><span class="project-guide-avatar" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><path d="M8 9.5h8a4 4 0 0 1 4 4v2a3 3 0 0 1-3 3h-1.4l-2-2h-3.2l-2 2H7a3 3 0 0 1-3-3v-2a4 4 0 0 1 4-4Z"/><path d="M9 13h.01M15 13h.01M12 4v3m-2-1.5h4"/></svg></span><div><b>Your project guide</b><small>Here to help you find the right talent</small></div><button type="button" data-guide-close aria-label="Close project guide">×</button></header><p class="project-guide-disclosure">I’m an automated guide. Your notes stay in this browser and are not sent to Vibora.</p><div class="project-guide-chat" data-guide-chat aria-live="polite"><article class="guide-message guide-message--assistant"><b>Vibora guide</b><p>Hi! What would you like to make, and what kind of freelancer are you looking for? A rough idea is a great place to start.</p></article></div><div class="guide-recommendations" data-guide-recommendations aria-live="polite"></div><form class="project-guide-form" data-guide-form><label class="sr-only" for="project-guide-input">Describe what you want to make</label><textarea id="project-guide-input" name="message" maxlength="1000" rows="2" placeholder="I want to make…" required></textarea><button type="submit" aria-label="Send your project details">↗</button></form><div class="project-guide-actions"><button type="button" data-guide-map disabled>Create project map</button><button type="button" data-guide-clear>Start over</button></div><div class="project-guide-map" data-guide-map-output hidden></div><small class="project-guide-foot">Suggestions come from approved public profiles. Review each profile before you reach out.</small></section></aside></div>`;
   const proof = app.querySelector('.hero-proof');
   if (proof) proof.innerHTML = `<span class="launch-proof-mark">${icon('copilot',16)}</span><span><b>Opening the doors.</b><br>For the people who make things.</span><span class="proof-separator"></span><span class="proof-secure">${icon('shield',15)} One thoughtful first cohort</span>`;
   const heroProduct = app.querySelector('.hero-product');
@@ -552,6 +552,7 @@ function setupHomeTalentPreview() {
       const result = await response.json().catch(() => ({}));
       if (!response.ok || !Array.isArray(result.people)) throw new Error('Freelancer directory unavailable.');
       const people = result.people.slice(0, 3);
+      publicFreelancerProfiles = result.people;
       if (!people.length) {
         grid.innerHTML = '<article class="home-talent-state home-talent-state--empty"><span class="home-talent-orbit">✳</span><b>The first profiles are on their way.</b><small>There are no approved freelancer accounts to show yet. New profiles appear here after review.</small><a href="/signup?role=freelancer">Join as an independent freelancer ↗</a></article>';
         return;
@@ -579,6 +580,8 @@ function setupHomeTalentPreview() {
     });
 }
 
+let publicFreelancerProfiles = [];
+
 function setupProjectGuide() {
   const widget = app.querySelector('[data-project-guide]');
   if (!widget) return;
@@ -589,6 +592,7 @@ function setupProjectGuide() {
   const input = form?.querySelector('textarea');
   const mapButton = widget.querySelector('[data-guide-map]');
   const mapOutput = widget.querySelector('[data-guide-map-output]');
+  const recommendations = widget.querySelector('[data-guide-recommendations]');
   const notes = [];
   const isHindi = (text) => /[\u0900-\u097F]/.test(text) || /\b(kya|kaise|mujhe|chahiye|banana|karna|hai|mera|meri|hum)\b/i.test(text);
   const appendMessage = (text, side) => {
@@ -620,9 +624,51 @@ function setupProjectGuide() {
     notes.push(text.slice(0, 1000));
     appendMessage(text.slice(0, 1000), 'client');
     const hindi = isHindi(text);
+    const combined = notes.join(' ');
+    const terms = combined.toLocaleLowerCase().match(/[\p{L}\p{N}]{3,}/gu) || [];
+    const matches = publicFreelancerProfiles
+      .map((person) => {
+        const skills = Array.isArray(person.skills) ? person.skills.join(' ') : String(person.skills || '');
+        const haystack = `${person.focus || ''} ${person.about || ''} ${person.studio || ''} ${skills}`.toLocaleLowerCase();
+        return { person, score: terms.reduce((score, term) => score + (haystack.includes(term) ? 1 : 0), 0) };
+      })
+      .filter((item) => item.score > 0)
+      .sort((a, b) => b.score - a.score)
+      .slice(0, 3);
     appendMessage(hindi
-      ? 'समझ गया। इस नोट को आपके project brief में जोड़ दिया है। बेहतर योजना के लिए audience, जरूरी deliverables और समय-सीमा भी सोचें।'
-      : 'Got it. I’ve added that note to your brief. To make the plan more useful, consider the audience, key deliverables, and timeline too.', 'assistant');
+      ? `समझ गया — “${text.slice(0, 90)}” आपके project brief में जोड़ दिया है। मैं आपके काम से मिलते-जुलते freelancers ढूँढ रहा हूँ। Audience, जरूरी deliverables या deadline भी बताना चाहेंगे?`
+      : `That sounds like a great project. I’ve added “${text.slice(0, 90)}” to your brief. I’m looking for freelancers whose profiles fit. Who is it for, and do you have a deadline or must-have deliverables?`, 'assistant');
+    if (recommendations) {
+      recommendations.replaceChildren();
+      if (matches.length) {
+        const heading = document.createElement('b');
+        heading.className = 'guide-recommendations-title';
+        heading.textContent = hindi ? 'आपके काम के लिए संभावित मेल' : 'Freelancers who may fit';
+        recommendations.append(heading);
+        matches.forEach(({ person }) => {
+          const link = document.createElement('a');
+          link.href = `/marketplace?search=${encodeURIComponent(person.focus || person.name || '')}`;
+          link.className = 'guide-recommendation';
+          const identity = document.createElement('span');
+          const name = document.createElement('b');
+          name.textContent = person.name || 'Independent freelancer';
+          const focus = document.createElement('small');
+          focus.textContent = person.focus || person.studio || 'Independent freelancer';
+          identity.append(name, focus);
+          const arrow = document.createElement('span');
+          arrow.textContent = '↗';
+          link.append(identity, arrow);
+          recommendations.append(link);
+        });
+      } else {
+        const note = document.createElement('small');
+        note.className = 'guide-recommendations-empty';
+        note.textContent = hindi
+          ? (publicFreelancerProfiles.length ? 'अभी सटीक मेल नहीं मिला। पूरी directory देखें या अपने काम के बारे में थोड़ा और बताएं।' : 'Freelancer directory अभी लोड हो रही है। कुछ देर बाद Browse freelancers देखें।')
+          : (publicFreelancerProfiles.length ? 'No close profile match yet. Tell me a little more or browse the full directory.' : 'The freelancer directory is still loading. You can also browse all profiles.');
+        recommendations.append(note);
+      }
+    }
     input.value = '';
     mapButton.disabled = false;
     mapOutput.hidden = true;
@@ -672,6 +718,7 @@ function setupProjectGuide() {
     input.value = '';
     mapButton.disabled = true;
     mapOutput.hidden = true;
+    recommendations?.replaceChildren();
   });
 }
 
@@ -1341,6 +1388,11 @@ function renderCustomerMarketplaceLaunch() {
       noMatch.hidden = visible > 0;
     };
     search.addEventListener('input', updateSearch);
+    const initialSearch = new URLSearchParams(window.location.search).get('search');
+    if (initialSearch) {
+      search.value = initialSearch;
+      updateSearch();
+    }
     count.textContent = people.length + ' ' + (people.length === 1 ? 'PROFILE' : 'PROFILES');
     empty.hidden = people.length > 0;
     searchBar.hidden = people.length === 0;
