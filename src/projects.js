@@ -115,7 +115,7 @@ export async function renderProjectsPage(root) {
         const whatsappText = `Hi ${freelancer?.name || 'there'}, I saw your proposal for “${project.title}” on Vibora and would like to discuss the project.\nYour Vibora profile: ${VIBORA_PUBLIC_ORIGIN}${profileHref}`;
         const whatsappHref = freelancer?.whatsappNumber ? `https://wa.me/${encodeURIComponent(freelancer.whatsappNumber)}?text=${encodeURIComponent(whatsappText)}` : '';
         const contactLink = whatsappHref
-          ? `<a href="${whatsappHref}" target="_blank" rel="noopener noreferrer">Message freelancer on WhatsApp ↗</a>`
+          ? `<a href="${whatsappHref}" target="_blank" rel="noopener noreferrer">Message freelancer · Share profile on WhatsApp ↗</a>`
           : '<span>WhatsApp not shared · open their profile to contact in Vibora</span>';
         return `<article class="project-proposal"><div><strong>${escape(freelancer?.name || `Freelancer ${proposal.freelancer_id.slice(0, 8)}`)}</strong><small>${escape(freelancer?.focus || 'Vibora freelancer')}</small><p>${escape(proposal.cover_note)}</p><div class="project-proposal-links"><a href="${profileHref}">View full Vibora profile ↗</a>${contactLink}</div></div><div class="proposal-offer"><b>${escape(money(proposal.proposed_amount, proposal.currency))}</b><small>${proposal.delivery_days} days</small><span class="proposal-state">${escape(proposal.status)}</span>${proposal.status === 'submitted' && project.status === 'open' ? `<button type="button" data-accept-proposal="${escape(proposal.id)}">Choose freelancer</button>` : ''}</div></article>`;
       }).join('') : '<p class="project-subtle">Proposals will appear here when freelancers apply.</p>'}</div>` : '';
