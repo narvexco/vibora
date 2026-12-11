@@ -113,7 +113,7 @@ async function renderFreelancerLaunchWorkspace() {
     navigateTo('/login?role=freelancer');
   });
   const openProfileEditor = (profile, user) => {
-    openModal('Shape your public profile', `<form id="freelancer-profile-form" class="freelancer-profile-form"><p class="freelancer-profile-intro">Set the details clients can use to find and understand your work. Your email and private account information stay hidden.</p><label>Display name<input class="modal__input" name="display_name" maxlength="72" required value="${escapeAdminHtml(profile.display_name || user.user_metadata?.display_name || '')}"></label><label>Studio name<input class="modal__input" name="workspace_name" maxlength="80" value="${escapeAdminHtml(profile.workspace_name || user.user_metadata?.workspace_name || '')}"></label><label>Skills clients should find<input class="modal__input" name="primary_skill" maxlength="90" required placeholder="e.g. Brand design, Web development" value="${escapeAdminHtml(user.user_metadata?.primary_skill || '')}"></label><label>Short introduction<textarea class="modal__input" name="public_bio" rows="4" maxlength="280" placeholder="A few lines about the work you do and how you approach it.">${escapeAdminHtml(user.user_metadata?.public_bio || '')}</textarea><small>Up to 280 characters</small></label><div class="freelancer-profile-feedback" aria-live="polite" hidden></div><button type="submit" class="button button--primary">Save profile ${icon('arrow',14)}</button></form>`, true);
+    openModal('Shape your public profile', `<form id="freelancer-profile-form" class="freelancer-profile-form"><p class="freelancer-profile-intro">Set the details clients can use to find and understand your work. Your email and private account information stay hidden.</p><label>Display name<input class="modal__input" name="display_name" maxlength="72" required value="${escapeAdminHtml(profile.display_name || user.user_metadata?.display_name || '')}"></label><label>Studio name<input class="modal__input" name="workspace_name" maxlength="80" value="${escapeAdminHtml(profile.workspace_name || user.user_metadata?.workspace_name || '')}"></label><label>Skills clients should find<input class="modal__input" name="primary_skill" maxlength="90" required placeholder="e.g. Brand design, Web development" value="${escapeAdminHtml(user.user_metadata?.primary_skill || '')}"></label><label>Short introduction<textarea class="modal__input" name="public_bio" rows="4" maxlength="280" placeholder="A few lines about the work you do and how you approach it.">${escapeAdminHtml(user.user_metadata?.public_bio || '')}</textarea><small>Up to 280 characters</small></label><label>WhatsApp number <span class="profile-field-hint">Include country code, e.g. 919876543210</span><input class="modal__input" name="whatsapp_number" type="tel" inputmode="tel" maxlength="24" placeholder="Optional" value="${escapeAdminHtml(user.user_metadata?.whatsapp_number || '')}"></label><label class="profile-whatsapp-consent"><input name="whatsapp_public" type="checkbox" ${user.user_metadata?.whatsapp_public === true ? 'checked' : ''}><span>Let signed-in clients see this number and contact me on WhatsApp</span></label><p class="profile-field-hint">Only verified client accounts can receive it. Add a number you control; publishing it is your choice.</p><div class="freelancer-profile-feedback" aria-live="polite" hidden></div><button type="submit" class="button button--primary">Save profile ${icon('arrow',14)}</button></form>`, true);
     const form = modalLayer.querySelector('#freelancer-profile-form');
     form?.addEventListener('submit', async (event) => {
       event.preventDefault();
@@ -123,13 +123,20 @@ async function renderFreelancerLaunchWorkspace() {
         workspace_name: String(values.workspace_name || '').trim().slice(0, 80),
         primary_skill: String(values.primary_skill || '').trim().slice(0, 90),
         public_bio: String(values.public_bio || '').trim().slice(0, 280),
+        whatsapp_number: String(values.whatsapp_number || '').replace(/\D/g, '').slice(0, 15),
+        whatsapp_public: values.whatsapp_public === 'on',
       };
       const feedback = form.querySelector('.freelancer-profile-feedback');
       const submit = form.querySelector('[type="submit"]');
+      if (nextProfile.whatsapp_public && !/^\d{8,15}$/.test(nextProfile.whatsapp_number)) {
+        feedback.hidden = false;
+        feedback.textContent = 'Add a valid WhatsApp number with country code, or turn off WhatsApp contact.';
+        return;
+      }
       submit.disabled = true;
       submit.textContent = 'Saving securely…';
       try {
-        const { error: authError } = await supabase.auth.updateUser({ data: { primary_skill: nextProfile.primary_skill, public_bio: nextProfile.public_bio } });
+        const { error: authError } = await supabase.auth.updateUser({ data: { primary_skill: nextProfile.primary_skill, public_bio: nextProfile.public_bio, whatsapp_number: nextProfile.whatsapp_number, whatsapp_public: nextProfile.whatsapp_public } });
         if (authError) throw authError;
         const { error: profileError } = await supabase.from('profiles').update({ display_name: nextProfile.display_name, workspace_name: nextProfile.workspace_name }).eq('id', user.id);
         if (profileError) throw profileError;
@@ -1432,14 +1439,17 @@ function renderCustomerMarketplaceLaunch() {
       const person = people[index];
       const profilePath = '/marketplace?profile=' + encodeURIComponent(person.id);
       const profileUrl = VIBORA_PRODUCTION_ORIGIN + profilePath;
-      const whatsappText = `Vibora freelancer: ${person.name} · ${person.focus}\nView their approved profile: ${profileUrl}`;
-      const whatsappHref = 'https://wa.me/?text=' + encodeURIComponent(whatsappText);
+      const whatsappText = `Hi ${person.name}, I found your profile on Vibora and would like to discuss a project.\n${profileUrl}`;
+      const whatsappHref = person.whatsappNumber ? 'https://wa.me/' + encodeURIComponent(person.whatsappNumber) + '?text=' + encodeURIComponent(whatsappText) : '';
       window.history.replaceState(null, '', profilePath);
       const showcase = Array.isArray(person.work) && person.work.length
         ? '<section class="public-profile-work"><span class="public-kicker">SELECTED WORK</span>' + person.work.map((item) => '<article><b>' + escapeAdminHtml(item.title) + '</b><p>' + escapeAdminHtml(item.description || 'Project details available on request.') + '</p><small>' + escapeAdminHtml(item.status) + '</small></article>').join('') + '</section>'
         : '<p class="public-profile-no-work">Selected projects will appear here when this freelancer adds them to their portfolio.</p>';
       const reviewBadge = Number(person.reviewCount) > 0 ? '★ ' + Number(person.rating).toFixed(1) + ' · ' + Number(person.reviewCount) + ' project reviews' : 'NEW TO VIBORA · NO REVIEWS YET';
-      openModal(person.name || 'Freelancer profile', '<div class="public-profile-modal"><span class="talent-avatar talent-avatar--rose">' + escapeAdminHtml(person.initials || 'F') + '</span><p class="public-profile-modal__studio">' + escapeAdminHtml(person.studio || 'Independent studio') + '</p><h3>' + escapeAdminHtml(person.focus || 'Independent freelancer') + '</h3><p>' + escapeAdminHtml(person.about || 'A new independent profile, ready to be discovered.') + '</p><span class="profile-data-state">APPROVED FOR DISCOVERY · ' + escapeAdminHtml(reviewBadge) + '</span>' + showcase + '<div class="public-profile-actions"><a class="public-button public-button--small" href="/projects">Start a project ↗</a><a class="public-profile-share" href="' + whatsappHref + '" target="_blank" rel="noopener noreferrer">Share profile on WhatsApp ↗</a></div></div>', true);
+      const contactAction = whatsappHref
+        ? '<a class="public-profile-share" href="' + whatsappHref + '" target="_blank" rel="noopener noreferrer">Message on WhatsApp ↗</a>'
+        : '<span class="public-profile-contact-note">WhatsApp is not shared on this profile. A project chat opens in Vibora after a freelancer is selected.</span>';
+      openModal(person.name || 'Freelancer profile', '<div class="public-profile-modal"><span class="talent-avatar talent-avatar--rose">' + escapeAdminHtml(person.initials || 'F') + '</span><p class="public-profile-modal__studio">' + escapeAdminHtml(person.studio || 'Independent studio') + '</p><h3>' + escapeAdminHtml(person.focus || 'Independent freelancer') + '</h3><p>' + escapeAdminHtml(person.about || 'A new independent profile, ready to be discovered.') + '</p><span class="profile-data-state">APPROVED FOR DISCOVERY · ' + escapeAdminHtml(reviewBadge) + '</span>' + showcase + '<div class="public-profile-actions"><a class="public-button public-button--small" href="/projects">Start a project ↗</a>' + contactAction + '</div></div>', true);
     }));
     const updateSearch = () => {
       const term = search.value.trim().toLowerCase();
@@ -1472,7 +1482,16 @@ function renderCustomerMarketplaceLaunch() {
     error.hidden = true;
     count.textContent = 'LOADING';
     try {
-      const response = await fetch('/api/freelancers', { headers: { Accept: 'application/json' }, cache: 'no-store' });
+      const headers = { Accept: 'application/json' };
+      if (supabase) {
+        const { data: sessionData } = await supabase.auth.getSession();
+        const user = sessionData.session?.user;
+        if (user) {
+          const profile = await getWorkspaceProfile(user);
+          if (profile?.role === 'client') headers.Authorization = `Bearer ${sessionData.session.access_token}`;
+        }
+      }
+      const response = await fetch('/api/freelancers', { headers, cache: 'no-store' });
       const result = await response.json().catch(() => ({}));
       if (!response.ok || !Array.isArray(result.people)) throw new Error('Directory unavailable');
       renderPeople(result.people);

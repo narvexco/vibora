@@ -37,7 +37,15 @@ export async function renderProjectsPage(root) {
   }
   const isClient = profile.role === 'client';
   const accountActive = isClient || user.app_metadata?.vibora_account_status === 'Active';
-  root.innerHTML = `<main class="projects-shell"><header class="projects-topbar"><a class="projects-brand" href="/">vibora<span>.</span></a><nav aria-label="Workspace"><a href="/marketplace">Discover talent</a><a class="is-current" href="/projects">${isClient ? 'My projects' : 'Find projects'}</a><a href="/ai-tools">Assistant</a><a href="/activity">Activity & trust</a>${isClient ? '' : '<a href="/app">My studio</a>'}</nav><div class="projects-account"><button type="button" data-project-theme aria-label="Switch color theme">◐</button><span>${escape(profile.display_name || user.email?.split('@')[0] || 'Vibora member')}</span><button type="button" data-project-signout>Sign out</button></div></header><section class="projects-hero"><div><span class="projects-eyebrow">${isClient ? 'CLIENT WORKSPACE' : 'INDEPENDENT WORK'}</span><h1>${isClient ? 'Bring your next idea\nto life.' : 'Find work that\nfits your craft.'}</h1><p>${isClient ? 'Post a clear brief, review proposals, and choose the person who feels right for the work.' : 'Browse real project briefs and send a thoughtful proposal to clients.'}</p></div><div class="projects-count-card"><span>${isClient ? 'YOUR PROJECTS' : 'OPEN OPPORTUNITIES'}</span><b data-project-count>—</b><small>${isClient ? 'A clearer start for good work' : 'A good fit starts with a good brief'}</small></div></section><div class="projects-notice" data-project-notice hidden role="status"></div>${!accountActive ? '<div class="projects-review-notice"><b>Your freelancer profile is in review.</b><span>You can explore the marketplace, but project applications unlock after admin approval.</span><a href="/app">Complete your profile ↗</a></div>' : ''}<section class="projects-content"><div class="projects-section-head"><div><span class="projects-eyebrow">${isClient ? 'YOUR WORK, IN ONE PLACE' : 'PROJECT BOARD'}</span><h2>${isClient ? 'Project room' : 'Open projects'}</h2></div>${isClient ? '<button class="projects-primary" type="button" data-new-project>Post a project <span>＋</span></button>' : '<div class="project-filters"><label class="projects-search"><span aria-hidden="true">⌕</span><input data-project-search type="search" placeholder="Search projects" aria-label="Search projects"></label><select data-project-category aria-label="Filter by project category"><option value="">All categories</option><option>Design</option><option>Development</option><option>Writing</option><option>Marketing</option><option>Video</option><option>Other</option></select></div>'}</div>${isClient ? '<form class="project-create-form" data-project-create hidden><div class="project-form-heading"><b>Start with the essentials</b><button type="button" data-cancel-project aria-label="Close form">×</button></div><label>Project title<input name="title" maxlength="120" required placeholder="e.g. A new identity for a neighborhood café"></label><label>What do you need?<textarea name="description" rows="4" maxlength="5000" required minlength="30" placeholder="Describe the outcome, audience, and what a good result looks like…"></textarea></label><div class="project-form-grid"><label>Category<select name="category" required><option>Design</option><option>Development</option><option>Writing</option><option>Marketing</option><option>Video</option><option>Other</option></select></label><label>Currency<select name="currency"><option value="INR">INR · ₹</option><option value="USD">USD · $</option><option value="EUR">EUR · €</option><option value="GBP">GBP · £</option></select></label><label>Budget from<input name="budget_min" type="number" min="0" step="1" required placeholder="15000"></label><label>Budget up to<input name="budget_max" type="number" min="1" step="1" required placeholder="50000"></label><label class="project-deadline">Target date <span>optional</span><input name="deadline" type="date"></label></div><div class="project-form-foot"><small>Approved freelancers can review this brief and send a proposal.</small><button class="projects-primary" type="submit">Publish brief <span>↗</span></button></div></form>' : ''}<div class="projects-list" data-project-list aria-live="polite"><div class="projects-loading"><i></i><p>Loading projects…</p></div></div></section><footer class="projects-footer"><span>VIBORA · INDEPENDENT WORK, HELD WITH CARE</span><a href="/marketplace">Browse freelancer profiles ↗</a></footer></main>`;
+  root.innerHTML = `<main class="projects-shell"><header class="projects-topbar"><a class="projects-brand" href="/">vibora<span>.</span></a><nav aria-label="Workspace"><a href="/marketplace">Discover talent</a><a class="is-current" href="/projects">${isClient ? 'My projects' : 'Find projects'}</a><a href="/ai-tools">Assistant</a><a href="/activity">Activity & trust</a>${isClient ? '' : '<a href="/app">My studio</a>'}</nav><div class="projects-account"><button type="button" data-project-theme aria-label="Switch color theme">◐</button><span>${escape(profile.display_name || user.email?.split('@')[0] || 'Vibora member')}</span><button type="button" data-project-signout>Sign out</button></div></header><section class="projects-hero"><div><span class="projects-eyebrow">${isClient ? 'CLIENT WORKSPACE' : 'INDEPENDENT WORK'}</span><h1>${isClient ? 'Bring your next idea\nto life.' : 'Find work that\nfits your craft.'}</h1><p>${isClient ? 'Describe the problem, review freelancer proposals, then message your preferred person directly.' : 'Browse real project briefs, see what clients need, and send a thoughtful proposal.'}</p></div><div class="projects-count-card"><span>${isClient ? 'YOUR PROJECTS' : 'OPEN OPPORTUNITIES'}</span><b data-project-count>—</b><small>${isClient ? 'A clearer start for good work' : 'A good fit starts with a good brief'}</small></div></section><div class="projects-notice" data-project-notice hidden role="status"></div>${!accountActive ? '<div class="projects-review-notice"><b>Your freelancer profile is in review.</b><span>You can explore the marketplace, but project applications unlock after admin approval.</span><a href="/app">Complete your profile ↗</a></div>' : ''}<section class="projects-content"><div class="projects-section-head"><div><span class="projects-eyebrow">${isClient ? 'YOUR WORK, IN ONE PLACE' : 'PROJECT BOARD'}</span><h2>${isClient ? 'Project room' : 'Open projects'}</h2></div>${isClient ? '<button class="projects-primary" type="button" data-new-project>Post a project <span>＋</span></button><a class="projects-empty-secondary" href="/marketplace">Find a freelancer ↗</a>' : '<div class="project-filters"><label class="projects-search"><span aria-hidden="true">⌕</span><input data-project-search type="search" placeholder="Search projects" aria-label="Search projects"></label><select data-project-category aria-label="Filter by project category"><option value="">All categories</option><option>Design</option><option>Development</option><option>Writing</option><option>Marketing</option><option>Video</option><option>Other</option></select></div>'}</div>${isClient ? '<form class="project-create-form" data-project-create hidden><div class="project-form-heading"><b>Describe the problem you need solved</b><button type="button" data-cancel-project aria-label="Close form">×</button></div><label>What should we call this project?<input name="title" maxlength="120" required placeholder="e.g. A website that helps customers book appointments"></label><label>What problem are you trying to solve?<textarea name="description" rows="4" maxlength="5000" required minlength="30" placeholder="Explain what is difficult today, who it affects, what outcome you want, and any requirements or constraints…"></textarea></label><label>WhatsApp number <span class="profile-field-hint">Include country code, e.g. 919876543210</span><input name="whatsapp_number" type="tel" inputmode="tel" maxlength="24" placeholder="Optional"></label><label class="profile-whatsapp-consent"><input name="whatsapp_public" type="checkbox"><span>Let approved freelancers viewing this brief contact me on WhatsApp</span></label><p class="profile-field-hint">Only approved freelancers can access your number. Share a number you control; this is optional.</p><div class="project-form-grid"><label>Category<select name="category" required><option>Design</option><option>Development</option><option>Writing</option><option>Marketing</option><option>Video</option><option>Other</option></select></label><label>Currency<select name="currency"><option value="INR">INR · ₹</option><option value="USD">USD · $</option><option value="EUR">EUR · €</option><option value="GBP">GBP · £</option></select></label><label>Budget from<input name="budget_min" type="number" min="0" step="1" required placeholder="15000"></label><label>Budget up to<input name="budget_max" type="number" min="1" step="1" required placeholder="50000"></label><label class="project-deadline">Target date <span>optional</span><input name="deadline" type="date"></label></div><div class="project-form-foot"><small>Approved freelancers can review your problem and apply with their approach.</small><button class="projects-primary" type="submit">Publish brief <span>↗</span></button></div></form>' : ''}<div class="projects-list" data-project-list aria-live="polite"><div class="projects-loading"><i></i><p>Loading projects…</p></div></div></section><footer class="projects-footer"><span>VIBORA · INDEPENDENT WORK, HELD WITH CARE</span><a href="/marketplace">Browse freelancer profiles ↗</a></footer></main>`;
+  if (isClient) root.querySelector('.projects-content')?.insertAdjacentHTML('afterbegin', `<form class="project-contact-settings" data-client-contact-settings><details><summary>WhatsApp contact preferences</summary><p>When enabled, approved freelancers who can view your open brief can see this number and message you directly.</p><label>WhatsApp number with country code<input name="whatsapp_number" type="tel" inputmode="tel" maxlength="24" placeholder="e.g. 919876543210" value="${escape(user.user_metadata?.whatsapp_number || '')}"></label><label class="profile-whatsapp-consent"><input name="whatsapp_public" type="checkbox" ${user.user_metadata?.whatsapp_public === true ? 'checked' : ''}><span>Allow approved freelancers to contact me about my projects</span></label><button class="projects-empty-secondary" type="submit">Save contact preferences</button></details></form>`);
+  if (isClient) {
+    const phoneInput = root.querySelector('[data-project-create] [name="whatsapp_number"]');
+    const consentInput = root.querySelector('[data-project-create] [name="whatsapp_public"]');
+    if (phoneInput) phoneInput.value = user.user_metadata?.whatsapp_number || '';
+    if (consentInput) consentInput.checked = user.user_metadata?.whatsapp_public === true;
+  }
+  if (!isClient && accountActive) root.querySelector('.projects-section-head')?.insertAdjacentHTML('beforeend', '<button class="projects-empty-secondary" type="button" data-refresh-projects>Refresh new briefs ↻</button>');
 
   const list = root.querySelector('[data-project-list]');
   const notice = root.querySelector('[data-project-notice]');
@@ -52,6 +60,7 @@ export async function renderProjectsPage(root) {
     document.documentElement.dataset.theme = theme;
     try { localStorage.setItem('vibora:theme', theme); } catch { /* Keep the selected theme for this page. */ }
   });
+  root.querySelector('[data-refresh-projects]')?.addEventListener('click', () => void loadProjects());
   const backendHint = (error) => ['42P01', 'PGRST205', 'PGRST204'].includes(error?.code)
     ? 'Run supabase/marketplace.sql in your Supabase SQL Editor, then reload this page.'
     : error?.message || 'Please try again.';
@@ -85,7 +94,8 @@ export async function renderProjectsPage(root) {
       if (proposalError) setNotice(`Projects loaded, but proposals could not be loaded: ${backendHint(proposalError)}`, true);
       proposalRows = data || [];
       try {
-        const response = await fetch('/api/freelancers', { headers: { Accept: 'application/json' }, cache: 'no-store' });
+        const { data: authData } = await supabase.auth.getSession();
+        const response = await fetch('/api/freelancers', { headers: { Accept: 'application/json', Authorization: `Bearer ${authData.session?.access_token || ''}` }, cache: 'no-store' });
         const result = await response.json();
         if (response.ok && Array.isArray(result.people)) publicFreelancers = result.people;
       } catch { /* Proposal IDs remain available if the directory is temporarily offline. */ }
@@ -102,11 +112,14 @@ export async function renderProjectsPage(root) {
       const clientApplications = isClient ? `<div class="project-proposals"><b>Proposals <span>${projectProposals.length}</span></b>${projectProposals.length ? projectProposals.map((proposal) => {
         const freelancer = matchedFreelancer(proposal.freelancer_id);
         const profileHref = `/marketplace?profile=${encodeURIComponent(proposal.freelancer_id)}`;
-        const whatsappText = `Freelancer for ${project.title}: ${freelancer?.name || 'Vibora freelancer'} · ${freelancer?.focus || 'Independent freelancer'}\nView their Vibora profile: ${VIBORA_PUBLIC_ORIGIN}${profileHref}`;
-        const whatsappHref = `https://wa.me/?text=${encodeURIComponent(whatsappText)}`;
-        return `<article class="project-proposal"><div><strong>${escape(freelancer?.name || `Freelancer ${proposal.freelancer_id.slice(0, 8)}`)}</strong><small>${escape(freelancer?.focus || 'Vibora freelancer')}</small><p>${escape(proposal.cover_note)}</p><div class="project-proposal-links"><a href="${profileHref}">View full Vibora profile ↗</a><a href="${whatsappHref}" target="_blank" rel="noopener noreferrer">Share profile on WhatsApp ↗</a></div></div><div class="proposal-offer"><b>${escape(money(proposal.proposed_amount, proposal.currency))}</b><small>${proposal.delivery_days} days</small><span class="proposal-state">${escape(proposal.status)}</span>${proposal.status === 'submitted' && project.status === 'open' ? `<button type="button" data-accept-proposal="${escape(proposal.id)}">Choose freelancer</button>` : ''}</div></article>`;
+        const whatsappText = `Hi ${freelancer?.name || 'there'}, I saw your proposal for “${project.title}” on Vibora and would like to discuss the project.\nYour Vibora profile: ${VIBORA_PUBLIC_ORIGIN}${profileHref}`;
+        const whatsappHref = freelancer?.whatsappNumber ? `https://wa.me/${encodeURIComponent(freelancer.whatsappNumber)}?text=${encodeURIComponent(whatsappText)}` : '';
+        const contactLink = whatsappHref
+          ? `<a href="${whatsappHref}" target="_blank" rel="noopener noreferrer">Message freelancer on WhatsApp ↗</a>`
+          : '<span>WhatsApp not shared · open their profile to contact in Vibora</span>';
+        return `<article class="project-proposal"><div><strong>${escape(freelancer?.name || `Freelancer ${proposal.freelancer_id.slice(0, 8)}`)}</strong><small>${escape(freelancer?.focus || 'Vibora freelancer')}</small><p>${escape(proposal.cover_note)}</p><div class="project-proposal-links"><a href="${profileHref}">View full Vibora profile ↗</a>${contactLink}</div></div><div class="proposal-offer"><b>${escape(money(proposal.proposed_amount, proposal.currency))}</b><small>${proposal.delivery_days} days</small><span class="proposal-state">${escape(proposal.status)}</span>${proposal.status === 'submitted' && project.status === 'open' ? `<button type="button" data-accept-proposal="${escape(proposal.id)}">Choose freelancer</button>` : ''}</div></article>`;
       }).join('') : '<p class="project-subtle">Proposals will appear here when freelancers apply.</p>'}</div>` : '';
-      const freelancerApply = !isClient ? `<p class="project-proposal-count">${projectProposals.length ? `Your proposal · ${escape(projectProposals[0].status)}` : 'Interested in the work?'}</p>${projectProposals.length ? '' : accountActive ? `<details class="proposal-compose"><summary>Send a proposal ↗</summary><form data-proposal-form="${escape(project.id)}"><label>Your note<textarea name="cover_note" minlength="30" maxlength="3000" required placeholder="Tell the client how you would approach this work…"></textarea></label><div><label>Your price<input type="number" min="1" step="1" name="proposed_amount" required></label><label>Days to deliver<input type="number" min="1" max="3650" name="delivery_days" required></label></div><button type="submit" class="projects-primary">Submit proposal ↗</button></form></details>` : ''}` : '';
+      const freelancerApply = !isClient ? `<p class="project-proposal-count">${projectProposals.length ? `Your proposal · ${escape(projectProposals[0].status)}` : 'Interested in the work?'}</p>${accountActive ? `<button type="button" class="projects-empty-secondary project-contact-client" data-contact-client="${escape(project.id)}">Contact client on WhatsApp ↗</button>` : ''}${projectProposals.length ? '' : accountActive ? `<details class="proposal-compose"><summary>Send a proposal ↗</summary><form data-proposal-form="${escape(project.id)}"><label>Your note<textarea name="cover_note" minlength="30" maxlength="3000" required placeholder="Tell the client how you would approach this work…"></textarea></label><div><label>Your price<input type="number" min="1" step="1" name="proposed_amount" required></label><label>Days to deliver<input type="number" min="1" max="3650" name="delivery_days" required></label></div><button type="submit" class="projects-primary">Submit proposal ↗</button></form></details>` : ''}` : '';
       const selectedProposal = projectProposals.find((proposal) => proposal.status === 'accepted');
       const canChat = (isClient && project.status === 'in_progress') || (!isClient && selectedProposal);
       const projectChat = canChat ? `<details class="project-chat" data-project-chat="${escape(project.id)}"><summary>Open project conversation <span>Live for both project members</span></summary><button type="button" class="project-chat-older" data-chat-older hidden>Load earlier messages</button><div class="project-chat-messages" data-chat-messages aria-live="polite"><p class="project-chat-empty">Say hello and align on the first step.</p></div><form class="project-chat-form" data-chat-form="${escape(project.id)}"><label class="sr-only" for="project-message-${escape(project.id)}">Write a message</label><textarea id="project-message-${escape(project.id)}" name="body" rows="2" maxlength="3000" placeholder="Write a message…" required></textarea><button type="submit" aria-label="Send message">↗</button></form></details>` : '';
@@ -210,6 +223,34 @@ export async function renderProjectsPage(root) {
       button.disabled = false;
       textarea?.focus();
     }));
+    root.querySelectorAll('[data-contact-client]').forEach((button) => button.addEventListener('click', async () => {
+      const popup = window.open('about:blank', '_blank');
+      if (popup) popup.opener = null;
+      button.disabled = true;
+      try {
+        const { data: authData } = await supabase.auth.getSession();
+        const response = await fetch(`/api/project-contact?projectId=${encodeURIComponent(button.dataset.contactClient)}`, {
+          headers: { Authorization: `Bearer ${authData.session?.access_token || ''}`, Accept: 'application/json' },
+          cache: 'no-store',
+        });
+        const result = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error(result.error || 'Client contact is unavailable.');
+        if (!result.contactAvailable) {
+          popup?.close();
+          setNotice('This client has not shared a WhatsApp number. You can still send a proposal through Vibora.');
+          return;
+        }
+        const message = `Hi ${result.clientName}, I saw your project “${result.projectTitle}” on Vibora. I’m interested and would be happy to discuss how I can help.`;
+        const href = `https://wa.me/${encodeURIComponent(result.whatsappNumber)}?text=${encodeURIComponent(message)}`;
+        if (popup) popup.location.href = href;
+        else window.location.assign(href);
+      } catch (error) {
+        popup?.close();
+        setNotice(error.message || 'Client contact is unavailable.', true);
+      } finally {
+        button.disabled = false;
+      }
+    }));
     root.querySelectorAll('[data-proposal-form]').forEach((form) => form.addEventListener('submit', async (event) => {
       event.preventDefault();
       const fields = Object.fromEntries(new FormData(form));
@@ -234,6 +275,20 @@ export async function renderProjectsPage(root) {
   }
 
   const createForm = root.querySelector('[data-project-create]');
+  root.querySelector('[data-client-contact-settings]')?.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const fields = Object.fromEntries(new FormData(form));
+    const enabled = fields.whatsapp_public === 'on';
+    const phone = String(fields.whatsapp_number || '').replace(/\D/g, '').slice(0, 15);
+    if (enabled && !/^\d{8,15}$/.test(phone)) { setNotice('Add your WhatsApp number with country code, or turn contact off.', true); return; }
+    const button = form.querySelector('[type="submit"]');
+    button.disabled = true;
+    const { error: saveError } = await supabase.auth.updateUser({ data: { whatsapp_number: phone, whatsapp_public: enabled } });
+    if (saveError) setNotice(saveError.message || 'Contact preferences could not be saved.', true);
+    else { user.user_metadata = { ...user.user_metadata, whatsapp_number: phone, whatsapp_public: enabled }; setNotice(enabled ? 'Approved freelancers can now contact you about your open briefs on WhatsApp.' : 'WhatsApp contact is turned off. Freelancers can still send proposals in Vibora.'); }
+    button.disabled = false;
+  });
   root.querySelector('[data-new-project]')?.addEventListener('click', () => { createForm.hidden = !createForm.hidden; });
   root.querySelector('[data-cancel-project]')?.addEventListener('click', () => { createForm.hidden = true; });
   createForm?.addEventListener('submit', async (event) => {
@@ -241,8 +296,16 @@ export async function renderProjectsPage(root) {
     const fields = Object.fromEntries(new FormData(createForm));
     const draft = validateProjectDraft(fields);
     if (draft.error) { setNotice(draft.error, true); return; }
+    const shareWhatsapp = fields.whatsapp_public === 'on';
+    const whatsappNumber = String(fields.whatsapp_number || '').replace(/\D/g, '').slice(0, 15);
+    if (shareWhatsapp && !/^\d{8,15}$/.test(whatsappNumber)) {
+      setNotice('Add a valid WhatsApp number with country code, or turn off WhatsApp contact.', true);
+      return;
+    }
     const submit = createForm.querySelector('[type="submit"]');
     submit.disabled = true;
+    const { error: contactError } = await supabase.auth.updateUser({ data: { whatsapp_number: whatsappNumber, whatsapp_public: shareWhatsapp } });
+    if (contactError) { setNotice(contactError.message || 'WhatsApp contact preference could not be saved.', true); submit.disabled = false; return; }
     const { error } = await supabase.from('projects').insert({ client_id: user.id, ...draft.value });
     if (error) { setNotice(backendHint(error), true); submit.disabled = false; return; }
     createForm.reset();

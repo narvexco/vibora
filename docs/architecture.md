@@ -25,6 +25,8 @@ The initial Phase 1 implementation keeps this deployment working and adds typed-
 - Clients can read and edit only their own project records and can read proposals belonging to those projects.
 - Freelancers can read only their own proposals, open briefs, and a project they were selected for.
 - Profile preview and directory responses include only approved public profile fields. Email and private account data are excluded.
+- WhatsApp is opt-in for both sides. `/api/freelancers` returns a freelancer's number only to confirmed client accounts. `/api/project-contact` returns a client's number only to a confirmed, approved freelancer viewing that client's open or in-progress brief. Neither endpoint includes email or other private profile data.
+- Freelancers can opt in to share a WhatsApp number. `/api/freelancers` returns that number only to confirmed client accounts with a valid bearer session; anonymous visitors and other roles never receive it. A client starts the WhatsApp conversation themselves from a profile or proposal.
 
 ## Phase 1 data model
 
@@ -47,7 +49,7 @@ The `/api/ai` handler validates a strict action-specific input shape. Visitors c
 
 `/activity` uses the current member's bearer session and RLS for notifications, completed-project reviews, and project reports. Database triggers notify project members when a proposal arrives or changes state, a chat message is sent, or the client completes a project. A project completion RPC verifies client ownership and current status. The master-only `/api/admin-reports` endpoint is the only path that lists report details or changes their status. A public ratings RPC returns only per-freelancer average and count; it does not expose reviewer identity or comment text.
 
-The AI adapter uses an OpenAI-compatible HTTPS endpoint configured with server-only `AI_API_KEY`, `AI_BASE_URL`, and `AI_MODEL`. It uses a fixed system instruction, bounded prompt/output sizes, a short timeout, and structured JSON output. On missing configuration or provider failure, it returns a visibly labeled local fallback. The INR estimate is an approximate planning range, never a quote. The current per-instance request buckets are best-effort only: serverless instances do not share durable counters, so production-wide usage quotas still require a shared rate-limit store. `/api/payments/*` and a payment ledger remain future work.
+The AI adapter uses an OpenAI-compatible HTTPS endpoint configured with server-only `AI_API_KEY`, `AI_BASE_URL`, and `AI_MODEL`. It uses a fixed system instruction, bounded prompt/output sizes, a short timeout, and structured JSON output. On missing configuration or provider failure, it returns a visibly labeled local fallback. The INR estimate is an approximate planning range, never a quote. The current per-instance request buckets are best-effort only: serverless instances do not share durable counters, so production-wide usage quotas still require a shared rate-limit store. Automatic WhatsApp delivery remains future work and requires a WhatsApp Business provider, credentials, any required approved templates, and recipient opt-in. `/api/payments/*` and a payment ledger remain future work.
 
 ## Current implementation versus roadmap
 
@@ -60,6 +62,8 @@ The AI adapter uses an OpenAI-compatible HTTPS endpoint configured with server-o
 | Freelancer proposal submission | Added, limited to approved freelancers |
 | Proposal review and selection | Added, atomic database function; does not move money |
 | Project collaboration chat | Added for selected projects; row-level membership checks and Supabase Realtime |
+| Client WhatsApp contact | Freelancer opt-in; confirmed clients can open a prefilled direct WhatsApp message from a profile or proposal. Automatic messages are not sent. |
+| Freelancer-to-client WhatsApp | Client opts in when posting a brief; only approved freelancers can request that client's number for an open or active project. |
 | AI assistant | Public local recommendations and estimates at `/ai-tools`; signed-in model responses when configured; freelancer-only resume, proposal, and skill-gap tools |
 | Payments, payouts, escrow | Not connected; no payment is collected or held |
 | Reviews and project reports | Implemented in `/activity`; report details are available to the master admin under Trust reports |
