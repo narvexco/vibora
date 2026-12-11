@@ -828,7 +828,7 @@ function renderAdminDashboard() {
   const clientPanel = document.createElement('section');
   clientPanel.className = 'admin-panel admin-client-directory';
   clientPanel.id = 'clients';
-  clientPanel.innerHTML = '<div class="admin-panel-head"><div><span class="admin-section-kicker">CLIENT WORKSPACES</span><h2>Clients <span data-admin-client-count>…</span></h2><p>Review client contact details, briefs, and proposal activity.</p></div><label class="admin-search">Search clients <input type="search" data-admin-client-search placeholder="Name, email, phone…"></label></div><div class="admin-client-list" data-admin-client-list><p>Loading client accounts…</p></div><p class="admin-client-policy">Repeated declines are a review signal only, never an automatic fraud finding. Vibora has no payment or email collection service connected.</p>';
+  clientPanel.innerHTML = '<div class="admin-panel-head"><div><span class="admin-section-kicker">CLIENT WORKSPACES</span><h2>Clients <span data-admin-client-count>…</span></h2><p>Review client contact details, briefs, and proposal activity.</p></div><label class="admin-search">Search clients <input type="search" data-admin-client-search placeholder="Name, email, phone…"></label></div><div class="admin-client-list" data-admin-client-list><p>Loading client accounts…</p></div><p class="admin-client-policy">Repeated declines are a human review signal only, never an automatic fraud finding. Payment tests are not live revenue; no payout or email collection is configured.</p>';
   dashboardContent?.querySelector('.admin-overview-grid')?.after(clientPanel);
   const renderAdminClients = () => {
     const list = clientPanel.querySelector('[data-admin-client-list]');
