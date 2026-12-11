@@ -721,6 +721,7 @@ function setupProjectGuide() {
 
 let adminDirectoryStatus = 'idle';
 let adminDirectoryAccounts = [];
+let adminDirectoryClientCount = null;
 let adminDirectoryError = '';
 let adminDirectoryRequest = null;
 let adminRevealObserver = null;
@@ -746,6 +747,7 @@ async function loadAdminFreelancers() {
       const result = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(result.error || 'The live directory is unavailable.');
       adminDirectoryAccounts = Array.isArray(result.accounts) ? result.accounts : [];
+      adminDirectoryClientCount = Number.isInteger(result.clientCount) ? result.clientCount : null;
       adminDirectoryStatus = 'live';
     } catch (error) {
       adminDirectoryError = error?.message || 'The live directory is unavailable.';
@@ -818,6 +820,7 @@ function renderAdminDashboard() {
     live: isLiveDirectory,
     status: adminDirectoryStatus,
     error: adminDirectoryError,
+    clientCount: adminDirectoryClientCount,
   });
   void loadAdminReports();
   if (adminDirectoryStatus === 'idle') void loadAdminFreelancers();
@@ -1090,7 +1093,7 @@ function setupAdminScrollExperience() {
   });
 }
 
-function setupAdminDashboardEnhancements(accounts, { live, status, error }) {
+function setupAdminDashboardEnhancements(accounts, { live, status, error, clientCount }) {
   const page = document.querySelector('.admin-page');
   const content = document.querySelector('.admin-content');
   if (!page || !content) return;
@@ -1152,6 +1155,15 @@ function setupAdminDashboardEnhancements(accounts, { live, status, error }) {
   if (directoryHeading) {
     const badge = directoryHeading.querySelector('span');
     if (badge) badge.textContent = live ? String(displayedAccounts.length) : status === 'loading' || status === 'idle' ? '…' : '0';
+  }
+  const platformPeopleNote = content.querySelector('.admin-page-title p');
+  if (platformPeopleNote && live) {
+    const clientPhrase = clientCount === null ? 'Client count unavailable' : `${clientCount} client ${clientCount === 1 ? 'account' : 'accounts'} are listed separately`;
+    platformPeopleNote.textContent = `${displayedAccounts.length} freelancer ${displayedAccounts.length === 1 ? 'account' : 'accounts'} · ${clientPhrase}.`;
+  }
+  const directoryIntro = content.querySelector('.freelancer-directory .admin-panel-head p');
+  if (directoryIntro && live && clientCount !== null) {
+    directoryIntro.textContent = `Review and manage freelancer access. ${clientCount} client ${clientCount === 1 ? 'account is' : 'accounts are'} counted separately.`;
   }
   const navCount = page.querySelector('.admin-nav a[href="#directory"] b');
   if (navCount) navCount.textContent = live ? String(displayedAccounts.length) : status === 'loading' || status === 'idle' ? '…' : '0';

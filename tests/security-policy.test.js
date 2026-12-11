@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
 import {
   extractBearerToken,
   consumeRequestRateLimit,
@@ -19,6 +20,13 @@ test('server key selection prefers the service_role JWT for Supabase Auth Admin 
   assert.equal(getSupabaseSecretKey({ SUPABASE_SECRET_KEY: 'sb_secret_value' }), 'sb_secret_value');
   assert.equal(getSupabaseSecretKey({ SUPABASE_SERVICE_ROLE_KEY: 'legacy_value' }), 'legacy_value');
   assert.equal(getSupabaseSecretKey({}), '');
+});
+
+test('master freelancer directory reports client accounts separately from freelancer reviews', async () => {
+  const source = await readFile(new URL('../api/admin-freelancers.js', import.meta.url), 'utf8');
+  assert.match(source, /\.eq\('role', 'freelancer'\)/);
+  assert.match(source, /\.eq\('role', 'client'\)/);
+  assert.match(source, /clientCount/);
 });
 
 const owner = { email: 'owner@example.com', app_metadata: { role: 'master_admin' } };

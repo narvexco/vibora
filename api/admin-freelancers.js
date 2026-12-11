@@ -24,7 +24,7 @@ async function getAuthorizedClients(req) {
   if (!url || !publicKey || !serviceKey || !ownerEmail) {
     const missing = [
       ['SUPABASE_URL', url],
-      ['SUPABASE_ANON_KEY', publicKey],
+      ['SUPABASE_ANON_KEY or SUPABASE_PUBLISHABLE_KEY', publicKey],
       ['SUPABASE_SECRET_KEY or SUPABASE_SERVICE_ROLE_KEY', serviceKey],
       ['MASTER_ADMIN_EMAIL', ownerEmail],
     ].filter(([, value]) => !value).map(([name]) => name);
@@ -64,13 +64,15 @@ function safePhoto(value) {
 }
 
 async function listFreelancers(admin) {
-  const { data: profileRows, error: profileError } = await admin
-    .from('profiles')
-    .select('id, role, display_name, workspace_name, created_at')
-    .eq('role', 'freelancer')
-    .order('created_at', { ascending: false })
-    .limit(1000);
+  const [profileResult, clientCountResult] = await Promise.all([
+    admin.from('profiles').select('id, role, display_name, workspace_name, created_at')
+      .eq('role', 'freelancer').order('created_at', { ascending: false }).limit(1000),
+    admin.from('profiles').select('id', { count: 'exact', head: true }).eq('role', 'client'),
+  ]);
+  const { data: profileRows, error: profileError } = profileResult;
+  const { count: clientCount, error: clientCountError } = clientCountResult;
   if (profileError) throw Object.assign(profileError, { viboraStage: 'profiles_query' });
+  if (clientCountError) throw Object.assign(clientCountError, { viboraStage: 'client_count_query' });
 
   const { data: userPage, error: usersError } = await admin.auth.admin.listUsers({ page: 1, perPage: 1000 });
   if (usersError) throw Object.assign(usersError, { viboraStage: 'auth_admin_list_users' });
@@ -163,7 +165,7 @@ async function listFreelancers(admin) {
     }];
   });
 
-  return accounts;
+  return { accounts, clientCount: Number(clientCount) || 0 };
 }
 
 export default async function handler(req, res) {
@@ -198,8 +200,8 @@ export default async function handler(req, res) {
     }
 
     if (req.method === 'GET') {
-      const accounts = await listFreelancers(admin);
-      return json(res, 200, { accounts, source: 'supabase' });
+      const directory = await listFreelancers(admin);
+      return json(res, 200, { ...directory, source: 'supabase' });
     }
 
     const mutation = parseFreelancerMutation(req.body);
