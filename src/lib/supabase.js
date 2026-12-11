@@ -19,7 +19,9 @@ function configureClient(projectUrl, publicKey) {
       autoRefreshToken: true,
       persistSession: true,
       detectSessionInUrl: true,
-      storage: window.sessionStorage,
+      // Share regular client/freelancer sign-in across same-origin tabs. Master-admin
+      // access has a separate tab-scoped gate and explicitly signs out when locked.
+      storage: window.localStorage,
     },
   });
   supabaseConfigured = true;

@@ -3,6 +3,7 @@ import './premium-motion.scss';
 import { renderProjectsPage } from './projects.js';
 import { renderAiToolsPage } from './ai-tools.js';
 import { rankFreelancers } from './marketplace-utils.js';
+import { getPostAuthDestination } from './lib/auth-navigation.js';
 import { checkGoogleOAuthProvider, getWorkspaceProfile, initializeSupabase, recordAuthEvent, supabase, supabaseConfigured } from './lib/supabase.js';
 
 const VIBORA_PRODUCTION_ORIGIN = import.meta.env.VITE_PUBLIC_APP_URL?.trim() || 'https://vibora-psi.vercel.app';
@@ -1556,7 +1557,10 @@ async function startGoogleOAuth(button, feedback, role) {
   button.setAttribute('aria-busy', 'true');
   button.innerHTML = '<span class="google-mark" aria-hidden="true">G</span><span class="auth-spinner" aria-hidden="true"></span> Connecting to Google…';
   try {
-    const redirectTo = authRedirectUrl('/auth/callback', { role });
+    const redirectParams = { role };
+    const requestedNext = new URLSearchParams(getRouteUrl().search).get('next');
+    if (requestedNext === '/ai-tools') redirectParams.next = requestedNext;
+    const redirectTo = authRedirectUrl('/auth/callback', redirectParams);
     await checkGoogleOAuthProvider(redirectTo);
     const { error } = await supabase.auth.signInWithOAuth({
       provider: 'google',
@@ -1641,7 +1645,7 @@ async function completeOAuthCallback() {
     }));
     if (result.role === 'freelancer') sessionStorage.setItem('vibora:freelancerPreviewAuth', '1');
     recordAuthEvent('login_completed', result.role, session.access_token);
-    navigateTo(result.role === 'client' ? '/projects' : '/app', true);
+    navigateTo(getPostAuthDestination(params.get('next'), result.role), true);
   } catch (error) {
     console.error(isEmailConfirmation ? 'Vibora email confirmation callback failed:' : 'Vibora OAuth callback failed:', error);
     await supabase?.auth.signOut({ scope: 'local' });
@@ -1795,7 +1799,7 @@ function setupPublicInteractions() {
               display_name: String(data.get('name') || email.split('@')[0]).trim(),
               workspace_name: String(data.get('workspace') || '').trim(),
             },
-            emailRedirectTo: authRedirectUrl('/auth/callback', { role, flow: 'email-confirmation' }),
+            emailRedirectTo: authRedirectUrl('/auth/callback', { role, flow: 'email-confirmation', ...(new URLSearchParams(getRouteUrl().search).get('next') === '/ai-tools' ? { next: '/ai-tools' } : {}) }),
           },
         });
         if (error) throw error;
@@ -1808,7 +1812,7 @@ function setupPublicInteractions() {
         sessionStorage.setItem('vibora:account', JSON.stringify({ name: profile.display_name, workspace: profile.workspace_name, email, role: profile.role }));
         recordAuthEvent('signup_completed', role, result.session.access_token);
         if (role === 'freelancer') sessionStorage.setItem('vibora:freelancerPreviewAuth', '1');
-        navigateTo(role === 'client' ? '/projects' : '/app');
+        navigateTo(getPostAuthDestination(new URLSearchParams(getRouteUrl().search).get('next'), role));
         return;
       }
 
@@ -1843,7 +1847,7 @@ function setupPublicInteractions() {
       sessionStorage.setItem('vibora:account', JSON.stringify({ name: profile.display_name, workspace: profile.workspace_name, email, role: profile.role }));
       recordAuthEvent('login_completed', role, result.session.access_token);
       if (role === 'freelancer') sessionStorage.setItem('vibora:freelancerPreviewAuth', '1');
-      navigateTo(role === 'client' ? '/projects' : '/app');
+      navigateTo(getPostAuthDestination(new URLSearchParams(getRouteUrl().search).get('next'), role));
     } catch (error) {
       const message = friendlyAuthError(error, form.dataset.mode);
       showFeedback(message, true);

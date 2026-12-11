@@ -4,6 +4,11 @@ import './ai-tools.scss';
 const safeText = (value) => String(value ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const formatRupees = (value) => new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 }).format(Number(value) || 0);
 
+function redirectToSignIn() {
+  window.history.replaceState(null, '', '/login?next=%2Fai-tools');
+  window.dispatchEvent(new PopStateEvent('popstate'));
+}
+
 export async function renderAiToolsPage(root) {
   document.title = 'Project assistant — Vibora';
   if (!supabase) {
@@ -13,14 +18,12 @@ export async function renderAiToolsPage(root) {
   const { data } = await supabase.auth.getSession();
   const user = data.session?.user;
   if (!user) {
-    window.history.replaceState(null, '', '/login');
-    window.dispatchEvent(new PopStateEvent('popstate'));
+    redirectToSignIn();
     return;
   }
   const profile = await getWorkspaceProfile(user);
   if (!profile || !['client', 'freelancer'].includes(profile.role)) {
-    window.history.replaceState(null, '', '/login');
-    window.dispatchEvent(new PopStateEvent('popstate'));
+    redirectToSignIn();
     return;
   }
   const isFreelancer = profile.role === 'freelancer';
