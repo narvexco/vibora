@@ -398,6 +398,8 @@ body.has-premium-cursor, body.has-premium-cursor a, body.has-premium-cursor butt
 :root[data-theme="dark"] .public-nav { border-color:var(--theme-border); background:rgba(19,15,18,.78); }
 :root[data-theme="dark"] .public-nav .public-brand { color:var(--theme-text); }
 :root[data-theme="dark"] .public-nav nav a, :root[data-theme="dark"] .public-login { color:#d0c1c7; }
+:root[data-theme="dark"] .public-site { background:radial-gradient(ellipse at 76% 13%,rgba(109,29,58,.28),transparent 37%),linear-gradient(155deg,#171116,#100d10 62%,#171116); color:#f6efe7; }
+:root[data-theme="dark"] .public-site .public-hero { background:radial-gradient(ellipse at 60% 46%,rgba(109,29,58,.2),transparent 58%); }
 :root[data-theme="dark"] .hero-copy h1, :root[data-theme="dark"] .public-intro h2,
 :root[data-theme="dark"] .deck-heading h2, :root[data-theme="dark"] .closing-cta h2 { color:#f6efe7; }
 :root[data-theme="dark"] .hero-copy h1 em, :root[data-theme="dark"] .public-intro h2 em,
