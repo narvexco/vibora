@@ -2,11 +2,12 @@ import { createClient } from '@supabase/supabase-js';
 import { consumeRequestRateLimit, extractBearerToken, getClientAddress, getSupabaseSecretKey, isApprovedPublicFreelancer, requestBodyIsWithinLimit } from '../backend/api/security-policy.js';
 import { fallbackAiResult, isPublicAiAction, parseAiRequest, runAiAction } from '../backend/api/ai-service.js';
 import { consumeDurableAiLimit, hashAiLimitBucket } from '../backend/api/ai-rate-limit.js';
+import { rankFreelancers } from '../src/marketplace-utils.js';
 
 const json = (res, status, body) => res.status(status).json(body);
 const authOptions = { auth: { autoRefreshToken: false, persistSession: false, detectSessionInUrl: false } };
 
-async function getRecommendationProfiles() {
+async function getRecommendationProfiles(brief = '') {
   const url = process.env.SUPABASE_URL;
   const secretKey = getSupabaseSecretKey();
   if (!url || !secretKey) return [];
@@ -17,7 +18,7 @@ async function getRecommendationProfiles() {
   const { data: usersData, error: usersError } = await admin.auth.admin.listUsers({ page: 1, perPage: 1000 });
   if (usersError) return [];
   const users = new Map((usersData?.users || []).map((user) => [user.id, user]));
-  return profiles.flatMap((profile) => {
+  const approved = profiles.flatMap((profile) => {
     const user = users.get(profile.id);
     if (!isApprovedPublicFreelancer(profile, user)) return [];
     const metadata = user.user_metadata || {};
@@ -28,6 +29,8 @@ async function getRecommendationProfiles() {
     const skills = rawSkills.map((skill) => String(skill).replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, 40)).filter(Boolean).slice(0, 12);
     return [{ id: profile.id, name, focus, about, skills }];
   }).slice(0, 100);
+  // Do not send unrelated profiles to the model. Only explicit skill/focus matches qualify.
+  return rankFreelancers(brief, approved, 20);
 }
 
 export default async function handler(req, res) {
@@ -73,7 +76,7 @@ export default async function handler(req, res) {
   if (!token) {
     if (!isPublicAiAction(parsed.value.action)) return json(res, 401, { error: 'Sign in to use this freelancer tool.' });
     try {
-      const people = parsed.value.action === 'recommend' ? await getRecommendationProfiles() : [];
+      const people = parsed.value.action === 'recommend' ? await getRecommendationProfiles(parsed.value.brief) : [];
       return json(res, 200, fallbackAiResult(parsed.value.action, parsed.value, people));
     } catch {
       return json(res, 200, fallbackAiResult(parsed.value.action, parsed.value, []));
@@ -109,7 +112,7 @@ export default async function handler(req, res) {
       return json(res, 403, { error: 'This tool is available in the freelancer workspace.' });
     }
 
-    const people = parsed.value.action === 'recommend' ? await getRecommendationProfiles() : [];
+    const people = parsed.value.action === 'recommend' ? await getRecommendationProfiles(parsed.value.brief) : [];
     const result = await runAiAction(parsed.value.action, parsed.value, people);
     return json(res, 200, result);
   } catch (error) {

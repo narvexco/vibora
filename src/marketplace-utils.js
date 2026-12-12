@@ -27,12 +27,21 @@ export function validateProjectDraft(draft) {
 }
 
 export function rankFreelancers(requirements, people, limit = 3) {
-  const tokens = String(requirements ?? '').toLocaleLowerCase().match(/[\p{L}\p{N}]{3,}/gu) || [];
+  const stopWords = new Set(['the', 'and', 'for', 'with', 'from', 'need', 'want', 'looking', 'find', 'show', 'suggest', 'suggestion', 'freelancer', 'freelancers', 'please', 'help', 'someone', 'person', 'related', 'releated', 'work', 'project', 'make', 'create', 'that', 'this', 'their', 'them', 'you', 'your', 'kya', 'kaise', 'mujhe', 'chahiye', 'karo', 'karke', 'ke', 'liye', 'hai', 'hain', 'ek', 'ko', 'se', 'aur', 'bata', 'dikhao']);
+  const normalize = (value) => String(value || '').toLocaleLowerCase().replace(/[^\p{L}\p{N}+#.-]+/gu, ' ').trim();
+  const tokens = [...new Set((normalize(requirements).match(/[\p{L}\p{N}+#.-]{2,}/gu) || []).filter((token) => token.length > 2 && !stopWords.has(token)))];
   if (!tokens.length || !Array.isArray(people)) return [];
   return people.map((person, index) => {
-    const skills = Array.isArray(person.skills) ? person.skills.join(' ') : String(person.skills || '');
-    const details = `${person.focus || ''} ${person.about || ''} ${person.studio || ''} ${skills}`.toLocaleLowerCase();
-    const score = tokens.reduce((total, token) => total + (details.includes(token) ? 1 : 0), 0);
+    const skills = (Array.isArray(person.skills) ? person.skills : String(person.skills || '').split(','))
+      .map(normalize).filter(Boolean);
+    const focus = normalize(person.focus || '');
+    const about = normalize(person.about || '');
+    const score = tokens.reduce((total, token) => {
+      if (skills.some((skill) => skill.split(' ').includes(token) || skill.replaceAll(' ', '').includes(token))) return total + 4;
+      if (focus.split(' ').includes(token) || focus.replaceAll(' ', '').includes(token)) return total + 2;
+      if (about.split(' ').includes(token)) return total + 1;
+      return total;
+    }, 0);
     return { person, score, index };
   }).filter((result) => result.score > 0)
     .sort((left, right) => right.score - left.score || left.index - right.index)
