@@ -25,8 +25,8 @@ The initial Phase 1 implementation keeps this deployment working and adds typed-
 - Clients can read and edit only their own project records and can read proposals belonging to those projects.
 - Freelancers can read only their own proposals, open briefs, and a project they were selected for.
 - Profile preview and directory responses include only approved public profile fields. Email and private account data are excluded.
-- WhatsApp is opt-in for both sides. `/api/freelancers` returns a freelancer's number only to confirmed client accounts. `/api/project-contact` returns a client's number only to a confirmed, approved freelancer viewing that client's open or in-progress brief. Neither endpoint includes email or other private profile data.
-- Freelancers can opt in to share a WhatsApp number. `/api/freelancers` returns that number only to confirmed client accounts with a valid bearer session; anonymous visitors and other roles never receive it. A client starts the WhatsApp conversation themselves from a profile or proposal.
+- WhatsApp is opt-in for both sides. `/api/freelancers` never returns phone numbers. `/api/freelancer-contact` returns a freelancer's number only to the confirmed client who owns the project after selecting that freelancer's proposal; it rechecks ownership, selection state, freelancer approval, and contact consent on the server for every request. `/api/project-contact` returns a client's number only to a confirmed, approved freelancer invited to or working on that client's project. Neither endpoint includes email or other private profile data.
+- Freelancers can opt in to share a WhatsApp number. Clients can browse profiles without contact details and only receive the freelancer's number after selecting their proposal. A client starts the prefilled WhatsApp conversation themselves; Vibora does not send automatic messages.
 
 ## Phase 1 data model
 
@@ -66,7 +66,7 @@ The AI adapter uses an OpenAI-compatible HTTPS endpoint configured with server-o
 | Freelancer proposal submission | Added, limited to approved freelancers |
 | Proposal review and selection | Added, atomic database function; does not move money |
 | Project collaboration chat | Added for selected projects; row-level membership checks and Supabase Realtime |
-| Client WhatsApp contact | Freelancer opt-in; confirmed clients can open a prefilled direct WhatsApp message from a profile or proposal. Automatic messages are not sent. |
+| Client WhatsApp contact | Freelancer opt-in; only the client who selected that freelancer's proposal can request the contact number. The WhatsApp draft includes the project brief, proposal note, price, delivery time, and Vibora links. Automatic messages are not sent. |
 | Freelancer-to-client WhatsApp | Client opts in when posting a brief; only approved freelancers can request that client's number for an open or active project. |
 | AI assistant | Public local recommendations and estimates at `/ai-tools`; signed-in model responses when configured; freelancer-only resume, proposal, and skill-gap tools; durable hashed IP/user quotas when the migration is applied |
 | Payments | Razorpay sandbox wiring and an idempotent test ledger; live collection, escrow, split settlement, and payouts are not enabled |

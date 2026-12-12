@@ -193,12 +193,14 @@ export async function renderProjectsPage(root) {
       const clientApplications = isClient ? `<div class="project-proposals"><b>Proposals <span>${projectProposals.length}</span></b>${projectProposals.length ? projectProposals.map((proposal) => {
         const freelancer = matchedFreelancer(proposal.freelancer_id);
         const profileHref = `/marketplace?profile=${encodeURIComponent(proposal.freelancer_id)}`;
-        const whatsappText = `Hi ${freelancer?.name || 'there'}, I saw your proposal for “${project.title}” on Vibora and would like to discuss the project.\nYour Vibora profile: ${VIBORA_PUBLIC_ORIGIN}${profileHref}`;
-        const whatsappHref = freelancer?.whatsappNumber ? `https://wa.me/${encodeURIComponent(freelancer.whatsappNumber)}?text=${encodeURIComponent(whatsappText)}` : '';
-        const contactLink = whatsappHref
-          ? `<a href="${whatsappHref}" target="_blank" rel="noopener noreferrer">Message freelancer · Share profile on WhatsApp ↗</a>`
-          : '<span>WhatsApp not shared · open their profile to contact in Vibora</span>';
-        return `<article class="project-proposal"><div><strong>${escape(freelancer?.name || `Freelancer ${proposal.freelancer_id.slice(0, 8)}`)}</strong><small>${escape(freelancer?.focus || 'Vibora freelancer')}</small><p>${escape(proposal.cover_note)}</p><div class="project-proposal-links"><a href="${profileHref}">View full Vibora profile ↗</a>${contactLink}</div></div><div class="proposal-offer"><b>${escape(money(proposal.proposed_amount, proposal.currency))}</b><small>${proposal.delivery_days} days</small><span class="proposal-state">${escape(proposal.status === 'client_selected' ? 'awaiting freelancer' : proposal.status)}</span>${proposal.status === 'submitted' && project.status === 'open' ? `<button type="button" data-accept-proposal="${escape(proposal.id)}">Invite freelancer</button><button type="button" data-decline-proposal="${escape(proposal.id)}">Decline</button>` : proposal.status === 'client_selected' ? `<button type="button" data-decline-proposal="${escape(proposal.id)}">Cancel invitation</button>` : ''}</div></article>`;
+        const selectedForContact = ['client_selected', 'accepted'].includes(proposal.status)
+          && ['awaiting_freelancer', 'in_progress'].includes(project.status);
+        const contactLink = selectedForContact
+          ? `<button type="button" class="project-whatsapp-contact" data-contact-freelancer="${escape(project.id)}" data-freelancer-id="${escape(proposal.freelancer_id)}" data-proposal-id="${escape(proposal.id)}">Open detailed WhatsApp draft ↗</button>`
+          : proposal.status === 'submitted' && project.status === 'open'
+            ? '<span>Accept this proposal to unlock the freelancer’s WhatsApp contact.</span>'
+            : '<span>WhatsApp contact is available only for the proposal you select.</span>';
+        return `<article class="project-proposal"><div><strong>${escape(freelancer?.name || `Freelancer ${proposal.freelancer_id.slice(0, 8)}`)}</strong><small>${escape(freelancer?.focus || 'Vibora freelancer')}</small><p>${escape(proposal.cover_note)}</p><div class="project-proposal-links"><a href="${profileHref}">View full Vibora profile ↗</a>${contactLink}</div></div><div class="proposal-offer"><b>${escape(money(proposal.proposed_amount, proposal.currency))}</b><small>${proposal.delivery_days} days</small><span class="proposal-state">${escape(proposal.status === 'client_selected' ? 'awaiting freelancer' : proposal.status)}</span>${proposal.status === 'submitted' && project.status === 'open' ? `<button type="button" data-accept-proposal="${escape(proposal.id)}">Accept proposal</button><button type="button" data-decline-proposal="${escape(proposal.id)}">Decline</button>` : proposal.status === 'client_selected' ? `<button type="button" data-decline-proposal="${escape(proposal.id)}">Cancel invitation</button>` : ''}</div></article>`;
       }).join('') : '<p class="project-subtle">Proposals will appear here when freelancers apply.</p>'}</div>` : '';
       const ownProposal = projectProposals[0];
       const selectedResponse = ownProposal?.status === 'client_selected' ? `<div class="proposal-response"><b>The client selected your proposal.</b><p>Accept to start the project and save it to your private work list, or decline the invitation.</p><button type="button" class="projects-primary" data-freelancer-confirm="${escape(ownProposal.id)}" data-accept="true">Accept project ↗</button><button type="button" class="projects-empty-secondary" data-freelancer-confirm="${escape(ownProposal.id)}" data-accept="false">Decline invitation</button></div>` : '';
@@ -211,7 +213,7 @@ export async function renderProjectsPage(root) {
       const projectChat = canChat ? `<details class="project-chat" data-project-chat="${escape(project.id)}"><summary>Open project conversation <span>Live for both project members</span></summary><button type="button" class="project-chat-older" data-chat-older hidden>Load earlier messages</button><div class="project-chat-messages" data-chat-messages aria-live="polite"><p class="project-chat-empty">Say hello and align on the first step.</p></div><form class="project-chat-form" data-chat-form="${escape(project.id)}"><label class="sr-only" for="project-message-${escape(project.id)}">Write a message</label><textarea id="project-message-${escape(project.id)}" name="body" rows="2" maxlength="3000" placeholder="Write a message…" required></textarea><button type="submit" aria-label="Send message">↗</button></form></details>` : '';
       const canDeleteProject = isClient && ['open', 'cancelled'].includes(project.status);
       const deleteProject = canDeleteProject ? `<button type="button" class="project-delete-button" data-delete-project="${escape(project.id)}">Delete project</button>` : '';
-      return `<article class="project-card" data-project-card><div class="project-card-heading"><span class="project-index">${escape(project.category.toUpperCase())} · ${escape(new Date(project.created_at).toLocaleDateString(undefined, { month: 'short', year: 'numeric' }))}</span><h3>${escape(project.title)}</h3><p>${escape(project.description)}</p></div><div class="project-card-meta">${details}</div>${clientApplications}${paymentControl}${freelancerApply}${projectChat}${deleteProject}</article>`;
+      return `<article class="project-card" id="project-${escape(project.id)}" data-project-card><div class="project-card-heading"><span class="project-index">${escape(project.category.toUpperCase())} · ${escape(new Date(project.created_at).toLocaleDateString(undefined, { month: 'short', year: 'numeric' }))}</span><h3>${escape(project.title)}</h3><p>${escape(project.description)}</p></div><div class="project-card-meta">${details}</div>${clientApplications}${paymentControl}${freelancerApply}${projectChat}${deleteProject}</article>`;
     }).join('') + '<div class="projects-filter-empty" data-filter-empty hidden>No projects match these filters. Try a different search or category.</div>';
 
     root.querySelectorAll('[data-delete-project]').forEach((button) => button.addEventListener('click', async () => {
@@ -280,7 +282,7 @@ export async function renderProjectsPage(root) {
     }));
 
     root.querySelectorAll('[data-accept-proposal]').forEach((button) => button.addEventListener('click', async () => {
-      if (!window.confirm('Invite this freelancer to the project? They must accept before work starts. Vibora does not collect or hold payment.')) return;
+      if (!window.confirm('Accept this freelancer’s proposal? Their WhatsApp contact will unlock for this project. Work starts after they confirm. Vibora does not collect or hold payment.')) return;
       button.disabled = true;
       const { data: agreementReady, error: readinessError } = await supabase.rpc('vibora_marketplace_agreement_ready');
       if (readinessError || agreementReady !== true) {
@@ -290,7 +292,7 @@ export async function renderProjectsPage(root) {
       }
       const { error: acceptError } = await supabase.rpc('accept_vibora_proposal', { p_proposal_id: button.dataset.acceptProposal });
       if (acceptError) { setNotice(backendHint(acceptError), true); button.disabled = false; return; }
-      setNotice('Invitation sent. The project starts after the freelancer accepts.');
+      setNotice('Proposal accepted. WhatsApp contact is unlocked for this project. Work starts after the freelancer confirms.');
       await loadProjects();
     }));
     root.querySelectorAll('[data-decline-proposal]').forEach((button) => button.addEventListener('click', async () => {
@@ -399,6 +401,65 @@ export async function renderProjectsPage(root) {
       button.disabled = false;
       textarea?.focus();
     }));
+    root.querySelectorAll('[data-contact-freelancer]').forEach((button) => button.addEventListener('click', async () => {
+      const popup = window.open('about:blank', '_blank');
+      if (popup) popup.opener = null;
+      button.disabled = true;
+      try {
+        const { data: authData } = await supabase.auth.getSession();
+        const response = await fetch(`/api/freelancer-contact?projectId=${encodeURIComponent(button.dataset.contactFreelancer)}&freelancerId=${encodeURIComponent(button.dataset.freelancerId)}`, {
+          headers: { Authorization: `Bearer ${authData.session?.access_token || ''}`, Accept: 'application/json' },
+          cache: 'no-store',
+        });
+        const result = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error(result.error || 'Freelancer contact is unavailable.');
+        if (!result.contactAvailable) {
+          popup?.close();
+          setNotice('This freelancer has not shared a WhatsApp number. You can still continue in the Vibora project room.');
+          return;
+        }
+        const project = rows.find((item) => item.id === button.dataset.contactFreelancer);
+        const proposal = proposalRows.find((item) => item.id === button.dataset.proposalId);
+        if (!project || !proposal) throw new Error('Project or proposal details are not available. Refresh and try again.');
+        const compact = (value, max) => {
+          const text = String(value || '').replace(/\s+/g, ' ').trim();
+          return text.length > max ? `${text.slice(0, max - 1).trimEnd()}…` : text;
+        };
+        const clientName = String(user.user_metadata?.display_name || user.user_metadata?.full_name || user.email?.split('@')[0] || 'Your Vibora client').slice(0, 72);
+        const projectRoom = `${VIBORA_PUBLIC_ORIGIN}/projects#project-${project.id}`;
+        const profileHref = `${VIBORA_PUBLIC_ORIGIN}/marketplace?profile=${encodeURIComponent(button.dataset.freelancerId)}`;
+        const message = [
+          `Hi ${result.freelancerName}! 👋`,
+          '',
+          `I reviewed and selected your proposal on Vibora. Your approach looks like a strong fit. I’d love to align on the next steps.`,
+          '',
+          '*PROJECT REQUIREMENTS*',
+          `${project.title}`,
+          compact(project.description, 1700),
+          `Category: ${project.category}`,
+          `Budget: ${money(project.budget_min, project.currency)} – ${money(project.budget_max, project.currency)}`,
+          `Target date: ${date(project.deadline)}`,
+          '',
+          '*YOUR PROPOSAL*',
+          compact(proposal.cover_note, 1500),
+          `Your proposed fee: ${money(proposal.proposed_amount, proposal.currency)}`,
+          `Delivery estimate: ${proposal.delivery_days} days`,
+          '',
+          `Client: ${clientName}`,
+          `Full project room: ${projectRoom}`,
+          `Your Vibora profile: ${profileHref}`,
+        ].filter(Boolean).join('\n');
+        const href = `https://wa.me/${encodeURIComponent(result.whatsappNumber)}?text=${encodeURIComponent(message)}`;
+        if (popup) popup.location.href = href;
+        else window.location.assign(href);
+      } catch (error) {
+        popup?.close();
+        setNotice(error.message || 'Freelancer contact is unavailable.', true);
+      } finally {
+        button.disabled = false;
+      }
+    }));
+
     root.querySelectorAll('[data-contact-client]').forEach((button) => button.addEventListener('click', async () => {
       const popup = window.open('about:blank', '_blank');
       if (popup) popup.opener = null;

@@ -1,5 +1,5 @@
 import { createClient } from '@supabase/supabase-js';
-import { consumeRequestRateLimit, extractBearerToken, getClientAddress, getSupabaseSecretKey, isApprovedPublicFreelancer } from '../backend/api/security-policy.js';
+import { consumeRequestRateLimit, getClientAddress, getSupabaseSecretKey, isApprovedPublicFreelancer } from '../backend/api/security-policy.js';
 
 const cleanText = (value, limit = 180) => (typeof value === 'string'
   ? value.replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, limit)
@@ -30,17 +30,6 @@ export default async function handler(req, res) {
     const admin = createClient(url, serviceKey, {
       auth: { autoRefreshToken: false, persistSession: false, detectSessionInUrl: false },
     });
-    // Contact details are returned only to a verified, signed-in client account.
-    // Anonymous visitors can still browse the same public profile directory.
-    let requestingClient = false;
-    const bearer = extractBearerToken(req.headers.authorization);
-    if (bearer) {
-      const { data: authData } = await admin.auth.getUser(bearer);
-      if (authData?.user?.id) {
-        const { data: callerProfile } = await admin.from('profiles').select('role').eq('id', authData.user.id).maybeSingle();
-        requestingClient = callerProfile?.role === 'client' && Boolean(authData.user.email_confirmed_at);
-      }
-    }
     stage = 'profiles_query';
     const { data: profileRows, error: profilesError } = await admin
       .from('profiles')
@@ -89,12 +78,7 @@ export default async function handler(req, res) {
       const work = showcaseByOwner.get(profile.id) || [];
       const rating = ratingsById.get(profile.id);
       const initials = name.split(/\s+/).map((part) => part[0]).join('').slice(0, 2).toUpperCase();
-      const whatsappNumber = requestingClient && metadata.whatsapp_public === true
-        ? String(metadata.whatsapp_number || '').replace(/\D/g, '').slice(0, 15)
-        : '';
-      const safeWhatsappNumber = /^\d{8,15}$/.test(whatsappNumber) ? whatsappNumber : '';
       return [{ id: profile.id, name, studio, focus, about, skills, initials: initials || 'F', work,
-        ...(safeWhatsappNumber ? { whatsappNumber: safeWhatsappNumber } : {}),
         rating: rating ? Number(rating.average_rating) : null, reviewCount: rating ? Number(rating.review_count) : 0 }];
     }).slice(0, 100);
 
