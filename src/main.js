@@ -106,7 +106,7 @@ async function renderFreelancerLaunchWorkspace() {
     <section class="freelancer-launch-hero"><span class="public-kicker"><i></i> YOUR INDEPENDENT PRACTICE</span><h1>Your studio<br><em>starts here.</em></h1><p>A clear place to introduce your work, meet a good-fit client, and make the next step feel simple.</p><div class="freelancer-launch-actions"><button type="button" class="public-button" data-profile-edit>Complete your profile <span>↗</span></button><a class="freelancer-edit-link" href="/projects">Browse projects ${icon('arrow',12)}</a><span class="freelancer-account-status" data-freelancer-status>${icon('clock',13)} PROFILE IN REVIEW</span><button type="button" class="freelancer-review-refresh" data-refresh-freelancer-status hidden>Check approval status ↻</button></div></section>
     <section class="freelancer-launch-grid"><article class="freelancer-studio-card"><div class="freelancer-studio-card__head"><span class="public-kicker">YOUR PROFILE PREVIEW</span><button type="button" class="freelancer-edit-link" data-profile-edit>Edit profile ${icon('arrow',12)}</button></div><div class="freelancer-studio-identity"><span class="freelancer-studio-avatar" data-freelancer-avatar>${initials}</span><div><h2 data-freelancer-name>${safeName}</h2><p data-freelancer-workspace>${escapeAdminHtml(account.workspace || 'Add your studio name')}</p></div></div><p class="freelancer-studio-focus" data-freelancer-focus>Choose the skills you want clients to find.</p><p class="freelancer-studio-bio" data-freelancer-bio>Your introduction will appear here after you add it.</p><div class="freelancer-studio-foot"><span>${icon('shield',13)} Only you can see this preview while it is under review</span><span data-freelancer-profile-state>PROFILE NEEDS DETAILS</span></div></article>
       <article class="freelancer-first-work"><span class="freelancer-orbit" aria-hidden="true"><i></i><b></b><strong>V</strong></span><div><span class="public-kicker" data-workspace-opening-label>YOUR NEXT GOOD THING</span><h2 data-workspace-opening-title>No projects yet.</h2><p data-workspace-opening-copy>Your account is being reviewed. You can prepare your profile now; after approval, your private tools for clients, work, and earnings will unlock.</p><span class="freelancer-data-note" data-workspace-opening-note>PROFILE PREVIEW · NOT PUBLIC YET</span></div></article>
-    </section><section class="freelancer-manage" data-approved-workspace hidden><div class="freelancer-manage-head"><div><span class="public-kicker">YOUR PRIVATE STUDIO</span><h2>Keep your work <em>in motion.</em></h2><p>Manage your own client list, projects, and money records in this private workspace.</p></div><div class="freelancer-manage-actions"><button type="button" class="button button--quiet" data-add-client>${icon('plus',14)} Add client</button><button type="button" class="button button--quiet" data-add-work>${icon('plus',14)} Add work</button><button type="button" class="button button--primary" data-add-charge>${icon('plus',14)} Add charge</button></div></div><div class="freelancer-earnings-strip"><article><small>RECORDED AS PAID</small><b data-earnings-paid>₹0</b></article><article><small>OPEN CHARGES</small><b data-earnings-open>₹0</b></article><article><small>PROJECT VALUE</small><b data-earnings-projects>₹0</b></article><span>Private bookkeeping records · Vibora does not collect or transfer money.</span></div><div class="freelancer-manage-grid"><article class="freelancer-manage-card"><div><span>CLIENTS</span><b data-client-count>0</b></div><div class="freelancer-record-list" data-client-list><p class="freelancer-record-empty">Your clients will appear here.</p></div></article><article class="freelancer-manage-card"><div><span>YOUR WORK</span><b data-work-count>0</b></div><div class="freelancer-record-list" data-work-list><p class="freelancer-record-empty">Add a project to keep its details in one place.</p></div></article><article class="freelancer-manage-card"><div><span>CHARGES & EARNINGS</span><b data-charge-count>0</b></div><div class="freelancer-record-list" data-charge-list><p class="freelancer-record-empty">Track a quote, payment request, or amount received.</p></div></article></div><article class="freelancer-account-settings"><div><span class="public-kicker">ACCOUNT & PERSONAL DETAILS</span><h3>Your account, your keys.</h3><p><span>Email address</span><b data-freelancer-account-email></b></p></div><button type="button" class="button button--quiet" data-change-freelancer-password>${icon('lock',14)} Change password</button></article><p class="freelancer-manage-feedback" data-workspace-feedback hidden></p></section><footer class="freelancer-launch-footer">${wordmark}<span>INDEPENDENT WORK, HELD WITH CARE.</span><a href="/">Visit Vibora ↗</a></footer></main>`;
+    </section><section class="freelancer-manage" data-approved-workspace hidden><div class="freelancer-manage-head"><div><span class="public-kicker">YOUR PRIVATE STUDIO</span><h2>Keep your work <em>in motion.</em></h2><p>Manage your own client list, projects, and money records in this private workspace.</p></div><div class="freelancer-manage-actions"><button type="button" class="button button--quiet" data-add-client>${icon('plus',14)} Add client</button><button type="button" class="button button--quiet" data-add-work>${icon('plus',14)} Add work</button><button type="button" class="button button--primary" data-add-charge>${icon('plus',14)} Add charge</button></div></div><div class="freelancer-earnings-strip"><article><small>RECORDED AS PAID</small><b data-earnings-paid>₹0</b></article><article><small>OPEN CHARGES</small><b data-earnings-open>₹0</b></article><article><small>PROJECT VALUE</small><b data-earnings-projects>₹0</b></article><span>Private bookkeeping records · Vibora does not collect or transfer money.</span></div><section class="vibora-pay-card" aria-labelledby="vibora-pay-title"><div class="vibora-pay-brand"><span class="vibora-pay-mark">₹</span><div><span class="public-kicker">VIBORA PAY · PAYOUT PREFERENCE</span><h3 id="vibora-pay-title">Choose where payouts should go.</h3><p>Add a UPI ID you control. It stays private to your account.</p></div><span class="vibora-pay-status" data-payout-status>Loading…</span></div><form class="vibora-pay-form" data-payout-form><label for="payout-upi-id">UPI ID <small>Example: name@bank</small></label><div class="vibora-pay-entry"><input id="payout-upi-id" name="upi_vpa" type="text" inputmode="email" autocomplete="off" maxlength="120" placeholder="yourname@bank" pattern="[A-Za-z0-9._-]{2,64}@[A-Za-z][A-Za-z0-9.-]{1,30}" aria-describedby="payout-privacy-note"><button type="submit" class="button button--primary" data-payout-save>Save UPI ID</button></div><p class="vibora-pay-feedback" data-payout-feedback aria-live="polite" hidden></p></form><div class="vibora-pay-bank"><span class="vibora-pay-bank-icon">⌑</span><span><b>Bank payout account</b><small>Provider-hosted linking becomes available when live marketplace payouts are approved.</small></span><span class="vibora-pay-bank-state">NOT CONNECTED</span></div><p class="vibora-pay-note" id="payout-privacy-note">Your UPI ID is stored in a private, owner-only record. Bank account linking and real payouts will be completed through a verified payment provider after Vibora enables live marketplace payouts. Never enter a UPI PIN, OTP, card PIN, or bank password here.</p></section><div class="freelancer-manage-grid"><article class="freelancer-manage-card"><div><span>CLIENTS</span><b data-client-count>0</b></div><div class="freelancer-record-list" data-client-list><p class="freelancer-record-empty">Your clients will appear here.</p></div></article><article class="freelancer-manage-card"><div><span>YOUR WORK</span><b data-work-count>0</b></div><div class="freelancer-record-list" data-work-list><p class="freelancer-record-empty">Add a project to keep its details in one place.</p></div></article><article class="freelancer-manage-card"><div><span>CHARGES & EARNINGS</span><b data-charge-count>0</b></div><div class="freelancer-record-list" data-charge-list><p class="freelancer-record-empty">Track a quote, payment request, or amount received.</p></div></article></div><article class="freelancer-account-settings"><div><span class="public-kicker">ACCOUNT & PERSONAL DETAILS</span><h3>Your account, your keys.</h3><p><span>Email address</span><b data-freelancer-account-email></b></p></div><button type="button" class="button button--quiet" data-change-freelancer-password>${icon('lock',14)} Change password</button></article><p class="freelancer-manage-feedback" data-workspace-feedback hidden></p></section><footer class="freelancer-launch-footer">${wordmark}<span>INDEPENDENT WORK, HELD WITH CARE.</span><a href="/">Visit Vibora ↗</a></footer></main>`;
 
   app.querySelector('[data-freelancer-signout]')?.addEventListener('click', async () => {
     await supabase?.auth.signOut({ scope: 'local' });
@@ -336,6 +336,64 @@ async function setupFreelancerManagement(user) {
   app.querySelector('[data-add-work]')?.addEventListener('click', () => openForm('work'));
   app.querySelector('[data-add-charge]')?.addEventListener('click', () => openForm('charges'));
   app.querySelector('[data-change-freelancer-password]')?.addEventListener('click', () => openFreelancerPasswordSettings(user));
+  const payoutForm = app.querySelector('[data-payout-form]');
+  const payoutInput = payoutForm?.elements.namedItem('upi_vpa');
+  const payoutStatus = app.querySelector('[data-payout-status]');
+  const payoutFeedback = app.querySelector('[data-payout-feedback]');
+  const loadPayoutPreference = async () => {
+    if (!supabase || !payoutInput || !payoutStatus) return;
+    payoutStatus.textContent = 'Loading…';
+    const { data, error } = await supabase.from('freelancer_payout_preferences').select('upi_vpa').eq('freelancer_id', user.id).maybeSingle();
+    if (error) {
+      payoutStatus.textContent = 'Setup needed';
+      if (payoutFeedback) {
+        payoutFeedback.hidden = false;
+        payoutFeedback.textContent = error.code === '42P01' || error.code === 'PGRST205'
+          ? 'Run supabase/vibora-pay.sql in Supabase SQL Editor, then reload to save your payout preference.'
+          : 'Your payout preference is private and could not be loaded. Try again in a moment.';
+      }
+      return;
+    }
+    payoutInput.value = data?.upi_vpa || '';
+    payoutStatus.textContent = data?.upi_vpa ? 'UPI ID saved' : 'Not set up';
+    payoutStatus.dataset.state = data?.upi_vpa ? 'ready' : 'empty';
+    if (payoutFeedback) payoutFeedback.hidden = true;
+  };
+  payoutForm?.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    if (!payoutFeedback || !payoutInput || !payoutStatus) return;
+    const value = String(payoutInput.value || '').trim();
+    const vpaPattern = /^[A-Za-z0-9._-]{2,64}@[A-Za-z][A-Za-z0-9.-]{1,30}$/;
+    if (value && !vpaPattern.test(value)) {
+      payoutFeedback.hidden = false;
+      payoutFeedback.textContent = 'Enter a valid UPI ID, such as name@bank, or leave it empty to remove it.';
+      payoutInput.focus();
+      return;
+    }
+    const saveButton = payoutForm.querySelector('[data-payout-save]');
+    saveButton.disabled = true;
+    payoutStatus.textContent = 'Saving…';
+    payoutFeedback.hidden = true;
+    try {
+      const { error } = await supabase.from('freelancer_payout_preferences').upsert({ freelancer_id: user.id, upi_vpa: value || null }, { onConflict: 'freelancer_id' });
+      if (error) throw error;
+      payoutStatus.textContent = value ? 'UPI ID saved' : 'Not set up';
+      payoutStatus.dataset.state = value ? 'ready' : 'empty';
+      payoutFeedback.hidden = false;
+      payoutFeedback.textContent = value ? 'Saved privately to your account. Live payouts still require Vibora’s verified payment-provider onboarding.' : 'Your UPI ID preference was removed.';
+      showToast(value ? 'Payout preference saved' : 'UPI ID removed', 'Only your signed-in account can view this preference.');
+    } catch (error) {
+      payoutStatus.textContent = 'Not saved';
+      payoutStatus.dataset.state = 'error';
+      payoutFeedback.hidden = false;
+      payoutFeedback.textContent = error?.code === '42P01' || error?.code === 'PGRST205'
+        ? 'Run supabase/vibora-pay.sql in Supabase SQL Editor before saving this preference.'
+        : 'The UPI ID could not be saved. Check your connection and try again.';
+    } finally {
+      saveButton.disabled = false;
+    }
+  });
+  void loadPayoutPreference();
   Object.values(listNodes).forEach((list) => list.addEventListener('click', async (event) => {
     const button = event.target.closest('[data-workspace-delete]');
     if (!button) return;
