@@ -64,6 +64,10 @@ alter table public.freelancer_charges enable row level security;
 grant select, insert, update, delete on public.freelancer_clients to authenticated;
 grant select, insert, update, delete on public.freelancer_work to authenticated;
 grant select, insert, update, delete on public.freelancer_charges to authenticated;
+-- The master-admin API reads only project status and charge totals.
+-- Client records and notes remain unavailable through this service query.
+grant select (freelancer_id, status) on public.freelancer_work to service_role;
+grant select (freelancer_id, amount, status, created_at, currency) on public.freelancer_charges to service_role;
 
 drop policy if exists "Freelancers manage their own clients" on public.freelancer_clients;
 create policy "Freelancers manage their own clients" on public.freelancer_clients

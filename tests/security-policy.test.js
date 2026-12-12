@@ -41,6 +41,20 @@ test('admin marketplace permission error points to the narrow server-only migrat
   assert.doesNotMatch(migration.replace(/^\s*--.*$/gm, ''), /to anon|to authenticated/i);
 });
 
+test('admin profile exposes real rating and report readiness, with no stale disconnected claim', async () => {
+  const api = await readFile(new URL('../api/admin-freelancers.js', import.meta.url), 'utf8');
+  const ui = await readFile(new URL('../src/main.js', import.meta.url), 'utf8');
+  const workspaceSql = await readFile(new URL('../supabase/freelancer-workspace.sql', import.meta.url), 'utf8');
+  const grantsSql = await readFile(new URL('../supabase/admin-marketplace-read.sql', import.meta.url), 'utf8');
+  assert.match(api, /reviewCount: ratingsReady/);
+  assert.match(api, /complaintsTotal: reportsReady/);
+  assert.match(api, /workspaceReady \? money\(charges\.earned\) : null/);
+  assert.match(ui, /LIVE DIRECTORY.*recorded earnings, client ratings, and complaint counts/s);
+  assert.doesNotMatch(ui, /Project earnings, client ratings, and complaints are not connected yet/);
+  assert.match(workspaceSql, /grant select \(freelancer_id, amount, status, created_at, currency\) on public\.freelancer_charges to service_role/i);
+  assert.match(grantsSql, /grant select \(freelancer_id, status\) on public\.freelancer_work to service_role/i);
+});
+
 const owner = { email: 'owner@example.com', app_metadata: { role: 'master_admin' } };
 const uuid = 'bbd8d04c-1771-4f20-a618-cf3e1a155d9d';
 

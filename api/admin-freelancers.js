@@ -139,11 +139,15 @@ async function listFreelancers(admin) {
     admin.from('project_reports').select('target_user_id, status'),
   ]);
   const workspaceReady = !workResult.error && !chargeResult.error;
+  const ratingsReady = !ratingResult.error;
+  const reportsReady = !reportResult.error;
   if (ratingResult.error && !optionalSchemaCodes.has(ratingResult.error.code)) throw Object.assign(ratingResult.error, { viboraStage: 'rating_aggregate' });
   if (reportResult.error && !optionalSchemaCodes.has(reportResult.error.code)) throw Object.assign(reportResult.error, { viboraStage: 'report_aggregate' });
   const ratingByOwner = new Map((ratingResult.error ? [] : (ratingResult.data || [])).map((item) => [item.freelancer_id, item]));
   const reportsByOwner = new Map();
+  const allReportsByOwner = new Map();
   for (const report of reportResult.error ? [] : (reportResult.data || [])) {
+    allReportsByOwner.set(report.target_user_id, (allReportsByOwner.get(report.target_user_id) || 0) + 1);
     const current = reportsByOwner.get(report.target_user_id) || 0;
     reportsByOwner.set(report.target_user_id, current + (report.status === 'open' || report.status === 'triaged' ? 1 : 0));
   }
@@ -197,17 +201,21 @@ async function listFreelancers(admin) {
       photo: safePhoto(metadata.avatar_url || metadata.picture || metadata.photo_url),
       avatar: initials,
       tone: 'rose',
-      projects: work.completed,
-      activeProjects: work.active,
+      projects: workspaceReady ? work.completed : null,
+      activeProjects: workspaceReady ? work.active : null,
       joined,
       status: normalizeStatus(appMetadata.vibora_account_status),
       verified: false,
       emailVerified: Boolean(user.email_confirmed_at),
-      rating: rating && Number(rating.review_count) ? Number(rating.average_rating).toFixed(1) : null,
-      complaintsCount: reportsByOwner.get(user.id) || 0,
-      earned: money(charges.earned),
-      monthly: money(charges.monthly),
-      pending: money(charges.pending),
+      rating: ratingsReady && rating && Number(rating.review_count) ? Number(rating.average_rating).toFixed(1) : null,
+      reviewCount: ratingsReady ? Number(rating?.review_count) || 0 : null,
+      ratingsReady,
+      complaintsCount: reportsReady ? reportsByOwner.get(user.id) || 0 : null,
+      complaintsTotal: reportsReady ? allReportsByOwner.get(user.id) || 0 : null,
+      reportsReady,
+      earned: workspaceReady ? money(charges.earned) : null,
+      monthly: workspaceReady ? money(charges.monthly) : null,
+      pending: workspaceReady ? money(charges.pending) : null,
       workspaceReady,
       planKey,
       plan: plans[planKey],
