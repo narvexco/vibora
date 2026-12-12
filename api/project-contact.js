@@ -47,6 +47,12 @@ export default async function handler(req, res) {
       if (invitationError) throw invitationError;
       if (!invitation) return json(res, 403, { error: 'Only the invited freelancer can contact this client right now.' });
     }
+    if (project.status === 'in_progress') {
+      const { data: acceptedProject, error: acceptedError } = await admin.from('proposals')
+        .select('id').eq('project_id', project.id).eq('freelancer_id', freelancer.id).eq('status', 'accepted').maybeSingle();
+      if (acceptedError) throw acceptedError;
+      if (!acceptedProject) return json(res, 403, { error: 'Only the freelancer selected for this active project can view client contact options.' });
+    }
 
     const { data: clientData, error: clientError } = await admin.auth.admin.getUserById(project.client_id);
     if (clientError) throw clientError;

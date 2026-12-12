@@ -77,6 +77,9 @@ export default async function handler(req, res) {
       const user = usersById.get(profile.id);
       if (!isApprovedPublicFreelancer(profile, user)) return [];
       const metadata = user.user_metadata || {};
+      const publicWhatsapp = String(metadata.whatsapp_number || '').replace(/\D/g, '').slice(0, 15);
+      // A profile is discoverable only after the freelancer supplies a number and opts in to client contact.
+      if (metadata.whatsapp_public !== true || !/^\d{8,15}$/.test(publicWhatsapp)) return [];
       const name = cleanText(profile.display_name || metadata.display_name || metadata.full_name || metadata.name, 72) || 'Independent freelancer';
       const studio = cleanText(profile.workspace_name || metadata.workspace_name, 80) || 'Independent studio';
       const focus = cleanText(metadata.primary_skill || metadata.discipline, 90) || 'Independent freelancer';
