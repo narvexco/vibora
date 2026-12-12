@@ -321,6 +321,8 @@ export default async function handler(req, res) {
         ? 'The Supabase profiles table is unavailable. Run supabase/schema.sql in this project’s SQL Editor, then retry.'
         : stage === 'report_aggregate' && code === '42501'
           ? 'Supabase is denying the admin reports read. Run the updated supabase/marketplace-operations.sql migration to grant the server-only report permissions, then reload.'
+          : ['client_projects_query', 'client_proposals_query'].includes(stage) && code === '42501'
+            ? 'Supabase is denying the admin project directory read. Run supabase/admin-marketplace-read.sql in this project’s SQL Editor, then reload the dashboard.'
         : `Freelancer account service failed during ${stage}${code ? ` (${code})` : ''}. Check the Vercel function log for admin-freelancers.`;
     return json(res, 503, { error: message });
   }

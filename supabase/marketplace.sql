@@ -81,9 +81,13 @@ revoke all on public.projects from anon;
 revoke all on public.proposals from anon;
 revoke all on public.project_messages from anon;
 grant select on public.projects to authenticated;
+-- Master-admin API reads these records through the server-only service_role.
+-- RLS bypass does not replace SQL table privileges.
+grant select on public.projects to service_role;
 grant insert (client_id, title, description, category, budget_min, budget_max, currency, deadline) on public.projects to authenticated;
 grant update (title, description, category, budget_min, budget_max, currency, deadline) on public.projects to authenticated;
 grant select on public.proposals to authenticated;
+grant select on public.proposals to service_role;
 grant insert (project_id, freelancer_id, cover_note, proposed_amount, currency, delivery_days) on public.proposals to authenticated;
 grant update (status) on public.proposals to authenticated;
 grant select, insert on public.project_messages to authenticated;

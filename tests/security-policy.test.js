@@ -32,6 +32,15 @@ test('master freelancer directory reports client accounts separately from freela
   assert.match(source, /whatsapp_public === true/);
 });
 
+test('admin marketplace permission error points to the narrow server-only migration', async () => {
+  const source = await readFile(new URL('../api/admin-freelancers.js', import.meta.url), 'utf8');
+  const migration = await readFile(new URL('../supabase/admin-marketplace-read.sql', import.meta.url), 'utf8');
+  assert.match(source, /client_projects_query', 'client_proposals_query/);
+  assert.match(source, /admin-marketplace-read\.sql/);
+  assert.match(migration, /grant select on table public\.projects, public\.proposals to service_role/i);
+  assert.doesNotMatch(migration.replace(/^\s*--.*$/gm, ''), /to anon|to authenticated/i);
+});
+
 const owner = { email: 'owner@example.com', app_metadata: { role: 'master_admin' } };
 const uuid = 'bbd8d04c-1771-4f20-a618-cf3e1a155d9d';
 
