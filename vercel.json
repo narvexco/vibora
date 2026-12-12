@@ -19,6 +19,10 @@
     }
   ],
   "rewrites": [
+    { "source": "/api/public-config", "destination": "/api/system?action=config" },
+    { "source": "/api/analytics", "destination": "/api/system?action=analytics" },
+    { "source": "/api/payment-order", "destination": "/api/payment-checkout?action=order" },
+    { "source": "/api/payment-verify", "destination": "/api/payment-checkout?action=verify" },
     { "source": "/(.*)", "destination": "/index.html" }
   ]
 }

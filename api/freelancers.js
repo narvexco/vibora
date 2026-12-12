@@ -1,5 +1,5 @@
 import { createClient } from '@supabase/supabase-js';
-import { consumeRequestRateLimit, extractBearerToken, getClientAddress, getSupabaseSecretKey, isApprovedPublicFreelancer } from './security-policy.js';
+import { consumeRequestRateLimit, extractBearerToken, getClientAddress, getSupabaseSecretKey, isApprovedPublicFreelancer } from '../backend/api/security-policy.js';
 
 const cleanText = (value, limit = 180) => (typeof value === 'string'
   ? value.replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, limit)

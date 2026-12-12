@@ -1,5 +1,5 @@
 import { createClient } from '@supabase/supabase-js';
-import { consumeRequestRateLimit, extractBearerToken, getClientAddress, getSupabaseSecretKey, isConfiguredMasterAdmin, parseFreelancerMutation, requestBodyIsWithinLimit } from './security-policy.js';
+import { consumeRequestRateLimit, extractBearerToken, getClientAddress, getSupabaseSecretKey, isConfiguredMasterAdmin, parseFreelancerMutation, requestBodyIsWithinLimit } from '../backend/api/security-policy.js';
 
 const authOptions = {
   auth: { autoRefreshToken: false, persistSession: false, detectSessionInUrl: false },

@@ -13,7 +13,7 @@ import {
   parseReportStatusMutation,
   requestBodyIsWithinLimit,
   requestIsWithinLimit,
-} from '../api/security-policy.js';
+} from '../backend/api/security-policy.js';
 
 test('server key selection prefers the service_role JWT for Supabase Auth Admin compatibility', () => {
   assert.equal(getSupabaseSecretKey({ SUPABASE_SECRET_KEY: 'sb_secret_value', SUPABASE_SERVICE_ROLE_KEY: 'legacy_value' }), 'legacy_value');

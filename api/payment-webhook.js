@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { createClient } from '@supabase/supabase-js';
-import { consumeRequestRateLimit, getClientAddress, getSupabaseSecretKey } from './security-policy.js';
-import { verifyRazorpayWebhookSignature } from './payment-security.js';
+import { consumeRequestRateLimit, getClientAddress, getSupabaseSecretKey } from '../backend/api/security-policy.js';
+import { verifyRazorpayWebhookSignature } from '../backend/api/payment-security.js';
 
 export const config = { api: { bodyParser: false } };
 const json = (res, status, body) => res.status(status).json(body);

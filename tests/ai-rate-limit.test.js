@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import { consumeDurableAiLimit, hashAiLimitBucket } from '../api/ai-rate-limit.js';
+import { consumeDurableAiLimit, hashAiLimitBucket } from '../backend/api/ai-rate-limit.js';
 
 test('AI quota buckets are deterministic, opaque, and separated by scope and subject', () => {
   const ipA = hashAiLimitBucket('ip-minute', '203.0.113.8', 'server-secret');

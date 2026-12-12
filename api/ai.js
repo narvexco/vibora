@@ -1,7 +1,7 @@
 import { createClient } from '@supabase/supabase-js';
-import { consumeRequestRateLimit, extractBearerToken, getClientAddress, getSupabaseSecretKey, isApprovedPublicFreelancer, requestBodyIsWithinLimit } from './security-policy.js';
-import { fallbackAiResult, isPublicAiAction, parseAiRequest, runAiAction } from './ai-service.js';
-import { consumeDurableAiLimit, hashAiLimitBucket } from './ai-rate-limit.js';
+import { consumeRequestRateLimit, extractBearerToken, getClientAddress, getSupabaseSecretKey, isApprovedPublicFreelancer, requestBodyIsWithinLimit } from '../backend/api/security-policy.js';
+import { fallbackAiResult, isPublicAiAction, parseAiRequest, runAiAction } from '../backend/api/ai-service.js';
+import { consumeDurableAiLimit, hashAiLimitBucket } from '../backend/api/ai-rate-limit.js';
 
 const json = (res, status, body) => res.status(status).json(body);
 const authOptions = { auth: { autoRefreshToken: false, persistSession: false, detectSessionInUrl: false } };

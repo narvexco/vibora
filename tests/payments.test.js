@@ -2,8 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createHmac } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
-import { getRazorpayTestConfig } from '../api/payment-common.js';
-import { isRazorpayTestKey, verifyRazorpayCheckoutSignature, verifyRazorpayWebhookSignature } from '../api/payment-security.js';
+import { getRazorpayTestConfig } from '../backend/api/payment-common.js';
+import { isRazorpayTestKey, verifyRazorpayCheckoutSignature, verifyRazorpayWebhookSignature } from '../backend/api/payment-security.js';
 
 test('Razorpay test config rejects live keys and missing test mode', () => {
   assert.equal(getRazorpayTestConfig({ RAZORPAY_MODE: 'test', RAZORPAY_KEY_ID: 'rzp_test_abc123', RAZORPAY_KEY_SECRET: 'secret' }).keyId, 'rzp_test_abc123');
@@ -33,8 +33,8 @@ test('webhook HMAC requires raw bytes and rejects payload tampering', () => {
 
 test('payment API and migration keep writes server-side and scope reads to project members', async () => {
   const [orderApi, verifyApi, webhookApi, migration, adminApi] = await Promise.all([
-    readFile(new URL('../api/payment-order.js', import.meta.url), 'utf8'),
-    readFile(new URL('../api/payment-verify.js', import.meta.url), 'utf8'),
+    readFile(new URL('../backend/api/payment-order.js', import.meta.url), 'utf8'),
+    readFile(new URL('../backend/api/payment-verify.js', import.meta.url), 'utf8'),
     readFile(new URL('../api/payment-webhook.js', import.meta.url), 'utf8'),
     readFile(new URL('../supabase/payments.sql', import.meta.url), 'utf8'),
     readFile(new URL('../api/admin-payments.js', import.meta.url), 'utf8'),

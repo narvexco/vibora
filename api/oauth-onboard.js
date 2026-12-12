@@ -1,5 +1,5 @@
 import { createClient } from '@supabase/supabase-js';
-import { consumeRequestRateLimit, extractBearerToken, getClientAddress, getSupabaseSecretKey, parseWorkspaceRole, requestBodyIsWithinLimit } from './security-policy.js';
+import { consumeRequestRateLimit, extractBearerToken, getClientAddress, getSupabaseSecretKey, parseWorkspaceRole, requestBodyIsWithinLimit } from '../backend/api/security-policy.js';
 
 function json(res, status, payload) {
   return res.status(status).json(payload);

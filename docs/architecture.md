@@ -2,7 +2,7 @@
 
 ## Current application
 
-The deployed application is a Vite single-page app written in JavaScript and SCSS. Vercel serves the built `dist` assets and runs the `api/` serverless handlers. Supabase Auth is the identity provider; Supabase Postgres is the source of truth for account profiles and marketplace records. The browser uses only a publishable Supabase key and user session. Service-role credentials remain on Vercel server functions.
+The deployed application is a Vite single-page app written in JavaScript and SCSS. Vercel serves the built `dist` assets and runs 11 serverless function entrypoints under `api/`; shared handler logic lives under `backend/api/` so it is not deployed as a separate function. Rewrites preserve the existing `/api/public-config`, `/api/analytics`, `/api/payment-order`, and `/api/payment-verify` URLs while dispatching through two consolidated handlers. Supabase Auth is the identity provider; Supabase Postgres is the source of truth for account profiles and marketplace records. The browser uses only a publishable Supabase key and user session. Service-role credentials remain on Vercel server functions.
 
 ```text
 Browser (Vite SPA)

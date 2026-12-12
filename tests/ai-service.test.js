@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { fallbackAiResult, isPublicAiAction, parseAiRequest, runAiAction, validateAiOutput } from '../api/ai-service.js';
+import { fallbackAiResult, isPublicAiAction, parseAiRequest, runAiAction, validateAiOutput } from '../backend/api/ai-service.js';
 
 test('unauthenticated visitors can use only local client-facing tools', () => {
   assert.equal(isPublicAiAction('recommend'), true);

@@ -1,4 +1,4 @@
-import { rankFreelancers } from '../src/marketplace-utils.js';
+import { rankFreelancers } from '../../src/marketplace-utils.js';
 import { isIP } from 'node:net';
 
 const categories = new Set(['Design', 'Development', 'Writing', 'Marketing', 'Video', 'Other']);
