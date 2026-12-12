@@ -402,6 +402,8 @@ body.has-premium-cursor, body.has-premium-cursor a, body.has-premium-cursor butt
 :root[data-theme="dark"] .deck-heading h2, :root[data-theme="dark"] .closing-cta h2 { color:#f6efe7; }
 :root[data-theme="dark"] .hero-copy h1 em, :root[data-theme="dark"] .public-intro h2 em,
 :root[data-theme="dark"] .deck-heading h2 em, :root[data-theme="dark"] .closing-cta h2 em { color:#e2a6b3; }
+:root[data-theme="dark"] .public-site .public-hero .hero-copy h1 { color:#fff8f2; text-shadow:0 0 22px rgba(255,226,236,.12),0 2px 28px rgba(255,96,151,.1); }
+:root[data-theme="dark"] .public-site .public-hero .hero-copy h1 em { color:#ff9ab9; text-shadow:0 0 12px rgba(255,130,174,.7),0 0 34px rgba(221,62,118,.4); }
 :root[data-theme="dark"] .hero-copy>p, :root[data-theme="dark"] .hero-proof,
 :root[data-theme="dark"] .proof-secure, :root[data-theme="dark"] .hero-text-link,
 :root[data-theme="dark"] .intro-aside, :root[data-theme="dark"] .deck-heading>p { color:#c2b3ba; }

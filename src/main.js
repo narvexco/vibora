@@ -1856,6 +1856,9 @@ async function completeOAuthCallback() {
 }
 
 function renderAuthPage() {
+  // A public profile can be opened in a dialog before the visitor chooses to
+  // sign in. Always dismiss that layer before replacing the page with auth UI.
+  if (modalLayer.getAttribute('aria-hidden') === 'false') closeModal({ navigating: true });
   const { pathname, search } = getRouteUrl();
   if(pathname.startsWith('/auth/')){
     const [,kind,action]=pathname.split('/');
