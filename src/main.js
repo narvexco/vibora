@@ -1970,13 +1970,30 @@ async function completeOAuthCallback() {
       return;
     }
     const rawError = String(error?.message || '').toLowerCase();
-    const errorMessage = error?.message === 'Google could not sign you in. Choose an account with access to this app, then try again.'
+    const errorCode = String(error?.code || '').toLowerCase();
+    const knownWorkspaceErrors = new Set([
+      'Google sign-in setup is incomplete on the server.',
+      'Your Google sign-in expired. Try again.',
+      'Confirm your email before opening a workspace.',
+      'Your account role could not be verified. Contact Vibora support.',
+      'Your account workspace is still being created. Please open the confirmation link again.',
+      'Your account workspace needs support. Contact Vibora support.',
+      'This account already belongs to a different workspace. Sign in using its account type.',
+      'Your workspace could not be prepared. Sign in again, or use email sign-in.',
+    ]);
+    const errorMessage = knownWorkspaceErrors.has(String(error?.message || ''))
       ? error.message
-      : error?.message === 'Vibora sign-in is not configured.'
-        ? 'Sign-in is not connected on this deployment. Check the Supabase project URL and public key in Vercel.'
-        : rawError.includes('identity_already_exists') || rawError.includes('email_exists') || rawError.includes('already registered')
-          ? 'A Vibora account already uses this Google email. Sign in using the method you originally chose; account linking is not available yet.'
-          : 'Sign-in did not finish. Check the identity provider and allowed callback URLs, then try again.';
+      : error?.message === 'Google could not sign you in. Choose an account with access to this app, then try again.'
+        ? error.message
+        : error?.message === 'Vibora sign-in is not configured.'
+          ? 'Sign-in is not connected on this deployment. Check the Supabase project URL and public key in Vercel.'
+          : errorCode === 'invalid_api_key' || rawError.includes('invalid api key')
+            ? 'Google returned to Vibora, but the Supabase key configured for this deployment was rejected. Check the Vercel Supabase keys and redeploy.'
+            : rawError.includes('code verifier') || rawError.includes('pkce')
+              ? 'Google returned to Vibora, but this browser could not verify the sign-in session. Start again in the same browser tab.'
+              : rawError.includes('identity_already_exists') || rawError.includes('email_exists') || rawError.includes('already registered')
+                ? 'A Vibora account already uses this Google email. Sign in using the method you originally chose; account linking is not available yet.'
+                : 'Google sign-in reached Vibora, but the workspace could not be prepared. Check the Vercel function log for oauth-onboard and verify SUPABASE_URL, SUPABASE_ANON_KEY, and the server-only SUPABASE_SERVICE_ROLE_KEY.';
     const query = new URLSearchParams({ role: role === 'master-admin' ? 'master-admin' : role, oauth_error: errorMessage });
     navigateTo(`/login?${query.toString()}`, true);
   }
