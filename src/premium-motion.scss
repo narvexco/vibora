@@ -875,3 +875,25 @@ body.has-premium-cursor, body.has-premium-cursor a, body.has-premium-cursor butt
 @media(max-width:430px){.workspace-side-nav nav a:nth-child(4),.workspace-side-nav nav a:nth-child(6),.workspace-side-nav nav a:nth-child(7){display:none}.workspace-side-nav nav a span{font-size:8px}.freelancer-launch-nav{gap:4px}.freelancer-dashboard-search{min-width:120px}.freelancer-notification-link{width:30px}.freelancer-signout{font-size:8px}.freelancer-dashboard-stats article b{font-size:15px}.freelancer-dashboard-panels{grid-template-columns:1fr}.freelancer-chart-panel,.freelancer-activity-panel{grid-column:auto}.freelancer-protected-panel{min-height:165px}.freelancer-manage-grid{grid-template-columns:1fr}.freelancer-manage-actions{grid-template-columns:1fr 1fr}.freelancer-manage-actions .button:last-child{grid-column:1/-1}}
 .public-profile-actions{display:flex;align-items:center;flex-wrap:wrap;gap:9px;margin-top:7px}.public-profile-share{min-height:38px;padding:0 12px;display:inline-flex;align-items:center;border:1px solid rgba(109,29,58,.16);border-radius:10px;color:#702a46;font-size:10px;font-weight:700;text-decoration:none;transition:background .18s,border-color .18s}.public-profile-share:hover{border-color:rgba(109,29,58,.35);background:rgba(220,161,161,.13)}
 .freelancer-dashboard-stats[hidden]{display:none!important}
+
+/* Dashboard alignment and chart polish */
+.workspace-side-nav{position:fixed;inset:0 auto 0 0;align-self:stretch;grid-row:auto;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:rgba(149,105,255,.28) transparent}
+.workspace-side-nav nav a{min-width:0}
+.freelancer-launch-hero{isolation:isolate;overflow:hidden}
+.freelancer-launch-hero::after{z-index:-1}
+.freelancer-hero-shield{right:clamp(36px,12vw,165px);pointer-events:none}
+.freelancer-chart-bars{position:relative;height:138px;padding:8px 4px 0;display:block;overflow:hidden;border-bottom:0;background:none}
+.freelancer-chart-svg{width:100%;height:112px;display:block;overflow:visible}
+.freelancer-chart-gridline{fill:none;stroke:rgba(158,151,255,.11);stroke-width:1;vector-effect:non-scaling-stroke}
+.freelancer-chart-area{fill:url(#earnings-fill)}
+.freelancer-chart-line{fill:none;stroke:#ad4dff;stroke-width:3;stroke-linecap:round;stroke-linejoin:round;filter:url(#earnings-glow);vector-effect:non-scaling-stroke}
+.freelancer-chart-dot{fill:#e4caff;stroke:#8c37ff;stroke-width:2;filter:url(#earnings-glow);vector-effect:non-scaling-stroke}
+.freelancer-chart-months{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:0;margin-top:2px;text-align:center}
+.freelancer-chart-months small{color:#a6a2c2;font-size:8px}
+.freelancer-dashboard-panels>article,.freelancer-recommended-panel,.freelancer-manage-card,.freelancer-studio-card,.freelancer-first-work{min-width:0}
+.freelancer-header-profile{max-width:190px}
+.freelancer-header-profile>span:nth-child(2){overflow:hidden}
+.freelancer-panel-icon svg{display:block}
+@media(max-width:1120px){.freelancer-launch{grid-template-columns:204px minmax(0,1fr);padding-right:18px}.workspace-side-nav{width:204px}.freelancer-launch>:not(.workspace-side-nav){padding-left:18px}.freelancer-launch-nav{gap:10px}.freelancer-dashboard-search{width:min(400px,42%)}.freelancer-header-profile{max-width:150px}}
+@media(max-width:740px){.workspace-side-nav{position:fixed;inset:auto 10px max(10px,env(safe-area-inset-bottom)) 10px;width:auto;height:65px;overflow:visible;scrollbar-width:none}.freelancer-launch{display:block}.freelancer-launch>:not(.workspace-side-nav){padding-left:0}.freelancer-launch-hero{isolation:isolate}.freelancer-hero-shield{right:12%;width:56px;height:56px}.freelancer-chart-bars{height:132px}.freelancer-chart-svg{height:106px}}
+@media(max-width:430px){.workspace-side-nav nav{justify-content:space-between;gap:0}.workspace-side-nav nav a,.workspace-side-nav nav a:nth-child(4),.workspace-side-nav nav a:nth-child(6),.workspace-side-nav nav a:nth-child(7){display:flex;min-width:0;flex:1;padding-inline:0}.workspace-side-nav nav a span{max-width:100%;font-size:6.5px;line-height:1;letter-spacing:-.02em;white-space:nowrap}.workspace-side-nav nav a svg{width:16px;height:16px}.freelancer-launch{padding-bottom:96px}.freelancer-hero-shield{right:8%;width:48px;height:48px}.freelancer-hero-shield svg{width:28px;height:28px}}
