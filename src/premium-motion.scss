@@ -294,6 +294,11 @@ body.has-premium-cursor, body.has-premium-cursor a, body.has-premium-cursor butt
 .freelancer-profile-form .modal__input { min-height: 43px; border-radius: 11px; font-size: 11px; }
 .freelancer-profile-form textarea.modal__input { min-height: 105px; padding: 12px; resize: vertical; }
 .freelancer-profile-form label small { color: #9f8d94; font-size: 8px; font-weight: 400; }
+.freelancer-profile-form .phone-input { min-height: 43px; padding: 0 11px; display: flex; align-items: center; gap: 9px; border: 1px solid rgba(237,185,196,.18); border-radius: 11px; background: rgba(255,255,255,.035); color: #f4e8eb; }
+.freelancer-profile-form .phone-input:focus-within { border-color: rgba(237,185,196,.48); box-shadow: 0 0 0 3px rgba(220,161,161,.08); }
+.freelancer-profile-form .phone-input>b { flex: none; padding-right: 9px; border-right: 1px solid rgba(237,185,196,.2); color: #edb9c4; font-size: 12px; font-weight: 750; }
+.freelancer-profile-form .phone-input input.modal__input { width: 100%; min-width: 0; min-height: 40px; padding: 0; border: 0; border-radius: 0; outline: 0; background: transparent; box-shadow: none; color: inherit; letter-spacing: .04em; }
+.freelancer-profile-form .phone-input input.modal__input:focus { border: 0; box-shadow: none; }
 .freelancer-profile-intro { margin: 0; color: #b6a7ad; font-size: 10px; line-height: 1.7; }
 .freelancer-profile-feedback { padding: 10px; border: 1px solid rgba(201,121,131,.2); border-radius: 10px; background: rgba(201,121,131,.08); color: #f0cbd0; font-size: 9px; }
 .freelancer-launch { min-height: 100vh; padding: 0 clamp(18px,6.5vw,95px); overflow: hidden; background: radial-gradient(ellipse at 50% -6%,rgba(220,161,161,.16),transparent 36%),radial-gradient(ellipse at 96% 70%,rgba(109,29,58,.16),transparent 35%),#100d10; color: #f9f1ef; }
