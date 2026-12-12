@@ -17,7 +17,7 @@ export function openFreelancerProfileEditor({ profile, user, supabase, modalLaye
     : `<span>${escapeHtml(initialsFor(profile.display_name || metadata.display_name || user.email))}</span>`;
 
   openModal('Shape your public profile', `<form id="freelancer-profile-form" class="freelancer-profile-form" novalidate>
-    <p class="freelancer-profile-intro">Your profile saves automatically as you edit. Add a clear photo, the work you do, and the experience clients should know about.</p>
+    <p class="freelancer-profile-intro">Your profile saves automatically as you edit. Add a clear photo, the work you do, and the experience clients should know about. Approved profiles are visible in the public directory.</p>
     <section class="profile-avatar-editor"><span class="profile-avatar-preview" data-profile-photo-preview>${avatarPreview}</span><div><b>Profile picture</b><small>JPG, PNG, or WebP · up to 2 MB</small><label class="profile-photo-button">Choose photo<input name="avatar_file" type="file" accept="image/jpeg,image/png,image/webp" data-profile-photo></label></div></section>
     <label>Display name<input class="modal__input" name="display_name" maxlength="72" value="${escapeHtml(profile.display_name || metadata.display_name || '')}"></label>
     <label>Studio name<input class="modal__input" name="workspace_name" maxlength="80" value="${escapeHtml(profile.workspace_name || metadata.workspace_name || '')}"></label>
