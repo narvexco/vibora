@@ -1742,7 +1742,7 @@ function beginResendCooldown(button, seconds = 60) {
 function renderEmailConfirmationCard(email, role) {
   const wrap = app.querySelector('.auth-form-wrap');
   if (!wrap) return;
-  wrap.innerHTML = '<section class="auth-confirmation" aria-labelledby="confirmation-title"><div class="auth-confirmation__icon" aria-hidden="true">✉</div><span class="public-kicker">ONE SMALL STEP LEFT</span><h2 id="confirmation-title">Check your inbox<i>.</i></h2><p>Check your email to confirm your Vibora account, then sign in.</p><div class="auth-confirmation__address"><small>CONFIRMATION SENT TO</small><b data-confirmation-email></b></div><div class="auth-feedback" data-confirmation-feedback aria-live="polite" hidden></div><button class="social-signin auth-resend" type="button" data-resend-confirmation>Resend email</button><a class="auth-confirmation__back" href="/login?role=${encodeURIComponent(role)}">Back to sign in <span>↗</span></a></section>';
+  wrap.innerHTML = '<section class="auth-confirmation" aria-labelledby="confirmation-title"><div class="auth-confirmation__icon" aria-hidden="true">✉</div><span class="public-kicker">ONE SMALL STEP LEFT</span><h2 id="confirmation-title">Check your inbox<i>.</i></h2><p>Vibora requested a confirmation email. Check Inbox, Spam, and Promotions before trying the latest link below.</p><div class="auth-confirmation__address"><small>EMAIL ADDRESS</small><b data-confirmation-email></b></div><div class="auth-confirmation__delivery-note">If no message arrives, the project owner needs to configure a custom email sender in Supabase Auth → SMTP Settings. Supabase’s default sender does not deliver to general public signups.</div><div class="auth-feedback" data-confirmation-feedback aria-live="polite" hidden></div><button class="social-signin auth-resend" type="button" data-resend-confirmation>Resend email</button><a class="auth-confirmation__back" href="/login?role=${encodeURIComponent(role)}">Back to sign in <span>↗</span></a></section>';
   wrap.querySelector('[data-confirmation-email]').textContent = email;
   const button = wrap.querySelector('[data-resend-confirmation]');
   const feedback = wrap.querySelector('[data-confirmation-feedback]');
@@ -1759,13 +1759,13 @@ function renderEmailConfirmationCard(email, role) {
       if (error) throw error;
       feedback.hidden = false;
       feedback.classList.remove('is-error');
-      feedback.textContent = 'A fresh confirmation link is on its way. Use the newest email.';
+      feedback.textContent = 'Supabase accepted the resend request. Use the newest email if it arrives; check Spam and Promotions too.';
       beginResendCooldown(button);
     } catch (error) {
       console.error('Vibora confirmation resend failed:', error);
       feedback.hidden = false;
       feedback.classList.add('is-error');
-      feedback.textContent = 'We could not resend the confirmation email. Wait a moment and try again.';
+      feedback.textContent = friendlyAuthError(error, 'signup');
       button.disabled = false;
       button.textContent = 'Resend email';
     }
@@ -1790,9 +1790,22 @@ function attachResendControl(feedback, email, role) {
         options: { emailRedirectTo: authRedirectUrl('/auth/callback', { role, flow: 'email-confirmation' }) },
       });
       if (error) throw error;
+      feedback.hidden = false;
+      feedback.classList.remove('is-error');
+      feedback.textContent = 'Supabase accepted the resend request. Use the newest email if it arrives; check Spam and Promotions too.';
       beginResendCooldown(button);
     } catch (error) {
       console.error('Vibora confirmation resend failed:', error);
+      const existing = button.parentElement;
+      let message = existing?.querySelector('[data-resend-error]');
+      if (!message) {
+        message = document.createElement('span');
+        message.dataset.resendError = 'true';
+        message.className = 'auth-inline-resend-error';
+        message.setAttribute('role', 'status');
+        button.insertAdjacentElement('afterend', message);
+      }
+      message.textContent = friendlyAuthError(error, 'signup');
       button.disabled = false;
       button.textContent = 'Resend confirmation email';
     }
@@ -1803,6 +1816,10 @@ function attachResendControl(feedback, email, role) {
 function friendlyAuthError(error, mode) {
   const code = String(error?.code || error?.status || '').toLowerCase();
   const message = String(error?.message || '').toLowerCase();
+  if (code.includes('email_address_not_authorized') || message.includes('email address not authorized')) return 'Supabase blocked delivery to this address because custom SMTP is not configured. Set up a custom SMTP provider in Supabase Authentication → SMTP Settings, then resend.';
+  if (code.includes('over_email_send_rate_limit') || code === '429' || message.includes('email rate limit')) return 'Supabase’s email limit was reached. Configure a custom SMTP provider in Supabase Authentication → SMTP Settings, wait for the limit window, then resend.';
+  if (message.includes('redirect') && (message.includes('not allowed') || message.includes('url'))) return 'Supabase rejected the confirmation link destination. Add https://vibora-psi.vercel.app/auth/callback under Supabase Authentication → URL Configuration → Redirect URLs.';
+  if (message.includes('smtp') || message.includes('email provider')) return 'Supabase could not send this email. Check the SMTP host, port, username, password, and verified sender address in Supabase Authentication → SMTP Settings.';
   if (code.includes('email_not_confirmed') || message.includes('email not confirmed')) return 'Please confirm your email first. Check your inbox or resend the confirmation link below.';
   if (code.includes('user_already_exists') || code.includes('email_exists') || message.includes('already registered') || message.includes('already been registered')) {
     return mode === 'signup'
@@ -1811,6 +1828,7 @@ function friendlyAuthError(error, mode) {
   }
   if (message.includes('invalid login credentials')) return 'Email or password is incorrect. Check both and try again.';
   if (message.includes('password')) return error.message;
+  if (mode === 'signup') return 'We could not create the account or request its confirmation email. Check the Supabase Auth logs and SMTP configuration, then try again.';
   return 'We could not complete that request. Check your details and try again.';
 }
 

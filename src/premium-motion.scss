@@ -121,6 +121,8 @@ html { background:var(--theme-bg); }
 .auth-confirmation__address { display:grid; gap:6px; margin:20px 0 14px; padding:14px; border:1px solid rgba(109,29,58,.12); border-radius:11px; background:rgba(220,161,161,.1); }
 .auth-confirmation__address small { color:#866a76; font:9px 'DM Mono',monospace; letter-spacing:.08em; }
 .auth-confirmation__address b { color:#432d38; font-size:13px; overflow-wrap:anywhere; }
+.auth-confirmation__delivery-note { margin:13px 0; padding:11px 12px; border:1px solid rgba(109,29,58,.12); border-radius:10px; background:rgba(220,161,161,.08); color:#78646d; font-size:10px; line-height:1.65; }
+.auth-inline-resend-error { display:block; margin-top:7px; color:#a2374b; font-size:10px; line-height:1.55; }
 .auth-confirmation .auth-resend { margin-top:14px; }
 .auth-confirmation__back { display:inline-flex; gap:9px; margin-top:19px; color:#792644; font-size:12px; font-weight:700; }
 .auth-spinner { width:14px; height:14px; border:2px solid currentColor; border-right-color:transparent; border-radius:50%; animation:auth-spin .7s linear infinite; }
