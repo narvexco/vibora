@@ -80,8 +80,12 @@ export function openFreelancerProfileEditor({ profile, user, supabase, modalLaye
     const bioNode = document.querySelector('[data-freelancer-bio]');
     if (bioNode) bioNode.textContent = next.public_bio || 'Your introduction will appear here after you add it.';
     const avatarNode = document.querySelector('[data-freelancer-avatar]');
+    const headerAvatar = document.querySelector('[data-header-avatar]');
     const avatarUrl = publicAvatarUrl(supabase, user.id, next.avatar_path);
     if (avatarNode) avatarNode.innerHTML = avatarUrl ? `<img src="${escapeHtml(avatarUrl)}" alt="">` : escapeHtml(initialsFor(name));
+    if (headerAvatar) headerAvatar.innerHTML = avatarUrl ? `<img src="${escapeHtml(avatarUrl)}" alt="">` : escapeHtml(initialsFor(name));
+    const headerName = document.querySelector('[data-header-freelancer-name]');
+    if (headerName) headerName.textContent = name;
     const experienceNode = document.querySelector('[data-freelancer-experience]');
     if (experienceNode) experienceNode.textContent = next.years_experience ? `${next.years_experience} years of experience` : '';
     const skillsNode = document.querySelector('[data-freelancer-skills]');
