@@ -5,11 +5,15 @@ import { renderProjectsPage } from './projects.js';
 import { renderAiToolsPage } from './ai-tools.js';
 import { renderOperationsPage } from './operations.js';
 import { rankFreelancers } from './marketplace-utils.js';
-import { normalizeIndianWhatsApp, toIndianMobileInput } from './phone-utils.js';
+import { openFreelancerProfileEditor } from './freelancer-profile-editor.js';
 import { getPostAuthDestination } from './lib/auth-navigation.js';
 import { checkGoogleOAuthProvider, getWorkspaceProfile, initializeSupabase, recordAuthEvent, supabase, supabaseConfigured } from './lib/supabase.js';
 
 const VIBORA_PRODUCTION_ORIGIN = import.meta.env.VITE_PUBLIC_APP_URL?.trim() || 'https://vibora-psi.vercel.app';
+function publicFreelancerAvatarUrl(userId, path) {
+  if (!supabase || typeof path !== 'string' || !new RegExp(`^${userId}/avatar\\.(?:jpg|png|webp)$`).test(path)) return '';
+  return supabase.storage.from('vibora-avatars').getPublicUrl(path).data.publicUrl || '';
+}
 function applyTheme(theme, save = false) {
   const selected = theme === 'light' ? 'light' : 'dark';
   document.documentElement.dataset.theme = selected;
@@ -106,7 +110,7 @@ async function renderFreelancerLaunchWorkspace() {
   const initials = escapeAdminHtml(String(account.name || 'V').trim().split(/\s+/).map((part) => part[0]).join('').slice(0, 2).toUpperCase() || 'V');
   app.innerHTML = `<main class="freelancer-launch" id="freelancer-home"><aside class="workspace-side-nav"><a class="workspace-side-brand" href="/">${wordmark}</a><span class="workspace-side-caption">FREELANCER STUDIO</span><nav aria-label="Freelancer workspace"><a class="is-current" href="#freelancer-home">${icon('overview',17)}<span>Overview</span></a><a href="#freelancer-profile">${icon('leads',17)}<span>My profile</span></a><a href="/projects">${icon('projects',17)}<span>Projects</span></a><a href="#freelancer-payments">${icon('payments',17)}<span>Payments</span></a><a href="/ai-tools">${icon('copilot',17)}<span>Assistant</span></a></nav><a class="workspace-side-bottom" href="/marketplace">View public profiles ${icon('arrow',13)}</a></aside><header class="freelancer-launch-nav"><span class="freelancer-launch-secure">${icon('lock',13)} PRIVATE WORKSPACE</span><button type="button" class="freelancer-signout" data-freelancer-signout>Sign out ${icon('arrow',13)}</button></header>
     <section class="freelancer-launch-hero"><span class="public-kicker"><i></i> YOUR INDEPENDENT PRACTICE</span><h1>Your studio<br><em>starts here.</em></h1><p>A clear place to introduce your work, meet a good-fit client, and make the next step feel simple.</p><div class="freelancer-launch-actions"><button type="button" class="public-button" data-profile-edit>Complete your profile <span>↗</span></button><a class="freelancer-edit-link" href="/projects">Browse projects ${icon('arrow',12)}</a><span class="freelancer-account-status" data-freelancer-status>${icon('clock',13)} PROFILE IN REVIEW</span><button type="button" class="freelancer-review-refresh" data-refresh-freelancer-status hidden>Check approval status ↻</button></div></section>
-    <section class="freelancer-launch-grid"><article class="freelancer-studio-card" id="freelancer-profile"><div class="freelancer-studio-card__head"><span class="public-kicker">YOUR PROFILE PREVIEW</span><button type="button" class="freelancer-edit-link" data-profile-edit>Edit profile ${icon('arrow',12)}</button></div><div class="freelancer-studio-identity"><span class="freelancer-studio-avatar" data-freelancer-avatar>${initials}</span><div><h2 data-freelancer-name>${safeName}</h2><p data-freelancer-workspace>${escapeAdminHtml(account.workspace || 'Add your studio name')}</p></div></div><p class="freelancer-studio-focus" data-freelancer-focus>Choose the skills you want clients to find.</p><p class="freelancer-studio-bio" data-freelancer-bio>Your introduction will appear here after you add it.</p><div class="freelancer-studio-foot"><span>${icon('shield',13)} Only you can see this preview while it is under review</span><span data-freelancer-profile-state>PROFILE NEEDS DETAILS</span></div></article>
+    <section class="freelancer-launch-grid"><article class="freelancer-studio-card" id="freelancer-profile"><div class="freelancer-studio-card__head"><span class="public-kicker">YOUR PROFILE PREVIEW</span><button type="button" class="freelancer-edit-link" data-profile-edit>Edit profile ${icon('arrow',12)}</button></div><div class="freelancer-studio-identity"><span class="freelancer-studio-avatar" data-freelancer-avatar>${initials}</span><div><h2 data-freelancer-name>${safeName}</h2><p data-freelancer-workspace>${escapeAdminHtml(account.workspace || 'Add your studio name')}</p></div></div><p class="freelancer-studio-focus" data-freelancer-focus>Choose the skills you want clients to find.</p><p class="freelancer-studio-experience" data-freelancer-experience></p><div class="freelancer-studio-tags" data-freelancer-skills></div><p class="freelancer-studio-bio" data-freelancer-bio>Your introduction will appear here after you add it.</p><div class="freelancer-studio-foot"><span>${icon('shield',13)} Only you can see this preview while it is under review</span><span data-freelancer-profile-state>PROFILE NEEDS DETAILS</span></div></article>
       <article class="freelancer-first-work"><span class="freelancer-orbit" aria-hidden="true"><i></i><b></b><strong>V</strong></span><div><span class="public-kicker" data-workspace-opening-label>YOUR NEXT GOOD THING</span><h2 data-workspace-opening-title>No projects yet.</h2><p data-workspace-opening-copy>Your account is being reviewed. You can prepare your profile now; after approval, your private tools for clients, work, and earnings will unlock.</p><span class="freelancer-data-note" data-workspace-opening-note>PROFILE PREVIEW · NOT PUBLIC YET</span></div></article>
     </section><section class="freelancer-manage" data-approved-workspace hidden><div class="freelancer-manage-head"><div><span class="public-kicker">YOUR PRIVATE STUDIO</span><h2>Keep your work <em>in motion.</em></h2><p>Manage your own client list, projects, and money records in this private workspace.</p></div><div class="freelancer-manage-actions"><button type="button" class="button button--quiet" data-add-client>${icon('plus',14)} Add client</button><button type="button" class="button button--quiet" data-add-work>${icon('plus',14)} Add work</button><button type="button" class="button button--primary" data-add-charge>${icon('plus',14)} Add charge</button></div></div><div class="freelancer-earnings-strip"><article><small>RECORDED AS PAID</small><b data-earnings-paid>₹0</b></article><article><small>OPEN CHARGES</small><b data-earnings-open>₹0</b></article><article><small>PROJECT VALUE</small><b data-earnings-projects>₹0</b></article><span>Private bookkeeping records · Vibora does not collect or transfer money.</span></div><section id="freelancer-payments" class="vibora-pay-card" aria-labelledby="vibora-pay-title"><div class="vibora-pay-brand"><span class="vibora-pay-mark">₹</span><div><span class="public-kicker">VIBORA PAY · PAYOUT PREFERENCE</span><h3 id="vibora-pay-title">Choose where payouts should go.</h3><p>Add a UPI ID you control. It stays private to your account.</p></div><span class="vibora-pay-status" data-payout-status>Loading…</span></div><form class="vibora-pay-form" data-payout-form><label for="payout-upi-id">UPI ID <small>Example: name@bank</small></label><div class="vibora-pay-entry"><input id="payout-upi-id" name="upi_vpa" type="text" inputmode="email" autocomplete="off" maxlength="120" placeholder="yourname@bank" pattern="[A-Za-z0-9._-]{2,64}@[A-Za-z][A-Za-z0-9.-]{1,30}" aria-describedby="payout-privacy-note"><button type="submit" class="button button--primary" data-payout-save>Save UPI ID</button></div><p class="vibora-pay-feedback" data-payout-feedback aria-live="polite" hidden></p></form><div class="vibora-pay-bank"><span class="vibora-pay-bank-icon">⌑</span><span><b>Bank payout account</b><small>Provider-hosted linking becomes available when live marketplace payouts are approved.</small></span><span class="vibora-pay-bank-state">NOT CONNECTED</span></div><p class="vibora-pay-note" id="payout-privacy-note">Your UPI ID is stored in a private, owner-only record. Bank account linking and real payouts will be completed through a verified payment provider after Vibora enables live marketplace payouts. Never enter a UPI PIN, OTP, card PIN, or bank password here.</p></section><div class="freelancer-manage-grid"><article class="freelancer-manage-card"><div><span>CLIENTS</span><b data-client-count>0</b></div><div class="freelancer-record-list" data-client-list><p class="freelancer-record-empty">Your clients will appear here.</p></div></article><article class="freelancer-manage-card"><div><span>YOUR WORK</span><b data-work-count>0</b></div><div class="freelancer-record-list" data-work-list><p class="freelancer-record-empty">Add a project to keep its details in one place.</p></div></article><article class="freelancer-manage-card"><div><span>CHARGES & EARNINGS</span><b data-charge-count>0</b></div><div class="freelancer-record-list" data-charge-list><p class="freelancer-record-empty">Track a quote, payment request, or amount received.</p></div></article></div><article class="freelancer-account-settings"><div><span class="public-kicker">ACCOUNT & PERSONAL DETAILS</span><h3>Your account, your keys.</h3><p><span>Email address</span><b data-freelancer-account-email></b></p></div><button type="button" class="button button--quiet" data-change-freelancer-password>${icon('lock',14)} Change password</button></article><p class="freelancer-manage-feedback" data-workspace-feedback hidden></p></section><footer class="freelancer-launch-footer">${wordmark}<span>INDEPENDENT WORK, HELD WITH CARE.</span><a href="/">Visit Vibora ↗</a></footer></main>`;
 
@@ -116,54 +120,10 @@ async function renderFreelancerLaunchWorkspace() {
     sessionStorage.removeItem('vibora:freelancerPreviewAuth');
     navigateTo('/login?role=freelancer');
   });
-  const openProfileEditor = (profile, user) => {
-    openModal('Shape your public profile', `<form id="freelancer-profile-form" class="freelancer-profile-form"><p class="freelancer-profile-intro">Set the details clients can use to find and understand your work. Your email and private account information stay hidden.</p><label>Display name<input class="modal__input" name="display_name" maxlength="72" required value="${escapeAdminHtml(profile.display_name || user.user_metadata?.display_name || '')}"></label><label>Studio name<input class="modal__input" name="workspace_name" maxlength="80" value="${escapeAdminHtml(profile.workspace_name || user.user_metadata?.workspace_name || '')}"></label><label>Primary service / headline<input class="modal__input" name="primary_skill" maxlength="90" required placeholder="e.g. Skincare brand designer" value="${escapeAdminHtml(user.user_metadata?.primary_skill || '')}"></label><label>Search tags<input class="modal__input" name="skills" maxlength="220" required placeholder="Skincare, beauty branding, product design" value="${escapeAdminHtml((Array.isArray(user.user_metadata?.skills) ? user.user_metadata.skills : String(user.user_metadata?.skills || '').split(',')).filter(Boolean).slice(0, 4).join(', '))}"><small>Enter 3 or 4 specific skills, separated by commas. Clients and Vibora’s guide use these tags to find a close match.</small></label><label>Short introduction<textarea class="modal__input" name="public_bio" rows="4" maxlength="280" placeholder="A few lines about the work you do and how you approach it.">${escapeAdminHtml(user.user_metadata?.public_bio || '')}</textarea><small>Up to 280 characters</small></label><label>WhatsApp number <span class="profile-field-hint">10-digit Indian mobile number</span><span class="phone-input"><b aria-hidden="true">+91</b><input class="modal__input" name="whatsapp_number" type="tel" inputmode="numeric" maxlength="14" pattern="[6-9][0-9]{9}" minlength="10" placeholder="9876543210" data-indian-mobile required value="${escapeAdminHtml(toIndianMobileInput(user.user_metadata?.whatsapp_number || ''))}"></span></label><label class="profile-whatsapp-consent"><input name="whatsapp_public" type="checkbox" required ${user.user_metadata?.whatsapp_public === true ? 'checked' : ''}><span>I agree that signed-in client accounts can view this number and contact me on WhatsApp</span></label><p class="profile-field-hint">Your profile needs a WhatsApp number and your consent to share it with signed-in client accounts.</p><div class="freelancer-profile-feedback" aria-live="polite" hidden></div><button type="submit" class="button button--primary">Save profile ${icon('arrow',14)}</button></form>`, true);
-    const form = modalLayer.querySelector('#freelancer-profile-form');
-    const phoneField = form?.elements.namedItem('whatsapp_number');
-    phoneField?.addEventListener('input', () => { const formatted = toIndianMobileInput(phoneField.value); if (formatted !== phoneField.value) phoneField.value = formatted; });
-    form?.addEventListener('submit', async (event) => {
-      event.preventDefault();
-      const values = Object.fromEntries(new FormData(form).entries());
-      const nextProfile = {
-        display_name: String(values.display_name || '').trim().slice(0, 72),
-        workspace_name: String(values.workspace_name || '').trim().slice(0, 80),
-        primary_skill: String(values.primary_skill || '').trim().slice(0, 90),
-        skills: [...new Set(String(values.skills || '').split(',').map((tag) => tag.trim().replace(/\s+/g, ' ').slice(0, 40)).filter(Boolean))].slice(0, 4),
-        public_bio: String(values.public_bio || '').trim().slice(0, 280),
-        whatsapp_number: normalizeIndianWhatsApp(values.whatsapp_number),
-        whatsapp_public: values.whatsapp_public === 'on',
-      };
-      const feedback = form.querySelector('.freelancer-profile-feedback');
-      const submit = form.querySelector('[type="submit"]');
-      if (!/^91[6-9]\d{9}$/.test(nextProfile.whatsapp_number) || !nextProfile.whatsapp_public) {
-        feedback.hidden = false;
-        feedback.textContent = 'Enter a valid 10-digit Indian mobile number and agree to share it with signed-in client accounts.';
-        return;
-      }
-      if (nextProfile.skills.length < 3 || String(values.skills || '').split(',').filter((tag) => tag.trim()).length > 4) {
-        feedback.hidden = false;
-        feedback.textContent = 'Add 3 or 4 distinct skill tags, separated by commas, so clients can find the right profile.';
-        return;
-      }
-      submit.disabled = true;
-      submit.textContent = 'Saving securely…';
-      try {
-        const { error: authError } = await supabase.auth.updateUser({ data: { primary_skill: nextProfile.primary_skill, skills: nextProfile.skills, public_bio: nextProfile.public_bio, whatsapp_number: nextProfile.whatsapp_number, whatsapp_public: nextProfile.whatsapp_public } });
-        if (authError) throw authError;
-        const { error: profileError } = await supabase.from('profiles').update({ display_name: nextProfile.display_name, workspace_name: nextProfile.workspace_name }).eq('id', user.id);
-        if (profileError) throw profileError;
-        sessionStorage.setItem('vibora:account', JSON.stringify({ name: nextProfile.display_name, workspace: nextProfile.workspace_name, email: user.email, role: 'freelancer' }));
-        closeModal();
-        await renderFreelancerLaunchWorkspace();
-        showToast('Profile saved', 'Your profile is ready for admin review.');
-      } catch {
-        feedback.hidden = false;
-        feedback.textContent = 'We could not save your profile. Check your connection and try again.';
-        submit.disabled = false;
-        submit.innerHTML = `Save profile ${icon('arrow',14)}`;
-      }
-    });
-  };
+  const openProfileEditor = (profile, user) => openFreelancerProfileEditor({
+    profile, user, supabase, modalLayer, openModal, closeModal, showToast,
+    escapeHtml: escapeAdminHtml, renderWorkspace: renderFreelancerLaunchWorkspace,
+  });
 
   app.querySelectorAll('[data-profile-edit]').forEach((button) => button.addEventListener('click', async () => {
     if (!supabase) return showToast('Profile unavailable', 'Supabase authentication is not configured.', 'warning');
@@ -186,13 +146,17 @@ async function renderFreelancerLaunchWorkspace() {
       const focus = user.user_metadata?.primary_skill || '';
       const profileSkills = Array.isArray(user.user_metadata?.skills) ? user.user_metadata.skills.slice(0, 4) : String(user.user_metadata?.skills || '').split(',').map((skill) => skill.trim()).filter(Boolean).slice(0, 4);
       const bio = user.user_metadata?.public_bio || '';
+      const yearsExperience = Math.max(0, Math.min(60, Number(user.user_metadata?.years_experience) || 0));
       const status = user.app_metadata?.vibora_account_status || 'Review';
       const paymentNavItem = app.querySelector('.workspace-side-nav a[href="#freelancer-payments"]');
       if (paymentNavItem) paymentNavItem.hidden = status !== 'Active';
       app.querySelector('[data-freelancer-name]').textContent = freshName;
-      app.querySelector('[data-freelancer-avatar]').textContent = freshName.trim().split(/\s+/).map((part) => part[0]).join('').slice(0, 2).toUpperCase() || 'F';
+      const avatarNode = app.querySelector('[data-freelancer-avatar]');
+      const avatarUrl = publicFreelancerAvatarUrl(user.id, user.user_metadata?.avatar_path);
+      if (avatarNode) avatarNode.innerHTML = avatarUrl ? `<img src="${escapeAdminHtml(avatarUrl)}" alt="">` : escapeAdminHtml(freshName.trim().split(/\s+/).map((part) => part[0]).join('').slice(0, 2).toUpperCase() || 'F');
       app.querySelector('[data-freelancer-workspace]').textContent = workspace || 'Add your studio name';
       app.querySelector('[data-freelancer-focus]').textContent = focus || 'Choose the skills you want clients to find.';
+      app.querySelector('[data-freelancer-experience]').textContent = yearsExperience ? `${yearsExperience} years of experience` : '';
       let skillTags = app.querySelector('[data-freelancer-skills]');
       if (!skillTags) {
         skillTags = document.createElement('div');
@@ -1063,6 +1027,7 @@ function buildAdminProfileMarkup(account, status, live) {
   const email = escapeAdminHtml(account.email || 'No email on file');
   const photo = /^https:\/\/[^\s"'<>]+$/i.test(account.photo || '') ? escapeAdminHtml(account.photo) : '';
   const initials = escapeAdminHtml(account.avatar || 'F');
+  const experience = Number(account.yearsExperience) > 0 ? `<small>${escapeAdminHtml(account.yearsExperience)} years’ experience</small>` : '';
   const planKey = adminPlanKey(account);
   const rating = account.ratingsReady === false ? 'Unavailable' : account.rating && account.rating !== 'New' ? escapeAdminHtml(account.rating) : '—';
   const projects = account.projects !== null && account.projects !== undefined && Number.isFinite(Number(account.projects)) ? escapeAdminHtml(account.projects) : '—';
@@ -1079,7 +1044,7 @@ function buildAdminProfileMarkup(account, status, live) {
   return `<div class="admin-profile-detail" data-profile-live="${live ? 'true' : 'false'}">
     <section class="admin-profile-showcase" data-profile-tilt>
       <div class="profile-showcase-orbit profile-showcase-orbit--one"></div><div class="profile-showcase-orbit profile-showcase-orbit--two"></div>
-      <div class="profile-showcase-person"><div class="profile-showcase-photo">${photo ? `<img src="${photo}" alt="${safeName}" loading="lazy" data-fallback-avatar>` : ''}<span ${photo ? 'hidden' : ''}>${initials}</span></div><div><span class="profile-live-state"><i></i>${profileType}</span><h3>${safeName}</h3><p>${studio} <i>·</i> ${focus}</p><div class="profile-contact-line">${email}</div></div></div>
+      <div class="profile-showcase-person"><div class="profile-showcase-photo">${photo ? `<img src="${photo}" alt="${safeName}" loading="lazy" data-fallback-avatar>` : ''}<span ${photo ? 'hidden' : ''}>${initials}</span></div><div><span class="profile-live-state"><i></i>${profileType}</span><h3>${safeName}</h3><p>${studio} <i>·</i> ${focus}</p>${experience}<div class="profile-contact-line">${email}</div></div></div>
       <div class="profile-showcase-badges">${adminStatusLabel(status)}${account.emailVerified ? '<span class="profile-email-badge">EMAIL CONFIRMED</span>' : account.verified ? '<span class="profile-email-badge">VERIFIED PREVIEW</span>' : ''}</div>
       <div class="profile-showcase-foot"><span>MEMBER SINCE <b>${escapeAdminHtml(account.joined || '—')}</b></span><span>ACCOUNT ID <b>${escapeAdminHtml(String(account.id || '').slice(0, 8).toUpperCase() || '—')}</b></span></div>
     </section>
@@ -1583,9 +1548,12 @@ function renderCustomerMarketplaceLaunch() {
     const skillTags = (Array.isArray(person.skills) ? person.skills : []).slice(0, 4).map((skill) => `<span>${escapeAdminHtml(skill)}</span>`).join('');
     const about = escapeAdminHtml(person.about || 'A new independent profile, ready to be discovered.');
     const initials = escapeAdminHtml(person.initials || 'F');
+    const photoUrl = person.photoUrl ? escapeAdminHtml(person.photoUrl) : '';
+    const avatar = photoUrl ? `<img src="${photoUrl}" alt="${name}" loading="eager">` : initials;
+    const experience = Number(person.yearsExperience) > 0 ? `<span>${Number(person.yearsExperience)} years’ experience</span>` : '';
     const profilePath = `/marketplace?profile=${encodeURIComponent(person.id)}`;
     const projects = Array.isArray(person.work) ? person.work : [];
-    app.innerHTML = `<main class="marketplace-page public-profile-page"><header class="marketplace-nav"><a class="public-profile-back" href="/marketplace">← <span>All freelancers</span></a>${wordmark}<div class="marketplace-nav__right"><span>APPROVED PROFILE</span><a href="/login?role=client&amp;next=%2Fprojects">Sign in</a></div></header><section class="public-profile-hero"><div class="public-profile-identity"><span class="talent-avatar talent-avatar--rose">${initials}</span><span class="public-kicker"><i></i> APPROVED FOR DISCOVERY</span><h1>${name}<em>.</em></h1><p>${studio} · ${focus}</p><div class="public-profile-skill-tags">${skillTags || `<span>${focus}</span>`}</div><div class="public-profile-rating">${Number(person.reviewCount) > 0 ? `★ ${Number(person.rating).toFixed(1)} · ${Number(person.reviewCount)} verified ${Number(person.reviewCount) === 1 ? 'review' : 'reviews'}` : 'New to Vibora · No reviews yet'}</div></div><div class="public-profile-intro"><span class="public-kicker">A LITTLE ABOUT THEIR WORK</span><p>${about}</p><div class="public-profile-actions"><a class="public-button public-button--small" href="/projects">Start a project ↗</a><span class="public-profile-contact-note">WhatsApp contact unlocks after you select this freelancer’s proposal.</span></div></div></section><section class="public-profile-work-page"><div><span class="public-kicker">SELECTED WORK</span><h2>Work that speaks<br><em>for itself.</em></h2></div>${projects.length ? `<div class="public-profile-work">${projects.map((item) => `<article><b>${escapeAdminHtml(item.title)}</b><p>${escapeAdminHtml(item.description || 'Project details available on request.')}</p><small>${escapeAdminHtml(item.status || 'Selected work')}</small></article>`).join('')}</div>` : '<p class="public-profile-no-work">Selected projects will appear here when this freelancer adds them to their portfolio.</p>'}</section><footer class="marketplace-footer">${wordmark}<span>VIBORA · A CLEARER WAY TO FIND GOOD WORK</span><a href="/marketplace">Back to all talent ↗</a></footer></main>`;
+    app.innerHTML = `<main class="marketplace-page public-profile-page"><header class="marketplace-nav"><a class="public-profile-back" href="/marketplace">← <span>All freelancers</span></a>${wordmark}<div class="marketplace-nav__right"><span>APPROVED PROFILE</span><a href="/login?role=client&amp;next=%2Fprojects">Sign in</a></div></header><section class="public-profile-hero"><div class="public-profile-identity"><span class="talent-avatar talent-avatar--rose">${avatar}</span><span class="public-kicker"><i></i> APPROVED FOR DISCOVERY</span><h1>${name}<em>.</em></h1><p>${studio} · ${focus}</p><div class="public-profile-skill-tags">${skillTags || `<span>${focus}</span>`}${experience}</div><div class="public-profile-rating">${Number(person.reviewCount) > 0 ? `★ ${Number(person.rating).toFixed(1)} · ${Number(person.reviewCount)} verified ${Number(person.reviewCount) === 1 ? 'review' : 'reviews'}` : 'New to Vibora · No reviews yet'}</div></div><div class="public-profile-intro"><span class="public-kicker">A LITTLE ABOUT THEIR WORK</span><p>${about}</p><div class="public-profile-actions"><a class="public-button public-button--small" href="/projects">Start a project ↗</a><span class="public-profile-contact-note">WhatsApp contact unlocks after you select this freelancer’s proposal.</span></div></div></section><section class="public-profile-work-page"><div><span class="public-kicker">SELECTED WORK</span><h2>Work that speaks<br><em>for itself.</em></h2></div>${projects.length ? `<div class="public-profile-work">${projects.map((item) => `<article><b>${escapeAdminHtml(item.title)}</b><p>${escapeAdminHtml(item.description || 'Project details available on request.')}</p><small>${escapeAdminHtml(item.status || 'Selected work')}</small></article>`).join('')}</div>` : '<p class="public-profile-no-work">Selected projects will appear here when this freelancer adds them to their portfolio.</p>'}</section><footer class="marketplace-footer">${wordmark}<span>VIBORA · A CLEARER WAY TO FIND GOOD WORK</span><a href="/marketplace">Back to all talent ↗</a></footer></main>`;
     document.title = `${person.name || 'Freelancer'} — Vibora`;
   };
   void (async () => {
@@ -1619,15 +1587,21 @@ function renderCustomerMarketplaceLaunch() {
         ? '<span>★ ' + escapeAdminHtml(Number(person.rating).toFixed(1)) + ' · ' + escapeAdminHtml(person.reviewCount) + ' verified project review' + (Number(person.reviewCount) === 1 ? '' : 's') + '</span>'
         : '<span>New to Vibora</span>';
       const searchText = escapeAdminHtml([person.name, person.studio, person.focus, person.about, ...(person.skills || [])].join(' ').toLowerCase());
+      const avatar = person.photoUrl ? '<img src="' + escapeAdminHtml(person.photoUrl) + '" alt="" loading="lazy" decoding="async">' : initials;
+      const experience = Number(person.yearsExperience) > 0 ? '<span>' + escapeAdminHtml(person.yearsExperience) + ' yrs experience</span>' : '';
       return '<button class="talent-card talent-card--live" type="button" data-public-profile data-profile-id="' + escapeAdminHtml(person.id) + '" data-search="' + searchText + '" style="--talent-order:' + index + '">'
-        + '<span class="talent-card__top"><span class="talent-avatar talent-avatar--rose">' + initials + '</span><span class="talent-profile-state"><i></i> APPROVED</span></span>'
-        + '<span class="talent-card__identity"><b>' + name + '</b><small>' + studio + '</small></span><span class="talent-card__tags"><span>' + focus + '</span>' + skillTags + '</span>'
+        + '<span class="talent-card__top"><span class="talent-avatar talent-avatar--rose">' + avatar + '</span><span class="talent-profile-state"><i></i> APPROVED</span></span>'
+        + '<span class="talent-card__identity"><b>' + name + '</b><small>' + studio + '</small></span><span class="talent-card__tags"><span>' + focus + '</span>' + skillTags + experience + '</span>'
         + '<span class="talent-card__about">' + about + '</span><span class="talent-card__proof">' + ratingProof + '<b>Meet this freelancer ↗</b></span></button>';
     }).join('');
-    list.querySelectorAll('[data-public-profile]').forEach((card, index) => card.addEventListener('click', () => {
-      const person = people[index];
+    list.querySelectorAll('[data-public-profile]').forEach((card) => card.addEventListener('click', () => {
+      const person = people.find((entry) => entry.id === card.dataset.profileId);
+      if (!person) return;
       const profilePath = '/marketplace?profile=' + encodeURIComponent(person.id);
-      navigateTo(profilePath);
+      window.history.pushState(null, '', profilePath);
+      renderFullProfile(person);
+      setupPublicInteractions();
+      renderPremiumInteractions(app);
     }));
     const updateSearch = () => {
       const term = search.value.trim().toLowerCase();
@@ -1656,16 +1630,7 @@ function renderCustomerMarketplaceLaunch() {
     error.hidden = true;
     count.textContent = 'LOADING';
     try {
-      const headers = { Accept: 'application/json' };
-      if (supabase) {
-        const { data: sessionData } = await supabase.auth.getSession();
-        const user = sessionData.session?.user;
-        if (user) {
-          const profile = await getWorkspaceProfile(user);
-          if (profile?.role === 'client') headers.Authorization = `Bearer ${sessionData.session.access_token}`;
-        }
-      }
-      const response = await fetch('/api/freelancers', { headers, cache: 'no-store' });
+      const response = await fetch('/api/freelancers', { headers: { Accept: 'application/json' }, cache: 'no-store' });
       const result = await response.json().catch(() => ({}));
       if (!response.ok || !Array.isArray(result.people)) throw new Error('Directory unavailable');
       renderPeople(result.people);

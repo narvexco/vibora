@@ -191,6 +191,10 @@ async function listFreelancers(admin) {
     const work = workByOwner.get(user.id) || { active: 0, completed: 0 };
     const charges = chargeByOwner.get(user.id) || { earned: {}, monthly: {}, pending: {} };
     const rating = ratingByOwner.get(user.id);
+    const avatarPath = String(metadata.avatar_path || '');
+    const profilePhoto = new RegExp(`^${user.id}/avatar\\.(?:jpg|png|webp)$`).test(avatarPath)
+      ? admin.storage.from('vibora-avatars').getPublicUrl(avatarPath).data.publicUrl
+      : '';
 
     return [{
       id: user.id,
@@ -198,7 +202,8 @@ async function listFreelancers(admin) {
       studio: workspace,
       email,
       focus: metadata.primary_skill || metadata.discipline || 'Independent freelancer',
-      photo: safePhoto(metadata.avatar_url || metadata.picture || metadata.photo_url),
+      photo: profilePhoto || safePhoto(metadata.avatar_url || metadata.picture || metadata.photo_url),
+      yearsExperience: Math.max(0, Math.min(60, Number(metadata.years_experience) || 0)),
       avatar: initials,
       tone: 'rose',
       projects: workspaceReady ? work.completed : null,

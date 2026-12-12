@@ -843,4 +843,16 @@ body.has-premium-cursor, body.has-premium-cursor a, body.has-premium-cursor butt
   .auth-options{font-size:11px}
   .auth-switch-role{font-size:10px}
 }
+
+.freelancer-profile-form .phone-input--global select{width:min(48%,230px);min-width:118px;min-height:39px;flex:none;border:0;border-right:1px solid rgba(237,185,196,.2);outline:0;background:transparent;color:#edb9c4;font:10px 'DM Mono',monospace}
+.freelancer-profile-form .phone-input--global select option{background:#21181d;color:#f4e8eb}
+.freelancer-studio-avatar img,.talent-avatar img{width:100%;height:100%;display:block;border-radius:inherit;object-fit:cover}
+.profile-avatar-editor{display:flex;align-items:center;gap:14px;padding:13px;border:1px solid rgba(237,185,196,.17);border-radius:14px;background:rgba(255,255,255,.035)}
+.profile-avatar-editor>div{display:grid;gap:6px}.profile-avatar-editor small{color:#aa959d;font-size:9px}
+.profile-avatar-preview{width:66px;height:66px;flex:none;display:grid;place-items:center;overflow:hidden;border:1px solid rgba(237,185,196,.25);border-radius:50%;background:linear-gradient(145deg,#9d536b,#4d2034);color:#fff8f5;font:600 21px 'Space Grotesk',sans-serif}
+.profile-avatar-preview img{width:100%;height:100%;object-fit:cover}
+.profile-photo-button{position:relative;width:fit-content;padding:8px 11px;border:1px solid rgba(237,185,196,.25);border-radius:9px;color:#f4e8eb;font-size:10px;cursor:pointer}
+.profile-photo-button input{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0)}.profile-photo-button:focus-within{outline:2px solid #edb9c4;outline-offset:2px}
+.profile-autosave-state{margin:0;color:#b9a2aa;font:9px 'DM Mono',monospace}.profile-field-hint{color:#aa959d;font-size:9px;font-weight:400}
+.freelancer-studio-experience{margin:0 0 10px;color:#b8a3ab;font:9px 'DM Mono',monospace}
 .public-profile-actions{display:flex;align-items:center;flex-wrap:wrap;gap:9px;margin-top:7px}.public-profile-share{min-height:38px;padding:0 12px;display:inline-flex;align-items:center;border:1px solid rgba(109,29,58,.16);border-radius:10px;color:#702a46;font-size:10px;font-weight:700;text-decoration:none;transition:background .18s,border-color .18s}.public-profile-share:hover{border-color:rgba(109,29,58,.35);background:rgba(220,161,161,.13)}

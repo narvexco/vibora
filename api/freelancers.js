@@ -78,7 +78,13 @@ export default async function handler(req, res) {
       const work = showcaseByOwner.get(profile.id) || [];
       const rating = ratingsById.get(profile.id);
       const initials = name.split(/\s+/).map((part) => part[0]).join('').slice(0, 2).toUpperCase();
+      const avatarPath = String(metadata.avatar_path || '');
+      const photoUrl = new RegExp(`^${profile.id}/avatar\\.(?:jpg|png|webp)$`).test(avatarPath)
+        ? admin.storage.from('vibora-avatars').getPublicUrl(avatarPath).data.publicUrl
+        : '';
       return [{ id: profile.id, name, studio, focus, about, skills, initials: initials || 'F', work,
+        ...(photoUrl ? { photoUrl } : {}),
+        yearsExperience: Math.max(0, Math.min(60, Number(metadata.years_experience) || 0)),
         rating: rating ? Number(rating.average_rating) : null, reviewCount: rating ? Number(rating.review_count) : 0 }];
     }).slice(0, 100);
 
