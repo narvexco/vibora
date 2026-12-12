@@ -51,7 +51,7 @@ The `/api/ai` handler validates a strict action-specific input shape. Visitors c
 
 Phase 3 payment wiring is locked to Razorpay Test Mode. `/api/payment-order` authenticates the confirmed client, reloads the project and accepted proposal from Postgres, and derives the amount from that trusted proposal. Client-supplied amounts are never used. `/api/payment-verify` validates the Checkout HMAC and then fetches the payment from Razorpay before recording a captured state. `/api/payment-webhook` reads the raw request bytes, verifies `X-Razorpay-Signature` with constant-time comparison, hashes the body, and applies `payment.captured` / `payment.failed` through a service-role-only SQL function. The provider event ID is unique, making delivery retries idempotent. The transaction table is readable only to its project participants and the server-side master-admin endpoint. All payment endpoints reject live keys. Test records do not represent revenue, escrow, or freelancer payouts.
 
-The AI adapter uses an OpenAI-compatible HTTPS endpoint configured with server-only `AI_API_KEY`, `AI_BASE_URL`, and `AI_MODEL`. It uses a fixed system instruction, bounded prompt/output sizes, a short timeout, and structured JSON output. On missing configuration or provider failure, it returns a visibly labeled local fallback. The INR estimate is an approximate planning range, never a quote. The current per-instance request buckets are best-effort only: serverless instances do not share durable counters, so production-wide usage quotas still require a shared rate-limit store. Automatic WhatsApp delivery remains future work and requires a WhatsApp Business provider, credentials, any required approved templates, and recipient opt-in.
+The AI adapter uses an OpenAI-compatible HTTPS endpoint configured with server-only `AI_API_KEY`, `AI_BASE_URL`, and `AI_MODEL`. It uses a fixed system instruction, bounded prompt/output sizes, a short timeout, and structured JSON output. On missing provider configuration or provider failure, it returns a visibly labeled local fallback. The INR estimate is an approximate planning range, never a quote. With `supabase/ai-usage-limits.sql` applied, Vercel enforces shared IP-minute and per-user daily limits using HMAC-hashed bucket keys; the database never stores raw IPs in its quota table. Local in-memory limits remain a second layer. If the provider key is configured but the quota RPC is unavailable, model-powered requests fail closed. Automatic WhatsApp delivery remains future work and requires a WhatsApp Business provider, credentials, any required approved templates, and recipient opt-in.
 
 ## Current implementation versus roadmap
 
@@ -66,15 +66,19 @@ The AI adapter uses an OpenAI-compatible HTTPS endpoint configured with server-o
 | Project collaboration chat | Added for selected projects; row-level membership checks and Supabase Realtime |
 | Client WhatsApp contact | Freelancer opt-in; confirmed clients can open a prefilled direct WhatsApp message from a profile or proposal. Automatic messages are not sent. |
 | Freelancer-to-client WhatsApp | Client opts in when posting a brief; only approved freelancers can request that client's number for an open or active project. |
-| AI assistant | Public local recommendations and estimates at `/ai-tools`; signed-in model responses when configured; freelancer-only resume, proposal, and skill-gap tools |
+| AI assistant | Public local recommendations and estimates at `/ai-tools`; signed-in model responses when configured; freelancer-only resume, proposal, and skill-gap tools; durable hashed IP/user quotas when the migration is applied |
 | Payments | Razorpay sandbox wiring and an idempotent test ledger; live collection, escrow, split settlement, and payouts are not enabled |
 | Reviews and project reports | Implemented in `/activity`; report details are available to the master admin under Trust reports |
 | Notifications | In-app and realtime database notifications for proposal, chat, and project-complete events; email delivery is not configured |
 | Realtime updates, advanced search, report/help center | Future implementation |
 
+## Phase 4: production readiness
+
+The first Phase 4 hardening slice adds durable AI request quotas. Apply `supabase/ai-usage-limits.sql` in the production Supabase SQL Editor before enabling `AI_API_KEY`; without the quota RPC, model-powered requests return a setup error rather than running without a shared cap. Provider-backed email notifications, bounce handling/preferences, end-to-end sandbox payment exercises, and backup/restore drills remain next.
+
 ## Next architecture phases
 
 1. Configure a trusted transactional email sender and test delivery, bounces, and user notification preferences.
-2. Add durable cross-instance AI usage limits, provider spend alerts, and integration tests with a mock AI server.
+2. Add provider spend alerts and integration tests with a mock AI server.
 3. Configure test credentials and the payment webhook; exercise success, failure, duplicate delivery, and mismatch cases. Live payments, split settlement, escrow, and payouts require separate provider approval, legal/compliance review, and further implementation.
 4. Migrate high-change frontend areas to TypeScript incrementally, add stronger end-to-end coverage, operational monitoring, and tested backup/restore procedures.

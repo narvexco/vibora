@@ -1,6 +1,7 @@
 import { createClient } from '@supabase/supabase-js';
 import { consumeRequestRateLimit, extractBearerToken, getClientAddress, getSupabaseSecretKey, isApprovedPublicFreelancer, requestBodyIsWithinLimit } from './security-policy.js';
 import { fallbackAiResult, isPublicAiAction, parseAiRequest, runAiAction } from './ai-service.js';
+import { consumeDurableAiLimit, hashAiLimitBucket } from './ai-rate-limit.js';
 
 const json = (res, status, body) => res.status(status).json(body);
 const authOptions = { auth: { autoRefreshToken: false, persistSession: false, detectSessionInUrl: false } };
@@ -50,6 +51,25 @@ export default async function handler(req, res) {
     res.setHeader('Retry-After', '60');
     return json(res, 429, { error: 'Too many assistant requests. Wait a minute and try again.' });
   }
+  const url = process.env.SUPABASE_URL;
+  const secretKey = getSupabaseSecretKey();
+  const admin = url && secretKey ? createClient(url, secretKey, authOptions) : null;
+  const hasProviderKey = Boolean(String(process.env.AI_API_KEY || '').trim());
+  const paidRequest = Boolean(token && hasProviderKey);
+  if (paidRequest && !admin) {
+    return json(res, 503, { error: 'AI usage protection is unavailable. Configure the server Supabase key and apply supabase/ai-usage-limits.sql before using model-powered tools.' });
+  }
+  if (paidRequest && admin) {
+    const ipBucket = hashAiLimitBucket('ip-minute', getClientAddress(req.headers), secretKey);
+    const ipLimit = await consumeDurableAiLimit(admin, ipBucket, limit, 60);
+    if (ipLimit.unavailable && paidRequest) {
+      return json(res, 503, { error: 'AI usage protection is unavailable. Apply supabase/ai-usage-limits.sql, then try again.' });
+    }
+    if (!ipLimit.unavailable && !ipLimit.allowed) {
+      res.setHeader('Retry-After', '60');
+      return json(res, 429, { error: 'Too many assistant requests. Wait a minute and try again.' });
+    }
+  }
   if (!token) {
     if (!isPublicAiAction(parsed.value.action)) return json(res, 401, { error: 'Sign in to use this freelancer tool.' });
     try {
@@ -59,7 +79,6 @@ export default async function handler(req, res) {
       return json(res, 200, fallbackAiResult(parsed.value.action, parsed.value, []));
     }
   }
-  const url = process.env.SUPABASE_URL;
   const publicKey = process.env.SUPABASE_ANON_KEY || process.env.SUPABASE_PUBLISHABLE_KEY;
   if (!token || !url || !publicKey) return json(res, 401, { error: 'Sign in to use these project tools.' });
 
@@ -71,6 +90,18 @@ export default async function handler(req, res) {
     if (!consumeRequestRateLimit(`ai-day:${user.id}:${new Date().toISOString().slice(0, 10)}`, 20, 86_400_000)) {
       res.setHeader('Retry-After', '3600');
       return json(res, 429, { error: 'You have reached today’s assistant limit. Try again tomorrow.' });
+    }
+    if (paidRequest) {
+      const day = new Date().toISOString().slice(0, 10);
+      const userBucket = hashAiLimitBucket('user-day', `${user.id}:${day}`, secretKey);
+      const userLimit = await consumeDurableAiLimit(admin, userBucket, 20, 86_400);
+      if (userLimit.unavailable) {
+        return json(res, 503, { error: 'AI usage protection is unavailable. Apply supabase/ai-usage-limits.sql, then try again.' });
+      }
+      if (!userLimit.allowed) {
+        res.setHeader('Retry-After', '3600');
+        return json(res, 429, { error: 'You have reached today’s assistant limit. Try again tomorrow.' });
+      }
     }
     const { data: profile, error: profileError } = await client.from('profiles').select('role').eq('id', user.id).maybeSingle();
     if (profileError || !['client', 'freelancer'].includes(profile?.role)) return json(res, 403, { error: 'This workspace cannot access the project assistant.' });
