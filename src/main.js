@@ -1979,9 +1979,15 @@ async function completeOAuthCallback() {
       'Your account workspace is still being created. Please open the confirmation link again.',
       'Your account workspace needs support. Contact Vibora support.',
       'This account already belongs to a different workspace. Sign in using its account type.',
+      'This Google account already has a Vibora workspace. Choose the matching account type to sign in.',
       'Your workspace could not be prepared. Sign in again, or use email sign-in.',
+      'Vibora received your Google sign-in, but Supabase rejected a server API key. In Vercel Production, set SUPABASE_SECRET_KEY to the Supabase Secret key for this same project (or use its service_role key), then redeploy.',
+      'Google sign-in reached Vibora, but Supabase denied profile access. Check that the current schema grants server access to public.profiles.',
+      'Google sign-in reached Vibora, but the profiles table is missing. Apply supabase/schema.sql to this Supabase project.',
+      'Google sign-in reached Vibora, but account setup failed. Check Vercel Runtime Logs for oauth-onboard and confirm the Supabase server keys match this project.',
     ]);
-    const errorMessage = knownWorkspaceErrors.has(String(error?.message || ''))
+    const serverMessage = String(error?.message || '');
+    const errorMessage = knownWorkspaceErrors.has(serverMessage) || serverMessage.startsWith('Google sign-in setup is incomplete on the server: add ')
       ? error.message
       : error?.message === 'Google could not sign you in. Choose an account with access to this app, then try again.'
         ? error.message
