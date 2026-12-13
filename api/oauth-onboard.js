@@ -69,7 +69,7 @@ export default async function handler(req, res) {
     });
     let { data: profile, error: profileError } = await admin
       .from('profiles')
-      .select('id, role, created_at')
+      .select('id, role, display_name, workspace_name, created_at')
       .eq('id', user.id)
       .maybeSingle();
     if (profileError) throw profileError;
@@ -96,7 +96,7 @@ export default async function handler(req, res) {
         workspace_name: workspace,
       });
       if (insertError && insertError.code !== '23505') throw insertError;
-      const refreshedProfile = await admin.from('profiles').select('id, role, created_at').eq('id', user.id).maybeSingle();
+      const refreshedProfile = await admin.from('profiles').select('id, role, display_name, workspace_name, created_at').eq('id', user.id).maybeSingle();
       if (refreshedProfile.error) throw refreshedProfile.error;
       profile = refreshedProfile.data;
       if (!profile) return json(res, 409, { error: 'Your account workspace is still being created. Please open the confirmation link again.' });
@@ -105,14 +105,14 @@ export default async function handler(req, res) {
     const selectedRole = parseWorkspaceRole(user.app_metadata?.vibora_workspace_role);
     if (selectedRole) {
       if (selectedRole !== profile.role) return json(res, 409, { error: 'Your account workspace needs support. Contact Vibora support.' });
-      return json(res, 200, { role: selectedRole });
+      return json(res, 200, { role: selectedRole, displayName: profile.display_name || '', workspaceName: profile.workspace_name || '' });
     }
 
     if (!hasGoogleIdentity) {
       if (profile.role !== req.body.role) {
         return json(res, 409, { error: 'This account already belongs to a different workspace. Sign in using its account type.' });
       }
-      return json(res, 200, { role: profile.role });
+      return json(res, 200, { role: profile.role, displayName: profile.display_name || '', workspaceName: profile.workspace_name || '' });
     }
 
     // The signup trigger creates Google profiles with the client default. Let
@@ -145,7 +145,7 @@ export default async function handler(req, res) {
     if (metadataError) {
       console.warn('OAuth workspace metadata cache skipped.', { status: Number(metadataError.status) || undefined });
     }
-    return json(res, 200, { role: requestedRole });
+    return json(res, 200, { role: requestedRole, displayName: profile.display_name || '', workspaceName: profile.workspace_name || '' });
   } catch (error) {
     const code = typeof error?.code === 'string' ? error.code : '';
     const status = Number.isFinite(Number(error?.status)) ? Number(error.status) : 0;

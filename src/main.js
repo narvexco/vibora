@@ -1951,12 +1951,21 @@ async function completeOAuthCallback() {
     });
     const result = await response.json().catch(() => ({}));
     if (!response.ok || !['client', 'freelancer'].includes(result.role)) {
-      throw new Error(result.error || 'Your Google account could not open a Vibora workspace.');
+      const onboardError = new Error(result.error || 'Your Google account could not open a Vibora workspace.');
+      onboardError.isServerMessage = Boolean(result.error);
+      throw onboardError;
     }
     const { data: userResult, error: userError } = await supabase.auth.getUser();
     if (userError || !userResult?.user) throw new Error('Your Google sign-in expired. Try again.');
-    const profile = await getWorkspaceProfile(userResult.user);
-    if (!profile || profile.role !== result.role) throw new Error('Your workspace is still being prepared. Sign in again shortly.');
+    const loadedProfile = await getWorkspaceProfile(userResult.user);
+    if (loadedProfile && loadedProfile.role !== result.role) {
+      throw new Error('Your workspace is still being prepared. Sign in again shortly.');
+    }
+    const profile = loadedProfile || {
+      role: result.role,
+      display_name: result.displayName || '',
+      workspace_name: result.workspaceName || '',
+    };
     sessionStorage.setItem('vibora:account', JSON.stringify({
       name: profile.display_name || userResult.user.user_metadata?.full_name || userResult.user.email?.split('@')[0] || 'Vibora member',
       workspace: profile.workspace_name || '',
@@ -1986,6 +1995,8 @@ async function completeOAuthCallback() {
       'Your account workspace needs support. Contact Vibora support.',
       'This account already belongs to a different workspace. Sign in using its account type.',
       'This Google account already has a Vibora workspace. Choose the matching account type to sign in.',
+      'Your workspace is still being prepared. Sign in again shortly.',
+      'Google sign-in could not be completed.',
       'Your workspace could not be prepared. Sign in again, or use email sign-in.',
       'Vibora received your Google sign-in, but Supabase rejected a server API key. In Vercel Production, set SUPABASE_SECRET_KEY to the Supabase Secret key for this same project (or use its service_role key), then redeploy.',
       'Google sign-in reached Vibora, but Supabase denied profile access. Check that the current schema grants server access to public.profiles.',
@@ -1993,7 +2004,8 @@ async function completeOAuthCallback() {
       'Google sign-in reached Vibora, but account setup failed. Check Vercel Runtime Logs for oauth-onboard and confirm the Supabase server keys match this project.',
     ]);
     const serverMessage = String(error?.message || '');
-    const errorMessage = knownWorkspaceErrors.has(serverMessage)
+    const errorMessage = error?.isServerMessage
+      || knownWorkspaceErrors.has(serverMessage)
       || serverMessage.startsWith('Google sign-in setup is incomplete on the server: add ')
       || serverMessage.startsWith('Google sign-in redirect URL is not allowed in Supabase.')
       ? error.message
