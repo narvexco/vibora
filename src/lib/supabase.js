@@ -61,12 +61,19 @@ export async function checkGoogleOAuthProvider(redirectTo = `${window.location.o
   const target = new URL('/auth/v1/authorize', url);
   target.searchParams.set('provider', 'google');
   target.searchParams.set('redirect_to', redirectTo);
-  const response = await fetch(target, {
-    method: 'GET',
-    headers: { apikey: key },
-    redirect: 'manual',
-    cache: 'no-store',
-  });
+  let response;
+  try {
+    response = await fetch(target, {
+      method: 'GET',
+      headers: { apikey: key },
+      redirect: 'manual',
+      cache: 'no-store',
+    });
+  } catch {
+    // If browser/CORS policy blocks the preflight fetch, let signInWithOAuth
+    // perform the top-level navigation directly.
+    return true;
+  }
   if (response.status === 0 || response.type === 'opaqueredirect' || response.status === 302) return true;
   if (response.ok) return true;
   const detail = await response.json().catch(() => ({}));

@@ -28,8 +28,14 @@ export default async function handler(req, res) {
     return json(res, 429, { error: 'Too many workspace requests. Wait a minute and try again.' });
   }
 
-  const url = process.env.SUPABASE_URL;
-  const publicKey = process.env.SUPABASE_ANON_KEY;
+  const url = String(process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL || '').trim();
+  const publicKey = String(
+    process.env.SUPABASE_ANON_KEY
+      || process.env.SUPABASE_PUBLISHABLE_KEY
+      || process.env.VITE_SUPABASE_ANON_KEY
+      || process.env.VITE_SUPABASE_PUBLISHABLE_KEY
+      || '',
+  ).trim();
   const serviceKey = getSupabaseSecretKey();
   const token = extractBearerToken(req.headers.authorization);
   if (!url || !publicKey || !serviceKey) {
@@ -44,7 +50,14 @@ export default async function handler(req, res) {
     });
     const { data: userData, error: authError } = await auth.auth.getUser(token);
     const user = userData?.user;
-    if (authError || !user) return json(res, 401, { error: 'Your Google sign-in expired. Try again.' });
+    if (authError) {
+      const authMessage = typeof authError.message === 'string' ? authError.message.toLowerCase() : '';
+      if (Number(authError.status) === 401 && authMessage.includes('invalid api key')) {
+        return json(res, 503, { error: 'Vibora received your Google sign-in, but Supabase rejected SUPABASE_ANON_KEY. Set it to this project’s Publishable key (or legacy anon key) in Vercel Production, then redeploy.' });
+      }
+      return json(res, 401, { error: 'Your Google sign-in expired. Try again.' });
+    }
+    if (!user) return json(res, 401, { error: 'Your Google sign-in expired. Try again.' });
     if (!user.email_confirmed_at) return json(res, 403, { error: 'Confirm your email before opening a workspace.' });
     if (!consumeRequestRateLimit(`oauth-onboard:${user.id}`, 5, 60 * 60 * 1000)) {
       res.setHeader('Retry-After', '3600');
@@ -61,14 +74,16 @@ export default async function handler(req, res) {
       .maybeSingle();
     if (profileError) throw profileError;
 
+    const hasGoogleIdentity = user.app_metadata?.provider === 'google'
+      || (Array.isArray(user.app_metadata?.providers) && user.app_metadata.providers.includes('google'));
+
     // The auth.users trigger normally creates this row at signup. Recover safely
     // when a production project is missing that trigger: only the confirmed
     // account's immutable signup role (or the selected role for Google) is used.
     if (!profile) {
-      const isGoogle = user.app_metadata?.provider === 'google';
       const signupRole = parseWorkspaceRole(user.user_metadata?.role);
-      const createRole = isGoogle ? req.body.role : signupRole;
-      if (!createRole || (!isGoogle && createRole !== req.body.role)) {
+      const createRole = hasGoogleIdentity ? req.body.role : signupRole;
+      if (!createRole || (!hasGoogleIdentity && createRole !== req.body.role)) {
         return json(res, 409, { error: 'Your account role could not be verified. Contact Vibora support.' });
       }
       const name = String(user.user_metadata?.display_name || user.user_metadata?.full_name || user.email?.split('@')[0] || '')
@@ -93,7 +108,7 @@ export default async function handler(req, res) {
       return json(res, 200, { role: selectedRole });
     }
 
-    if (user.app_metadata?.provider !== 'google') {
+    if (!hasGoogleIdentity) {
       if (profile.role !== req.body.role) {
         return json(res, 409, { error: 'This account already belongs to a different workspace. Sign in using its account type.' });
       }
@@ -107,19 +122,19 @@ export default async function handler(req, res) {
       const userCreatedAt = Date.parse(user.created_at || '');
       const profileCreatedAt = Date.parse(profile.created_at || '');
       const freshGoogleSignup = !selectedRole
+        && user.app_metadata?.provider === 'google'
         && Number.isFinite(userCreatedAt)
         && Number.isFinite(profileCreatedAt)
         && Math.abs(userCreatedAt - profileCreatedAt) <= 2 * 60 * 1000
         && Date.now() - userCreatedAt <= 10 * 60 * 1000;
-      if (!freshGoogleSignup) {
-        return json(res, 409, { error: 'This Google account already has a Vibora workspace. Choose the matching account type to sign in.' });
+      if (freshGoogleSignup) {
+        const { error: profileUpdateError } = await admin
+          .from('profiles')
+          .update({ role: req.body.role })
+          .eq('id', user.id);
+        if (profileUpdateError) throw profileUpdateError;
+        profile.role = req.body.role;
       }
-      const { error: profileUpdateError } = await admin
-        .from('profiles')
-        .update({ role: req.body.role })
-        .eq('id', user.id);
-      if (profileUpdateError) throw profileUpdateError;
-      profile.role = req.body.role;
     }
 
     // Remember the workspace so the next Google sign-in always uses this role.
@@ -127,7 +142,9 @@ export default async function handler(req, res) {
     const { error: metadataError } = await admin.auth.admin.updateUserById(user.id, {
       app_metadata: { ...user.app_metadata, vibora_workspace_role: requestedRole },
     });
-    if (metadataError) throw metadataError;
+    if (metadataError) {
+      console.warn('OAuth workspace metadata cache skipped.', { status: Number(metadataError.status) || undefined });
+    }
     return json(res, 200, { role: requestedRole });
   } catch (error) {
     const code = typeof error?.code === 'string' ? error.code : '';

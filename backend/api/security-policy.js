@@ -4,11 +4,11 @@ const validUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[
 const requestBuckets = new Map();
 
 export function getSupabaseSecretKey(env = process.env) {
-  // Prefer Supabase's current server-only secret key. Keep the legacy service_role
-  // variable as a fallback for projects that have not migrated yet.
+  // Prefer the legacy service_role JWT when present for Supabase Auth Admin
+  // compatibility, falling back to SUPABASE_SECRET_KEY.
   const secretKey = typeof env?.SUPABASE_SECRET_KEY === 'string' ? env.SUPABASE_SECRET_KEY.trim() : '';
   const serviceRoleKey = typeof env?.SUPABASE_SERVICE_ROLE_KEY === 'string' ? env.SUPABASE_SERVICE_ROLE_KEY.trim() : '';
-  return secretKey || serviceRoleKey;
+  return serviceRoleKey || secretKey;
 }
 
 export function extractBearerToken(authorization) {

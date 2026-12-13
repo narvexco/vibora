@@ -1907,9 +1907,14 @@ async function completeOAuthCallback() {
   const isEmailConfirmation = params.get('flow') === 'email-confirmation';
   const role = requestedRole === 'freelancer' || requestedRole === 'master-admin' ? requestedRole : 'client';
   try {
-    if (callbackUrl.hash) {
-      const providerError = new URLSearchParams(callbackUrl.hash.slice(1));
-      if (providerError.has('error')) throw new Error('Google could not sign you in. Choose an account with access to this app, then try again.');
+    const hashParams = callbackUrl.hash ? new URLSearchParams(callbackUrl.hash.slice(1)) : null;
+    const oauthErrorCode = params.get('error') || hashParams?.get('error') || '';
+    const oauthErrorDescription = params.get('error_description') || hashParams?.get('error_description') || '';
+    if (oauthErrorCode) {
+      if (oauthErrorDescription.toLowerCase().includes('redirect')) {
+        throw new Error('Google sign-in redirect URL is not allowed in Supabase. Add this site’s /auth/callback URL under Supabase Authentication → URL Configuration → Redirect URLs.');
+      }
+      throw new Error('Google could not sign you in. Choose an account with access to this app, then try again.');
     }
     if (!supabase) throw new Error('Vibora sign-in is not configured.');
     let { data: sessionData, error: sessionError } = await supabase.auth.getSession();
@@ -1973,6 +1978,7 @@ async function completeOAuthCallback() {
     const errorCode = String(error?.code || '').toLowerCase();
     const knownWorkspaceErrors = new Set([
       'Google sign-in setup is incomplete on the server.',
+      'Vibora received your Google sign-in, but Supabase rejected SUPABASE_ANON_KEY. Set it to this project’s Publishable key (or legacy anon key) in Vercel Production, then redeploy.',
       'Your Google sign-in expired. Try again.',
       'Confirm your email before opening a workspace.',
       'Your account role could not be verified. Contact Vibora support.',
@@ -1987,7 +1993,9 @@ async function completeOAuthCallback() {
       'Google sign-in reached Vibora, but account setup failed. Check Vercel Runtime Logs for oauth-onboard and confirm the Supabase server keys match this project.',
     ]);
     const serverMessage = String(error?.message || '');
-    const errorMessage = knownWorkspaceErrors.has(serverMessage) || serverMessage.startsWith('Google sign-in setup is incomplete on the server: add ')
+    const errorMessage = knownWorkspaceErrors.has(serverMessage)
+      || serverMessage.startsWith('Google sign-in setup is incomplete on the server: add ')
+      || serverMessage.startsWith('Google sign-in redirect URL is not allowed in Supabase.')
       ? error.message
       : error?.message === 'Google could not sign you in. Choose an account with access to this app, then try again.'
         ? error.message
@@ -2066,6 +2074,7 @@ function setupPublicInteractions() {
     const feedback = document.querySelector('.auth-feedback');
     if (feedback) {
       feedback.hidden = false;
+      feedback.classList.add('is-error');
       feedback.textContent = oauthError;
     }
   }
