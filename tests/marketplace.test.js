@@ -46,7 +46,7 @@ test('client project workspace offers problem posting, talent matching, and What
   assert.match(projects, /What are you trying to solve\?/);
   assert.match(projects, /href="\/ai-tools">Match freelancers to my need/);
   assert.match(projects, /href="\/marketplace">Browse all freelancers/);
-  assert.match(projects, /Share profile on WhatsApp/);
+  assert.match(projects, /Open detailed WhatsApp draft/);
   assert.match(main, /data-profile-id=/);
   assert.match(main, /marketplace\?profile=/);
 });
@@ -93,7 +93,7 @@ test('mutual proposal agreement starts work only after freelancer confirmation a
   assert.match(sql, /unique index if not exists freelancer_work_source_project_unique/i);
   assert.match(sql, /declined_by = 'client'/i);
   assert.match(sql, /create or replace function public\.decline_vibora_proposal/i);
-  assert.match(projects, /Invite freelancer/);
+  assert.match(projects, /Accept proposal/);
   assert.match(projects, /data-freelancer-confirm/);
   assert.match(projects, /confirm_vibora_proposal/);
   assert.match(projects, /vibora_marketplace_agreement_ready/);
@@ -102,6 +102,6 @@ test('mutual proposal agreement starts work only after freelancer confirmation a
 test('public freelancer profiles open as direct pages and modal back closes without rerendering the route', async () => {
   const main = await readFile(new URL('../src/main.js', import.meta.url), 'utf8');
   assert.match(main, /const renderFullProfile = \(person\) =>/);
-  assert.match(main, /navigateTo\(profilePath\)/);
+  assert.match(main, /window\.history\.pushState\(null, '', profilePath\);\s*renderFullProfile\(person\);/);
   assert.match(main, /if \(modalHistoryOpen\) \{ closeModal\(\{ fromHistory: true \}\); return; \}/);
 });
