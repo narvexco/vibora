@@ -15,16 +15,21 @@ export default async function handler(req, res) {
     return res.status(429).json({ error: 'Too many requests. Wait a minute and try again.' });
   }
 
-  const url = process.env.SUPABASE_URL;
-  const publicKey = process.env.SUPABASE_ANON_KEY;
+  const url = String(process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL || '').trim().replace(/\/$/, '');
+  const publicKey = String(
+    process.env.SUPABASE_ANON_KEY
+      || process.env.SUPABASE_PUBLISHABLE_KEY
+      || process.env.VITE_SUPABASE_ANON_KEY
+      || process.env.VITE_SUPABASE_PUBLISHABLE_KEY
+      || '',
+  ).trim();
   const adminKey = getSupabaseSecretKey();
-  const allowedEmail = process.env.MASTER_ADMIN_EMAIL?.trim().toLowerCase();
+  const allowedEmail = String(process.env.MASTER_ADMIN_EMAIL || '').trim().toLowerCase();
   const token = extractBearerToken(req.headers.authorization);
 
-  if (!url || !publicKey || !adminKey || !allowedEmail) {
+  if (!url || !adminKey || !allowedEmail) {
     const missing = [
       ['SUPABASE_URL', url],
-      ['SUPABASE_ANON_KEY', publicKey],
       ['SUPABASE_SECRET_KEY or SUPABASE_SERVICE_ROLE_KEY', adminKey],
       ['MASTER_ADMIN_EMAIL', allowedEmail],
     ].filter(([, value]) => !value).map(([name]) => name);
@@ -36,10 +41,30 @@ export default async function handler(req, res) {
   if (!token) return res.status(401).json({ error: 'Sign in required.' });
 
   try {
-    const publicClient = createClient(url, publicKey, {
+    const authOptions = {
       auth: { autoRefreshToken: false, persistSession: false, detectSessionInUrl: false },
-    });
-    const { data, error } = await publicClient.auth.getUser(token);
+    };
+    const adminClient = createClient(url, adminKey, authOptions);
+
+    let data;
+    let error;
+    if (publicKey) {
+      const publicClient = createClient(url, publicKey, authOptions);
+      ({ data, error } = await publicClient.auth.getUser(token));
+    }
+
+    const isInvalidApiKey = (authError) => Number(authError?.status) === 401
+      && String(authError?.message || '').toLowerCase().includes('invalid api key');
+
+    if (!publicKey || isInvalidApiKey(error)) {
+      ({ data, error } = await adminClient.auth.getUser(token));
+      if (isInvalidApiKey(error)) {
+        return res.status(503).json({
+          error: 'Could not verify master admin sign-in with Supabase. Check SUPABASE_ANON_KEY and SUPABASE_SECRET_KEY or SUPABASE_SERVICE_ROLE_KEY in Vercel Production, then redeploy.',
+        });
+      }
+    }
+
     const user = data?.user;
     if (error || !user) return res.status(401).json({ error: 'Your sign-in has expired. Sign in again.' });
     if (user.email?.trim().toLowerCase() !== allowedEmail) {
@@ -55,9 +80,6 @@ export default async function handler(req, res) {
       return res.status(200).json({ authorized: true });
     }
 
-    const adminClient = createClient(url, adminKey, {
-      auth: { autoRefreshToken: false, persistSession: false, detectSessionInUrl: false },
-    });
     const { error: updateError } = await adminClient.auth.admin.updateUserById(user.id, {
       app_metadata: { ...user.app_metadata, role: 'master_admin' },
     });

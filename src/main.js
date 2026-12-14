@@ -1920,7 +1920,10 @@ async function completeOAuthCallback() {
     let { data: sessionData, error: sessionError } = await supabase.auth.getSession();
     if (!sessionData?.session && params.get('code')) {
       const exchange = await supabase.auth.exchangeCodeForSession(params.get('code'));
-      if (exchange.error) throw exchange.error;
+      if (exchange.error) {
+        exchange.error.isOAuthExchange = true;
+        throw exchange.error;
+      }
       sessionData = exchange.data;
       sessionError = null;
     }
@@ -1941,18 +1944,36 @@ async function completeOAuthCallback() {
       return;
     }
 
-    const response = await fetch('/api/oauth-onboard', {
-      method: 'POST',
-      headers: {
-        Authorization: `Bearer ${session.access_token}`,
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify({ role }),
-    });
-    const result = await response.json().catch(() => ({}));
+    let response;
+    try {
+      response = await fetch('/api/oauth-onboard', {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${session.access_token}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ role }),
+      });
+    } catch {
+      const networkError = new Error('Google sign-in reached Vibora, but the workspace setup endpoint could not be reached. Check your connection and try again.');
+      networkError.isServerMessage = true;
+      throw networkError;
+    }
+    const contentType = String(response.headers.get('content-type') || '').toLowerCase();
+    const result = contentType.includes('application/json') ? await response.json().catch(() => null) : null;
+    if (!result || typeof result !== 'object') {
+      const isLocalHost = ['localhost', '127.0.0.1'].includes(window.location.hostname);
+      const nonJsonError = new Error(
+        isLocalHost
+          ? 'Google sign-in reached Vibora, but /api/oauth-onboard is not running on this local server. Run with Vercel (vercel dev) or test on the deployed Vercel URL.'
+          : `Google sign-in reached Vibora, but /api/oauth-onboard returned an unexpected response (HTTP ${response.status}). Check the Vercel function log for oauth-onboard.`,
+      );
+      nonJsonError.isServerMessage = true;
+      throw nonJsonError;
+    }
     if (!response.ok || !['client', 'freelancer'].includes(result.role)) {
-      const onboardError = new Error(result.error || 'Your Google account could not open a Vibora workspace.');
-      onboardError.isServerMessage = Boolean(result.error);
+      const onboardError = new Error(result.error || `Google sign-in reached Vibora, but /api/oauth-onboard failed (HTTP ${response.status}). Check the Vercel function log for oauth-onboard.`);
+      onboardError.isServerMessage = true;
       throw onboardError;
     }
     const { data: userResult, error: userError } = await supabase.auth.getUser();
@@ -2019,7 +2040,9 @@ async function completeOAuthCallback() {
               ? 'Google returned to Vibora, but this browser could not verify the sign-in session. Start again in the same browser tab.'
               : rawError.includes('identity_already_exists') || rawError.includes('email_exists') || rawError.includes('already registered')
                 ? 'A Vibora account already uses this Google email. Sign in using the method you originally chose; account linking is not available yet.'
-                : 'Google sign-in reached Vibora, but the workspace could not be prepared. Check the Vercel function log for oauth-onboard and verify SUPABASE_URL, SUPABASE_ANON_KEY, and the server-only SUPABASE_SERVICE_ROLE_KEY.';
+                : error?.isOAuthExchange
+                  ? 'Google returned to Vibora, but the sign-in session could not be verified. Please try signing in again.'
+                  : 'Google sign-in reached Vibora, but the workspace could not be prepared. Check the Vercel function log for oauth-onboard and verify SUPABASE_URL, SUPABASE_ANON_KEY, and the server-only SUPABASE_SERVICE_ROLE_KEY.';
     const query = new URLSearchParams({ role: role === 'master-admin' ? 'master-admin' : role, oauth_error: errorMessage });
     navigateTo(`/login?${query.toString()}`, true);
   }
@@ -2393,10 +2416,19 @@ async function bootstrapMasterAdmin(session) {
   if (!supabase || !session?.access_token) {
     throw new Error('Supabase sign-in is not ready. Check the VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY deployment variables.');
   }
-  const response = await fetch('/api/admin-bootstrap', {
+  let response = await fetch('/api/admin-bootstrap', {
     method: 'POST',
     headers: { Authorization: `Bearer ${session.access_token}` },
   });
+  if (response.status === 401) {
+    const { data: refreshed } = await supabase.auth.refreshSession();
+    if (refreshed?.session?.access_token) {
+      response = await fetch('/api/admin-bootstrap', {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${refreshed.session.access_token}` },
+      });
+    }
+  }
   const result = await response.json().catch(() => ({}));
   if (!response.ok || !result.authorized) {
     throw new Error(result.error || 'Master admin access is not configured yet.');
