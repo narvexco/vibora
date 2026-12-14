@@ -2043,7 +2043,9 @@ async function completeOAuthCallback() {
                 ? 'A Vibora account already uses this Google email. Sign in using the method you originally chose; account linking is not available yet.'
                 : error?.isOAuthExchange
                   ? 'Google returned to Vibora, but the sign-in session could not be verified. Please try signing in again.'
-                  : 'Google sign-in reached Vibora, but the workspace could not be prepared. Check the Vercel function log for oauth-onboard and verify SUPABASE_URL, SUPABASE_ANON_KEY, and the server-only SUPABASE_SERVICE_ROLE_KEY.';
+                  : (serverMessage && serverMessage.length <= 240
+                    ? `Google sign-in reached Vibora, but could not finish setup: ${serverMessage}`
+                    : 'Google sign-in reached Vibora, but the workspace could not be prepared. Check the Vercel function log for oauth-onboard and verify SUPABASE_URL, SUPABASE_ANON_KEY, and the server-only SUPABASE_SERVICE_ROLE_KEY.');
     const query = new URLSearchParams({ role: role === 'master-admin' ? 'master-admin' : role, oauth_error: errorMessage });
     navigateTo(`/login?${query.toString()}`, true);
   }
@@ -2418,7 +2420,9 @@ window.addEventListener('pagehide', () => lockMasterAdminSession(false));
 
 async function bootstrapMasterAdmin(session) {
   if (!supabase || !session?.access_token) {
-    throw new Error('Supabase sign-in is not ready. Check the VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY deployment variables.');
+    const err = new Error('Supabase sign-in is not ready. Check the VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY deployment variables.');
+    err.isServerMessage = true;
+    throw err;
   }
   let response = await fetch('/api/admin-bootstrap', {
     method: 'POST',
@@ -2435,12 +2439,16 @@ async function bootstrapMasterAdmin(session) {
   }
   const result = await response.json().catch(() => ({}));
   if (!response.ok || !result.authorized) {
-    throw new Error(result.error || 'Master admin access is not configured yet.');
+    const err = new Error(result.error || 'Master admin access is not configured yet.');
+    err.isServerMessage = true;
+    throw err;
   }
   const { data, error } = await supabase.auth.refreshSession();
   const refreshedUser = data.session?.user;
   if (error || !refreshedUser || refreshedUser.app_metadata?.role !== 'master_admin') {
-    throw new Error('Admin access could not be refreshed. Sign in again.');
+    const err = new Error('Admin access could not be refreshed. Sign in again.');
+    err.isServerMessage = true;
+    throw err;
   }
   return refreshedUser;
 }
