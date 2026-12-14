@@ -1,10 +1,13 @@
 -- Atomic, server-only project removal.
--- Run in Supabase SQL Editor. Callable only with the server-side service_role / secret key.
+-- Apply after marketplace.sql, marketplace-operations.sql,
+-- freelancer-workspace.sql, marketplace-agreement.sql, and payments.sql (when enabled).
+-- Callable only by server code with the service_role / secret key.
 
 grant delete on public.projects to authenticated;
 grant select, update, delete on public.projects to service_role;
 grant select, delete on public.proposals to service_role;
 grant select, delete on public.project_messages to service_role;
+grant delete on public.freelancer_work to service_role;
 
 create or replace function public.vibora_remove_project(
   p_project_id uuid,
@@ -17,16 +20,11 @@ as $$
 declare
   current_status text;
   has_payment_history boolean := false;
-  caller_role text := coalesce(
-    nullif(pg_catalog.current_setting('request.jwt.claim.role', true), ''),
-    nullif((select auth.role()), ''),
-    nullif(pg_catalog.current_setting('role', true), '')
-  );
 begin
-  if caller_role is distinct from 'service_role' then
-    raise exception 'Service role required.' using errcode = '42501';
-  end if;
-
+  -- Authorization is enforced by EXECUTE privileges below: all roles are
+  -- revoked, and only service_role can call this SECURITY DEFINER function.
+  -- Do not inspect JWT role claims here; modern Supabase sb_secret API keys do
+  -- not provide a stable role claim for this redundant check.
   select p.status into current_status
   from public.projects as p
   where p.id = p_project_id
