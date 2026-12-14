@@ -116,7 +116,7 @@ export default async function handler(req, res) {
           : safeQuery(admin.from('proposals').select('id, project_id, price_amount, currency, status, delivery_days, created_at').eq('freelancer_id', user.id).order('created_at', { ascending: false }).limit(50)),
         role === 'client'
           ? safeQuery(admin.from('proposals').select('id, project_id, freelancer_id, price_amount, currency, status, delivery_days').limit(100))
-          : safeQuery(admin.from('projects').select('id, title, category, status, currency, budget_min, budget_max, deadline, created_at, client_id').limit(100)),
+          : safeQuery(admin.from('projects').select('id, title, category, status, currency, budget_min, budget_max, deadline, created_at, client_id').neq('status', 'cancelled').limit(100)),
         safeQuery(admin.from('project_milestones').select('*').or(`client_id.eq.${user.id},freelancer_id.eq.${user.id}`).order('created_at', { ascending: true }).limit(200)),
         safeQuery(admin.from('payment_transactions').select('id, project_id, amount_paise, currency, status, created_at, captured_at').or(`client_id.eq.${user.id},freelancer_id.eq.${user.id}`).order('created_at', { ascending: false }).limit(100)),
         safeQuery(admin.from('freelancer_clients').select('id, client_name, company, status, created_at').eq('freelancer_id', user.id).limit(50)),
