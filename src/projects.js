@@ -1,4 +1,4 @@
-import { getWorkspaceProfile, supabase } from './lib/supabase.js';
+import { fastSignOut, getWorkspaceProfile, supabase } from './lib/supabase.js';
 import { validateProjectDraft } from './marketplace-utils.js';
 import { formatNationalPhoneInput, internationalPhoneOptions, normalizeWhatsAppNumber, readPhoneInput } from './phone-utils.js';
 import { svgRadialRing } from './ecosystem.js';
@@ -158,7 +158,7 @@ export async function renderProjectsPage(root) {
     activeProjectChatChannels = [];
     list.innerHTML = '<div class="projects-loading"><i></i><p>Loading projects…</p></div>';
     const { data: projects, error } = isClient
-      ? await supabase.from('projects').select('*').eq('client_id', user.id).order('created_at', { ascending: false }).limit(100)
+      ? await supabase.from('projects').select('*').eq('client_id', user.id).neq('status', 'cancelled').order('created_at', { ascending: false }).limit(100)
       : accountActive
         ? await supabase.from('projects').select('*').or('status.eq.open,status.eq.awaiting_freelancer,status.eq.in_progress').order('created_at', { ascending: false }).limit(100)
         : { data: [], error: null };
@@ -310,7 +310,7 @@ export async function renderProjectsPage(root) {
     root.querySelectorAll('[data-ms-approve]').forEach((btn) => btn.addEventListener('click', () => updateMilestone(btn.dataset.msApprove, { progressPercent: 100, status: 'approved' })));
 
     root.querySelectorAll('[data-delete-project]').forEach((button) => button.addEventListener('click', async () => {
-      if (!isClient || !window.confirm('Delete this project? Its proposals and project messages will also be permanently deleted.')) return;
+      if (!isClient || !window.confirm('Delete this project from your workspace and the public board?')) return;
       const projectId = button.dataset.deleteProject;
       button.disabled = true;
       try {
@@ -726,10 +726,8 @@ export async function renderProjectsPage(root) {
   };
   root.querySelector('[data-project-search]')?.addEventListener('input', filterProjects);
   root.querySelector('[data-project-category]')?.addEventListener('change', filterProjects);
-  root.querySelector('[data-project-signout]')?.addEventListener('click', async () => {
-    await supabase.auth.signOut();
-    window.history.replaceState(null, '', '/');
-    window.dispatchEvent(new PopStateEvent('popstate'));
+  root.querySelector('[data-project-signout]')?.addEventListener('click', () => {
+    fastSignOut('/login');
   });
   await loadProjects();
 }

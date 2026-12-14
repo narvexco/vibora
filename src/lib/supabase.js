@@ -95,6 +95,24 @@ export async function getWorkspaceProfile(user) {
   return data || null;
 }
 
+export function fastSignOut(redirectTo = '/login') {
+  try {
+    sessionStorage.removeItem('vibora:account');
+    sessionStorage.removeItem('vibora:freelancerPreviewAuth');
+    for (let i = localStorage.length - 1; i >= 0; i -= 1) {
+      const k = localStorage.key(i);
+      if (k && k.startsWith('sb-') && k.endsWith('-auth-token')) {
+        localStorage.removeItem(k);
+      }
+    }
+  } catch { /* ignore storage errors */ }
+  if (supabase) void supabase.auth.signOut({ scope: 'local' }).catch(() => {});
+  if (redirectTo) {
+    window.history.replaceState(null, '', redirectTo);
+    window.dispatchEvent(new PopStateEvent('popstate'));
+  }
+}
+
 export function recordAuthEvent(event, role, accessToken) {
   if (!accessToken) return;
   void fetch('/api/analytics', {

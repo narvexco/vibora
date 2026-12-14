@@ -82,7 +82,7 @@ async function listFreelancers(admin) {
     .select('id, display_name, workspace_name, created_at').eq('role', 'client').order('created_at', { ascending: false }).limit(1000);
   if (clientProfilesError) throw Object.assign(clientProfilesError, { viboraStage: 'client_profiles_query' });
   const [clientProjectsResult, proposalsResult] = await Promise.all([
-    admin.from('projects').select('id, client_id, status').limit(2000),
+    admin.from('projects').select('id, client_id, title, category, status, currency, budget_min, budget_max, created_at').order('created_at', { ascending: false }).limit(2000),
     admin.from('proposals').select('project_id, status, declined_by').limit(4000),
   ]);
   const optionalSchemaCodes = new Set(['42P01', '42703', 'PGRST202', 'PGRST204', 'PGRST205']);
@@ -228,7 +228,26 @@ async function listFreelancers(admin) {
     }];
   });
 
-  return { accounts, clients, clientCount: Number(clientCount) || 0 };
+  const clientById = new Map(clients.map((client) => [client.id, client]));
+  const projects = (clientProjectsResult.data || []).map((project) => {
+    const owner = clientById.get(project.client_id);
+    return {
+      id: project.id,
+      clientId: project.client_id,
+      clientName: owner?.name || 'Client',
+      clientEmail: owner?.email || '',
+      title: String(project.title || 'Untitled project').slice(0, 120),
+      category: String(project.category || 'Other'),
+      status: String(project.status || 'open'),
+      deletedByClient: project.status === 'cancelled',
+      currency: String(project.currency || 'INR'),
+      budgetMin: Number(project.budget_min) || 0,
+      budgetMax: Number(project.budget_max) || 0,
+      createdAt: project.created_at || '',
+    };
+  });
+
+  return { accounts, clients, projects, clientCount: Number(clientCount) || 0 };
 }
 
 export default async function handler(req, res) {

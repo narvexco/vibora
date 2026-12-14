@@ -4,6 +4,7 @@ import {
   extractBearerToken,
   getClientAddress,
   getSupabaseSecretKey,
+  isConfiguredMasterAdmin,
   requestBodyIsWithinLimit,
 } from './security-policy.js';
 
@@ -28,6 +29,7 @@ export default async function handler(req, res) {
   }
 
   const projectId = typeof req.body?.projectId === 'string' ? req.body.projectId.trim() : '';
+  const permanent = req.body?.permanent === true;
   if (!uuidPattern.test(projectId)) {
     return json(res, 400, { error: 'Choose a valid project to delete.' });
   }
@@ -67,16 +69,6 @@ export default async function handler(req, res) {
       return json(res, 401, { error: 'Your sign-in has expired. Sign in again.' });
     }
 
-    const { data: profile, error: profileError } = await admin
-      .from('profiles')
-      .select('role')
-      .eq('id', user.id)
-      .maybeSingle();
-    if (profileError) throw profileError;
-    if (profile?.role !== 'client') {
-      return json(res, 403, { error: 'Only the client who posted this project can delete it.' });
-    }
-
     const { data: project, error: projectError } = await admin
       .from('projects')
       .select('id, client_id, status')
@@ -86,28 +78,49 @@ export default async function handler(req, res) {
     if (!project) {
       return json(res, 404, { error: 'Project not found or already deleted.' });
     }
-    if (project.client_id !== user.id) {
-      return json(res, 403, { error: 'You can only delete your own projects.' });
+
+    if (permanent) {
+      const ownerEmail = String(process.env.MASTER_ADMIN_EMAIL || '').trim().toLowerCase();
+      if (!isConfiguredMasterAdmin(user, ownerEmail)) {
+        return json(res, 403, { error: 'Master admin access required for permanent project deletion.' });
+      }
+      await admin.from('project_messages').delete().eq('project_id', projectId);
+      await admin.from('proposals').delete().eq('project_id', projectId);
+      await admin.from('project_milestones').delete().eq('project_id', projectId);
+      await admin.from('project_reviews').delete().eq('project_id', projectId);
+      await admin.from('project_reports').delete().eq('project_id', projectId);
+      const { error: deleteError } = await admin.from('projects').delete().eq('id', projectId);
+      if (deleteError) throw deleteError;
+      console.info(JSON.stringify({ event: 'admin.project_permanently_deleted', projectId, at: new Date().toISOString() }));
+      return json(res, 200, { deleted: true, permanent: true, projectId });
+    }
+
+    const { data: profile, error: profileError } = await admin
+      .from('profiles')
+      .select('role')
+      .eq('id', user.id)
+      .maybeSingle();
+    if (profileError) throw profileError;
+    if (profile?.role !== 'client' || project.client_id !== user.id) {
+      return json(res, 403, { error: 'Only the client who posted this project can remove it.' });
     }
     if (!['open', 'cancelled', 'awaiting_freelancer'].includes(project.status)) {
       return json(res, 409, { error: 'Active or completed projects cannot be deleted.' });
     }
 
-    // Clean up child rows safely in case cascade constraints are missing on any table.
-    await admin.from('project_messages').delete().eq('project_id', projectId);
-    await admin.from('proposals').delete().eq('project_id', projectId);
-
-    const { error: deleteError } = await admin
+    // Soft-delete from the client & public site by marking status='cancelled'
+    // so it disappears from /projects and /marketplace while remaining visible in /admin.
+    const { error: archiveError } = await admin
       .from('projects')
-      .delete()
+      .update({ status: 'cancelled', updated_at: new Date().toISOString() })
       .eq('id', projectId)
       .eq('client_id', user.id);
-    if (deleteError) throw deleteError;
+    if (archiveError) throw archiveError;
 
-    console.info(JSON.stringify({ event: 'project.deleted', projectId, at: new Date().toISOString() }));
-    return json(res, 200, { deleted: true, projectId });
+    console.info(JSON.stringify({ event: 'project.client_removed', projectId, at: new Date().toISOString() }));
+    return json(res, 200, { deleted: true, archivedForAdmin: true, projectId });
   } catch (error) {
     console.error(JSON.stringify({ event: 'project.delete_failed', code: error?.code || 'unknown' }));
-    return json(res, 503, { error: 'Project could not be deleted right now. Please try again.' });
+    return json(res, 503, { error: 'Project could not be removed right now. Please try again.' });
   }
 }

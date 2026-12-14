@@ -112,7 +112,7 @@ export default async function handler(req, res) {
         openProjectsRes,
       ] = await Promise.all([
         role === 'client'
-          ? safeQuery(admin.from('projects').select('id, title, category, status, currency, budget_min, budget_max, deadline, created_at, client_id').eq('client_id', user.id).order('created_at', { ascending: false }).limit(50))
+          ? safeQuery(admin.from('projects').select('id, title, category, status, currency, budget_min, budget_max, deadline, created_at, client_id').eq('client_id', user.id).neq('status', 'cancelled').order('created_at', { ascending: false }).limit(50))
           : safeQuery(admin.from('proposals').select('id, project_id, price_amount, currency, status, delivery_days, created_at').eq('freelancer_id', user.id).order('created_at', { ascending: false }).limit(50)),
         role === 'client'
           ? safeQuery(admin.from('proposals').select('id, project_id, freelancer_id, price_amount, currency, status, delivery_days').limit(100))

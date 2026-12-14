@@ -1,4 +1,5 @@
 import './ecosystem.scss';
+import { fastSignOut } from './lib/supabase.js';
 
 function escapeHtml(value) {
   return String(value ?? '')
@@ -578,6 +579,7 @@ export async function renderEcosystemPage(app, { supabase, navigateTo, getAccoun
               <div class="eco-top-actions">
                 <a class="eco-pill-link" href="/projects">Projects</a>
                 <a class="eco-pill-link" href="/">Home</a>
+                <button type="button" class="eco-pill-link" data-eco-signout style="cursor:pointer">Sign out</button>
                 <div class="eco-user-chip">
                   <span class="eco-avatar">${escapeHtml(initials)}</span>
                   <div><b>${escapeHtml(ecoData?.profile?.name || account.name)}</b><small>${escapeHtml(account.role)} · verified</small></div>
@@ -603,6 +605,7 @@ export async function renderEcosystemPage(app, { supabase, navigateTo, getAccoun
       render();
     }));
     app.querySelectorAll('[data-go]').forEach((btn) => btn.addEventListener('click', () => navigateTo(btn.dataset.go)));
+    app.querySelector('[data-eco-signout]')?.addEventListener('click', () => fastSignOut('/login'));
     app.querySelectorAll('[data-tf]').forEach((btn) => btn.addEventListener('click', () => {
       timeframe = btn.dataset.tf;
       render();
