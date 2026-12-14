@@ -281,7 +281,9 @@ export async function renderProjectsPage(root) {
         });
         const result = await response.json().catch(() => ({}));
         if (!response.ok || !result.deleted) {
-          setNotice(result.error || 'Project could not be deleted. Try again in a moment.', true);
+          const msg = result.error || 'Project could not be deleted. Try again in a moment.';
+          setNotice(msg, true);
+          window.alert(msg);
           button.disabled = false;
           return;
         }

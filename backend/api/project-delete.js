@@ -105,7 +105,9 @@ export default async function handler(req, res) {
       p_project_id: projectId,
       p_permanent: permanent,
     });
-    if (removalError) throw Object.assign(removalError, { viboraStage: 'database_remove' });
+    if (removalError && !['42883', 'PGRST202', '42501'].includes(removalError.code)) {
+      throw Object.assign(removalError, { viboraStage: 'database_remove' });
+    }
     if (!removalError) {
       if (removal === 'not_found') return json(res, 404, { error: 'Project not found or already deleted.' });
       if (permanent && removal === 'retained_payment_history') {
@@ -130,6 +132,52 @@ export default async function handler(req, res) {
       console.info(JSON.stringify({ event: 'project.client_removed', projectId, at: new Date().toISOString() }));
       return json(res, 200, { deleted: true, archivedForAdmin: true, projectId });
     }
+
+    // Fallback if vibora_remove_project RPC has not been installed yet.
+    if (permanent) {
+      await admin.from('freelancer_work').delete().eq('source_project_id', projectId);
+      const { error: deleteError } = await admin.from('projects').delete().eq('id', projectId);
+      if (!deleteError) {
+        return json(res, 200, { deleted: true, permanent: true, projectId });
+      }
+      if (deleteError.code === '23503') {
+        const { error: cancelErr } = await admin.from('projects').update({ status: 'cancelled', updated_at: new Date().toISOString() }).eq('id', projectId);
+        if (!cancelErr) {
+          return json(res, 200, {
+            deleted: true,
+            retainedForPayments: true,
+            projectId,
+            message: 'The project is removed from live workspaces. Its payment audit record is preserved in the payments ledger.',
+          });
+        }
+      }
+      throw Object.assign(deleteError, { viboraStage: 'database_remove' });
+    }
+
+    const { error: archiveError } = await admin
+      .from('projects')
+      .update({ status: 'cancelled', updated_at: new Date().toISOString() })
+      .eq('id', projectId)
+      .eq('client_id', user.id);
+    if (!archiveError) {
+      return json(res, 200, { deleted: true, archivedForAdmin: true, projectId });
+    }
+    if (archiveError.code === '42501' && publicKey) {
+      const userClient = createClient(url, publicKey, {
+        auth: authOptions.auth,
+        global: { headers: { Authorization: `Bearer ${token}` } },
+      });
+      const { data: deletedRows, error: userDeleteError } = await userClient
+        .from('projects')
+        .delete()
+        .eq('id', projectId)
+        .eq('client_id', user.id)
+        .select('id');
+      if (!userDeleteError && deletedRows?.length) {
+        return json(res, 200, { deleted: true, archivedForAdmin: false, projectId });
+      }
+    }
+    throw Object.assign(archiveError, { viboraStage: 'database_remove' });
   } catch (error) {
     const code = String(error?.code || 'unknown');
     const stage = String(error?.viboraStage || 'unknown');

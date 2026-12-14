@@ -917,11 +917,12 @@ function renderAdminDashboard() {
   const projectsPanel = document.createElement('section');
   projectsPanel.className = 'admin-panel admin-client-directory';
   projectsPanel.id = 'admin-client-projects';
-  projectsPanel.innerHTML = '<div class="admin-panel-head"><div><span class="admin-section-kicker">PLATFORM PROJECTS · ADMIN CONTROL</span><h2>Client projects <span data-admin-project-count>…</span></h2><p>Includes projects removed by clients from the public board. Only master admins can permanently delete them.</p></div></div><div class="admin-directory-toolbar"><label class="admin-search"><span>⌕</span><input type="search" placeholder="Search project title, client, or status…" data-admin-project-search aria-label="Search client projects"></label></div><div class="admin-client-list" data-admin-project-list><p>Loading client projects…</p></div>';
+  projectsPanel.innerHTML = '<div class="admin-panel-head"><div><span class="admin-section-kicker">PLATFORM PROJECTS · ADMIN CONTROL</span><h2>Client projects <span data-admin-project-count>…</span></h2><p>Includes projects removed by clients from the public board. Only master admins can permanently delete them.</p></div></div><div class="admin-directory-toolbar"><label class="admin-search"><span>⌕</span><input type="search" placeholder="Search project title, client, or status…" data-admin-project-search aria-label="Search client projects"></label></div><p class="admin-inline-notice" data-admin-project-notice hidden role="status"></p><div class="admin-client-list" data-admin-project-list><p>Loading client projects…</p></div>';
   dashboardContent?.append(projectsPanel);
   const renderAdminProjects = () => {
     const list = projectsPanel.querySelector('[data-admin-project-list]');
     const filter = projectsPanel.querySelector('[data-admin-project-search]');
+    const projectNotice = projectsPanel.querySelector('[data-admin-project-notice]');
     projectsPanel.querySelector('[data-admin-project-count]').textContent = adminDirectoryStatus === 'live' ? String(adminDirectoryProjects.length) : '…';
     if (adminDirectoryStatus !== 'live') { list.innerHTML = `<p>${escapeAdminHtml(adminDirectoryError || 'Loading client projects…')}</p>`; return; }
     const query = filter.value.trim().toLowerCase();
@@ -930,6 +931,7 @@ function renderAdminDashboard() {
     list.querySelectorAll('[data-admin-delete-project]').forEach((btn) => btn.addEventListener('click', async () => {
       if (!window.confirm('Permanently delete this project from the database? This cannot be undone.')) return;
       btn.disabled = true;
+      if (projectNotice) { projectNotice.hidden = true; projectNotice.textContent = ''; }
       try {
         const { data } = await supabase.auth.getSession();
         const resp = await fetch('/api/project-delete', {
@@ -942,13 +944,16 @@ function renderAdminDashboard() {
         if (j.retainedForPayments) {
           adminDirectoryProjects = adminDirectoryProjects.filter((item) => item.id !== btn.dataset.adminDeleteProject);
           renderAdminProjects();
-          window.alert(j.message || 'The project was removed from live workspaces. Its payment audit record remains in the payments ledger.');
+          if (projectNotice) { projectNotice.hidden = false; projectNotice.textContent = j.message || 'Removed from live workspaces; payment ledger preserved.'; }
           return;
         }
         adminDirectoryProjects = adminDirectoryProjects.filter((item) => item.id !== btn.dataset.adminDeleteProject);
         renderAdminProjects();
+        if (projectNotice) { projectNotice.hidden = false; projectNotice.textContent = 'Project permanently deleted.'; }
       } catch (err) {
-        window.alert(err?.message || 'Could not delete project.');
+        const msg = err?.message || 'Could not delete project.';
+        if (projectNotice) { projectNotice.hidden = false; projectNotice.textContent = msg; projectNotice.scrollIntoView({ behavior: 'smooth', block: 'center' }); }
+        window.alert(msg);
         btn.disabled = false;
       }
     }));
