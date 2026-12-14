@@ -25,7 +25,12 @@ export default async function handler(req, res) {
     const { data: rows, error: queryError } = await admin.from('payment_transactions')
       .select('id, client_id, freelancer_id, project_id, proposal_id, provider_order_id, provider_payment_id, amount_paise, currency, status, mode, created_at, captured_at')
       .order('created_at', { ascending: false }).limit(250);
-    if (queryError) throw queryError;
+    if (queryError) {
+      if (['42P01', '42703', 'PGRST202', 'PGRST204', 'PGRST205'].includes(queryError.code)) {
+        return json(res, 200, { mode: 'test', schemaReady: false, transactions: [] });
+      }
+      throw queryError;
+    }
     const transactions = rows || [];
     const userIds = [...new Set(transactions.flatMap((item) => [item.client_id, item.freelancer_id]))];
     const projectIds = [...new Set(transactions.map((item) => item.project_id))];

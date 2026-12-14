@@ -7,8 +7,16 @@ let mongoPromise;
 let authClient;
 
 function getAuthClient() {
-  if (!process.env.SUPABASE_URL || !process.env.SUPABASE_ANON_KEY) return null;
-  authClient ||= createClient(process.env.SUPABASE_URL, process.env.SUPABASE_ANON_KEY, {
+  const url = String(process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL || '').trim().replace(/\/$/, '');
+  const key = String(
+    process.env.SUPABASE_ANON_KEY
+      || process.env.SUPABASE_PUBLISHABLE_KEY
+      || process.env.VITE_SUPABASE_ANON_KEY
+      || process.env.VITE_SUPABASE_PUBLISHABLE_KEY
+      || '',
+  ).trim();
+  if (!url || !key) return null;
+  authClient ||= createClient(url, key, {
     auth: { autoRefreshToken: false, persistSession: false, detectSessionInUrl: false },
   });
   return authClient;
@@ -82,9 +90,16 @@ export default async function handler(req, res) {
       if (!['client', 'freelancer'].includes(role) || user.user_metadata?.role !== role) {
         return res.status(400).json({ error: 'Invalid workspace role.' });
       }
-      const collection = await getEventsCollection();
-      await collection.insertOne({ event, role, createdAt: new Date() });
-      return res.status(202).json({ recorded: true });
+      if (!process.env.MONGODB_URI) {
+        return res.status(202).json({ recorded: false, connected: false });
+      }
+      try {
+        const collection = await getEventsCollection();
+        await collection.insertOne({ event, role, createdAt: new Date() });
+        return res.status(202).json({ recorded: true });
+      } catch {
+        return res.status(202).json({ recorded: false, connected: false });
+      }
     }
 
     const allowedAdminEmail = process.env.MASTER_ADMIN_EMAIL?.trim().toLowerCase();
