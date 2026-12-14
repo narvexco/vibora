@@ -45,9 +45,8 @@ export default async function handler(req, res) {
   if (!token) return json(res, 401, { error: 'Sign in required.' });
 
   try {
-    const auth = createClient(url, publicKey, {
-      auth: { autoRefreshToken: false, persistSession: false, detectSessionInUrl: false },
-    });
+    const authOptions = { autoRefreshToken: false, persistSession: false, detectSessionInUrl: false };
+    const auth = createClient(url, publicKey, { auth: authOptions });
     const { data: userData, error: authError } = await auth.auth.getUser(token);
     const user = userData?.user;
     if (authError) {
@@ -64,15 +63,28 @@ export default async function handler(req, res) {
       return json(res, 429, { error: 'Too many workspace requests. Try again later.' });
     }
 
-    const admin = createClient(url, serviceKey, {
-      auth: { autoRefreshToken: false, persistSession: false, detectSessionInUrl: false },
-    });
+    const admin = createClient(url, serviceKey, { auth: authOptions });
     let { data: profile, error: profileError } = await admin
       .from('profiles')
       .select('id, role, display_name, workspace_name, created_at')
       .eq('id', user.id)
       .maybeSingle();
-    if (profileError) throw profileError;
+    if (profileError?.code === '42501') {
+      const userClient = createClient(url, publicKey, {
+        auth: authOptions,
+        global: { headers: { Authorization: `Bearer ${token}` } },
+      });
+      const userProfileResult = await userClient
+        .from('profiles')
+        .select('id, role, display_name, workspace_name, created_at')
+        .eq('id', user.id)
+        .maybeSingle();
+      if (!userProfileResult.error) {
+        profile = userProfileResult.data;
+        profileError = null;
+      }
+    }
+    if (profileError) throw Object.assign(profileError, { viboraStage: 'profiles_select' });
 
     const hasGoogleIdentity = user.app_metadata?.provider === 'google'
       || (Array.isArray(user.app_metadata?.providers) && user.app_metadata.providers.includes('google'));
@@ -95,9 +107,9 @@ export default async function handler(req, res) {
         display_name: name,
         workspace_name: workspace,
       });
-      if (insertError && insertError.code !== '23505') throw insertError;
+      if (insertError && insertError.code !== '23505') throw Object.assign(insertError, { viboraStage: 'profiles_insert' });
       const refreshedProfile = await admin.from('profiles').select('id, role, display_name, workspace_name, created_at').eq('id', user.id).maybeSingle();
-      if (refreshedProfile.error) throw refreshedProfile.error;
+      if (refreshedProfile.error) throw Object.assign(refreshedProfile.error, { viboraStage: 'profiles_refresh' });
       profile = refreshedProfile.data;
       if (!profile) return json(res, 409, { error: 'Your account workspace is still being created. Please open the confirmation link again.' });
     }
@@ -132,7 +144,7 @@ export default async function handler(req, res) {
           .from('profiles')
           .update({ role: req.body.role })
           .eq('id', user.id);
-        if (profileUpdateError) throw profileUpdateError;
+        if (profileUpdateError) throw Object.assign(profileUpdateError, { viboraStage: 'profiles_update' });
         profile.role = req.body.role;
       }
     }
@@ -158,7 +170,7 @@ export default async function handler(req, res) {
           ? 'profiles_table_missing'
           : 'workspace_setup_failed';
     // Do not log the bearer token, email, user ID, or raw upstream error.
-    console.error('OAuth workspace setup failed.', { failure, code: code || undefined, status: status || undefined });
+    console.error('OAuth workspace setup failed.', { failure, stage: error?.viboraStage || undefined, code: code || undefined, status: status || undefined });
     const errorMessage = failure === 'invalid_api_key'
       ? 'Vibora received your Google sign-in, but Supabase rejected a server API key. In Vercel Production, set SUPABASE_SECRET_KEY to the Supabase Secret key for this same project (or use its service_role key), then redeploy.'
       : failure === 'database_permission_denied'

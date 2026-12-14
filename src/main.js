@@ -2188,6 +2188,9 @@ function setupPublicInteractions() {
           },
         });
         if (error) throw error;
+        if (result?.user && Array.isArray(result.user.identities) && result.user.identities.length === 0) {
+          throw new Error('An account already uses this email. Sign in instead, or use Google sign-in if you registered with Google.');
+        }
         if (!result.session) {
           renderEmailConfirmationCard(email, role);
           return;

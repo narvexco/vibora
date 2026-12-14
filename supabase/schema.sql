@@ -8,6 +8,7 @@ create table if not exists public.profiles (
   created_at timestamptz not null default now()
 );
 
+grant usage on schema public to anon, authenticated, service_role;
 alter table public.profiles enable row level security;
 revoke all on public.profiles from anon;
 grant select on public.profiles to authenticated;
