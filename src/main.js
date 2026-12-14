@@ -9,6 +9,7 @@ import { rankFreelancers } from './marketplace-utils.js';
 import { openFreelancerProfileEditor } from './freelancer-profile-editor.js';
 import { getPostAuthDestination } from './lib/auth-navigation.js';
 import { checkGoogleOAuthProvider, fastSignOut, getWorkspaceProfile, initializeSupabase, recordAuthEvent, supabase, supabaseConfigured } from './lib/supabase.js';
+import { mountPaymentAccountWidget } from './payment-widget.js';
 
 const VIBORA_PRODUCTION_ORIGIN = import.meta.env.VITE_PUBLIC_APP_URL?.trim() || 'https://vibora-psi.vercel.app';
 function publicFreelancerAvatarUrl(userId, path) {
@@ -352,64 +353,13 @@ async function setupFreelancerManagement(user) {
   app.querySelector('[data-add-work]')?.addEventListener('click', () => openForm('work'));
   app.querySelector('[data-add-charge]')?.addEventListener('click', () => openForm('charges'));
   app.querySelector('[data-change-freelancer-password]')?.addEventListener('click', () => openFreelancerPasswordSettings(user));
-  const payoutForm = app.querySelector('[data-payout-form]');
-  const payoutInput = payoutForm?.elements.namedItem('upi_vpa');
-  const payoutStatus = app.querySelector('[data-payout-status]');
-  const payoutFeedback = app.querySelector('[data-payout-feedback]');
-  const loadPayoutPreference = async () => {
-    if (!supabase || !payoutInput || !payoutStatus) return;
-    payoutStatus.textContent = 'Loading…';
-    const { data, error } = await supabase.from('vibora_payment_preferences').select('upi_vpa').eq('user_id', user.id).eq('account_role', 'freelancer').maybeSingle();
-    if (error) {
-      payoutStatus.textContent = 'Setup needed';
-      if (payoutFeedback) {
-        payoutFeedback.hidden = false;
-        payoutFeedback.textContent = error.code === '42P01' || error.code === 'PGRST205'
-          ? 'Run supabase/vibora-pay.sql in Supabase SQL Editor, then reload to save your payout preference.'
-          : 'Your payout preference is private and could not be loaded. Try again in a moment.';
-      }
-      return;
-    }
-    payoutInput.value = data?.upi_vpa || '';
-    payoutStatus.textContent = data?.upi_vpa ? 'UPI ID saved' : 'Not set up';
-    payoutStatus.dataset.state = data?.upi_vpa ? 'ready' : 'empty';
-    if (payoutFeedback) payoutFeedback.hidden = true;
-  };
-  payoutForm?.addEventListener('submit', async (event) => {
-    event.preventDefault();
-    if (!payoutFeedback || !payoutInput || !payoutStatus) return;
-    const value = String(payoutInput.value || '').trim();
-    const vpaPattern = /^[A-Za-z0-9._-]{2,64}@[A-Za-z][A-Za-z0-9.-]{1,30}$/;
-    if (value && !vpaPattern.test(value)) {
-      payoutFeedback.hidden = false;
-      payoutFeedback.textContent = 'Enter a valid UPI ID, such as name@bank, or leave it empty to remove it.';
-      payoutInput.focus();
-      return;
-    }
-    const saveButton = payoutForm.querySelector('[data-payout-save]');
-    saveButton.disabled = true;
-    payoutStatus.textContent = 'Saving…';
-    payoutFeedback.hidden = true;
-    try {
-      const { error } = await supabase.from('vibora_payment_preferences').upsert({ user_id: user.id, account_role: 'freelancer', upi_vpa: value || null }, { onConflict: 'user_id' });
-      if (error) throw error;
-      payoutStatus.textContent = value ? 'UPI ID saved' : 'Not set up';
-      payoutStatus.dataset.state = value ? 'ready' : 'empty';
-      payoutFeedback.hidden = false;
-      payoutFeedback.textContent = value ? 'Saved privately to your account. Live payouts still require Vibora’s verified payment-provider onboarding.' : 'Your UPI ID preference was removed.';
-      showToast(value ? 'Payout preference saved' : 'UPI ID removed', 'Only your signed-in account can view this preference.');
-    } catch (error) {
-      payoutStatus.textContent = 'Not saved';
-      payoutStatus.dataset.state = 'error';
-      payoutFeedback.hidden = false;
-      payoutFeedback.textContent = error?.code === '42P01' || error?.code === 'PGRST205'
-        ? 'Run supabase/vibora-pay.sql in Supabase SQL Editor before saving this preference.'
-        : 'The UPI ID could not be saved. Check your connection and try again.';
-    } finally {
-      saveButton.disabled = false;
-    }
+  mountPaymentAccountWidget({
+    container: app.querySelector('#freelancer-payments'),
+    supabase,
+    user,
+    role: 'freelancer',
+    onToast: (title, detail) => showToast(title, detail),
   });
-  void loadPayoutPreference();
   Object.values(listNodes).forEach((list) => list.addEventListener('click', async (event) => {
     const button = event.target.closest('[data-workspace-delete]');
     if (!button) return;
@@ -976,7 +926,7 @@ function renderAdminDashboard() {
     if (adminDirectoryStatus !== 'live') { list.innerHTML = `<p>${escapeAdminHtml(adminDirectoryError || 'Loading client projects…')}</p>`; return; }
     const query = filter.value.trim().toLowerCase();
     const items = adminDirectoryProjects.filter((p) => `${p.title} ${p.clientName} ${p.clientEmail} ${p.status} ${p.deletedByClient ? 'deleted by client' : ''}`.toLowerCase().includes(query));
-    list.innerHTML = items.length ? items.map((p) => `<article class="admin-client-row"><div><b>${escapeAdminHtml(p.title)}</b><small>${escapeAdminHtml(p.category)} · ${escapeAdminHtml(p.clientName)} (${escapeAdminHtml(p.clientEmail || 'No email')})</small></div><div><b>${escapeAdminHtml(p.currency)} ${escapeAdminHtml(String(p.budgetMax || p.budgetMin))}</b><small>${p.deletedByClient ? 'Deleted by client (hidden from site)' : `Status: ${escapeAdminHtml(p.status)}`}</small></div><div class="admin-client-activity"><span style="${p.deletedByClient ? 'background:#fde8e8;color:#9b1c1c;border-color:#f8b4b4' : ''}">${p.deletedByClient ? 'Deleted by client' : escapeAdminHtml(p.status)}</span></div><button type="button" class="admin-action admin-action--pause" data-admin-delete-project="${escapeAdminHtml(p.id)}">Delete permanently</button></article>`).join('') : '<p class="admin-client-empty">No client projects match.</p>';
+    list.innerHTML = items.length ? items.map((p) => `<article class="admin-client-row"><div><b>${escapeAdminHtml(p.title)}</b><small>${escapeAdminHtml(p.category)} · ${escapeAdminHtml(p.clientName)} (${escapeAdminHtml(p.clientEmail || 'No email')})</small></div><div><b>${escapeAdminHtml(p.currency)} ${escapeAdminHtml(String(p.budgetMax || p.budgetMin))}</b><small>${p.paymentHistoryRetained ? 'Kept for payment audit history' : p.deletedByClient ? 'Deleted by client (hidden from site)' : `Status: ${escapeAdminHtml(p.status)}`}</small></div><div class="admin-client-activity"><span style="${p.deletedByClient || p.paymentHistoryRetained ? 'background:#fde8e8;color:#9b1c1c;border-color:#f8b4b4' : ''}">${p.paymentHistoryRetained ? 'Payment history retained' : p.deletedByClient ? 'Deleted by client' : escapeAdminHtml(p.status)}</span></div>${p.paymentHistoryRetained ? '<span class="admin-project-retained-note">Protected financial record</span>' : `<button type="button" class="admin-action admin-action--pause" data-admin-delete-project="${escapeAdminHtml(p.id)}">Delete permanently</button>`}</article>`).join('') : '<p class="admin-client-empty">No client projects match.</p>';
     list.querySelectorAll('[data-admin-delete-project]').forEach((btn) => btn.addEventListener('click', async () => {
       if (!window.confirm('Permanently delete this project from the database? This cannot be undone.')) return;
       btn.disabled = true;
@@ -989,6 +939,13 @@ function renderAdminDashboard() {
         });
         const j = await resp.json().catch(() => ({}));
         if (!resp.ok || !j.deleted) throw new Error(j.error || 'Could not permanently delete project.');
+        if (j.retainedForPayments) {
+          const retained = adminDirectoryProjects.find((item) => item.id === btn.dataset.adminDeleteProject);
+          if (retained) retained.paymentHistoryRetained = true;
+          renderAdminProjects();
+          window.alert(j.message || 'This project is kept because it has payment history.');
+          return;
+        }
         adminDirectoryProjects = adminDirectoryProjects.filter((item) => item.id !== btn.dataset.adminDeleteProject);
         renderAdminProjects();
       } catch (err) {

@@ -17,6 +17,7 @@ create table if not exists public.vibora_payment_preferences (
 alter table public.vibora_payment_preferences enable row level security;
 revoke all on public.vibora_payment_preferences from public, anon;
 grant select, insert, update, delete on public.vibora_payment_preferences to authenticated;
+grant select, insert, update, delete on public.vibora_payment_preferences to service_role;
 
 do $$
 begin

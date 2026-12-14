@@ -2,6 +2,7 @@ import { fastSignOut, getWorkspaceProfile, supabase } from './lib/supabase.js';
 import { validateProjectDraft } from './marketplace-utils.js';
 import { formatNationalPhoneInput, internationalPhoneOptions, normalizeWhatsAppNumber, readPhoneInput } from './phone-utils.js';
 import { svgRadialRing } from './ecosystem.js';
+import { mountPaymentAccountWidget } from './payment-widget.js';
 import './projects.scss';
 
 const VIBORA_PUBLIC_ORIGIN = import.meta.env.VITE_PUBLIC_APP_URL?.trim() || 'https://vibora-psi.vercel.app';
@@ -59,7 +60,7 @@ export async function renderProjectsPage(root) {
   const accountActive = isClient || user.app_metadata?.vibora_account_status === 'Active';
   root.innerHTML = `<main class="projects-shell"><header class="projects-topbar"><a class="projects-brand" href="/">vibora<span>.</span></a><nav aria-label="Workspace"><a href="/marketplace">Discover talent</a><a class="is-current" href="/projects">${isClient ? 'My projects' : 'Find projects'}</a><a href="/ecosystem">Ecosystem &amp; %</a><a href="/ai-tools">Assistant</a><a href="/activity">Activity & trust</a>${isClient ? '' : '<a href="/app">My studio</a>'}</nav><div class="projects-account"><button type="button" data-project-theme aria-label="Switch color theme">◐</button><span>${escape(profile.display_name || user.email?.split('@')[0] || 'Vibora member')}</span><button type="button" data-project-signout>Sign out</button></div></header><section class="projects-hero"><div><span class="projects-eyebrow">${isClient ? 'CLIENT WORKSPACE' : 'INDEPENDENT WORK'}</span><h1>${isClient ? 'Bring your next idea\nto life.' : 'Find work that\nfits your craft.'}</h1><p>${isClient ? 'Describe the problem, review freelancer proposals, then message your preferred person directly.' : 'Browse real project briefs, see what clients need, and send a thoughtful proposal.'}</p></div><div class="projects-count-card"><span>${isClient ? 'YOUR PROJECTS' : 'OPEN OPPORTUNITIES'}</span><b data-project-count>—</b><small>${isClient ? 'A clearer start for good work' : 'A good fit starts with a good brief'}</small></div></section><div class="projects-notice" data-project-notice hidden role="status"></div>${!accountActive ? '<div class="projects-review-notice"><b>Your freelancer profile is in review.</b><span>You can explore the marketplace, but project applications unlock after admin approval.</span><a href="/app">Complete your profile ↗</a></div>' : ''}<section class="projects-content"><div class="projects-section-head"><div><span class="projects-eyebrow">${isClient ? 'YOUR WORK, IN ONE PLACE' : 'PROJECT BOARD'}</span><h2>${isClient ? 'Project room' : 'Open projects'}</h2></div>${isClient ? '<button class="projects-primary" type="button" data-new-project>Post a project <span>＋</span></button><a class="projects-empty-secondary" href="/marketplace">Find a freelancer ↗</a>' : '<div class="project-filters"><label class="projects-search"><span aria-hidden="true">⌕</span><input data-project-search type="search" placeholder="Search projects" aria-label="Search projects"></label><select data-project-category aria-label="Filter by project category"><option value="">All categories</option><option>Design</option><option>Development</option><option>Writing</option><option>Marketing</option><option>Video</option><option>Other</option></select></div>'}</div>${isClient ? '<form class="project-create-form" data-project-create hidden><div class="project-form-heading"><b>Describe the problem you need solved</b><button type="button" data-cancel-project aria-label="Close form">×</button></div><label>What should we call this project?<input name="title" maxlength="120" required placeholder="e.g. A website that helps customers book appointments"></label><label>What problem are you trying to solve?<textarea name="description" rows="4" maxlength="5000" required minlength="30" placeholder="Explain what is difficult today, who it affects, what outcome you want, and any requirements or constraints…"></textarea></label><label>WhatsApp number <span class="profile-field-hint">Choose your country code, then enter your number</span><span class="phone-input phone-input--global"><select name="whatsapp_country" aria-label="WhatsApp country calling code">${internationalPhoneOptions()}</select><input name="whatsapp_number" type="tel" inputmode="tel" autocomplete="tel-national" maxlength="24" placeholder="Phone number" data-global-phone required></span></label><label class="profile-whatsapp-consent"><input name="whatsapp_public" type="checkbox" required><span>I agree that approved freelancers viewing my brief can see this number and contact me</span></label><p class="profile-field-hint">Your number is visible only to approved freelancers who can view your brief.</p><div class="project-form-grid"><label>Category<select name="category" required><option>Design</option><option>Development</option><option>Writing</option><option>Marketing</option><option>Video</option><option>Other</option></select></label><label>Currency<select name="currency"><option value="INR">INR · ₹</option><option value="USD">USD · $</option><option value="EUR">EUR · €</option><option value="GBP">GBP · £</option></select></label><label>Budget from<input name="budget_min" type="number" min="0" step="1" required placeholder="15000"></label><label>Budget up to<input name="budget_max" type="number" min="1" step="1" required placeholder="50000"></label><label class="project-deadline">Target date <span>optional</span><input name="deadline" type="date"></label></div><div class="project-form-foot"><small>Approved freelancers can review your problem and apply with their approach.</small><button class="projects-primary" type="submit">Publish brief <span>↗</span></button></div></form>' : ''}<div class="projects-list" data-project-list aria-live="polite"><div class="projects-loading"><i></i><p>Loading projects…</p></div></div></section><footer class="projects-footer"><span>VIBORA · INDEPENDENT WORK, HELD WITH CARE</span><a href="/marketplace">Browse freelancer profiles ↗</a></footer></main>`;
   if (isClient) root.querySelector('.projects-content')?.insertAdjacentHTML('afterbegin', `<form class="project-contact-settings" data-client-contact-settings><details ${normalizeWhatsAppNumber(user.user_metadata?.whatsapp_number || '', user.user_metadata?.whatsapp_country || 'IN') && user.user_metadata?.whatsapp_public === true ? '' : 'open'}><summary>Required WhatsApp contact preferences</summary><p>Your number is shared only with approved freelancers who can view your open briefs.</p><label>WhatsApp number <span class="profile-field-hint">Choose your country code, then enter your number</span><span class="phone-input phone-input--global"><select name="whatsapp_country" aria-label="WhatsApp country calling code">${internationalPhoneOptions(readPhoneInput(user.user_metadata?.whatsapp_number || '', user.user_metadata?.whatsapp_country || 'IN').country)}</select><input name="whatsapp_number" type="tel" inputmode="tel" autocomplete="tel-national" maxlength="24" placeholder="Phone number" data-global-phone required></span></label><label class="profile-whatsapp-consent"><input name="whatsapp_public" type="checkbox" required ${user.user_metadata?.whatsapp_public === true ? 'checked' : ''}><span>I agree that approved freelancers viewing my brief can see this number and contact me</span></label><button class="projects-empty-secondary" type="submit">Save contact preferences</button></details></form>`);
-  if (isClient) root.querySelector('.projects-content')?.insertAdjacentHTML('afterbegin', `<section class="client-wallet" aria-labelledby="client-wallet-title"><div class="client-wallet-head"><span class="client-wallet-mark" aria-hidden="true">₹</span><div><span class="projects-eyebrow">VIBORA PAY · YOUR PREFERENCES</span><h2 id="client-wallet-title">Your payment wallet</h2><p>Save a UPI ID for faster checkout when payments are enabled.</p></div><span class="client-wallet-state" data-client-wallet-state>Loading…</span></div><div class="client-wallet-balance"><span>VIBORA BALANCE</span><strong>—</strong><small>Wallet balance is not available yet. No money is held in Vibora.</small></div><form class="client-wallet-form" data-client-wallet-form><label for="client-wallet-upi">Your UPI ID <small>Example: name@bank</small></label><div><input id="client-wallet-upi" name="upi_vpa" type="text" inputmode="email" maxlength="120" autocomplete="off" placeholder="yourname@bank" pattern="[A-Za-z0-9._-]{2,64}@[A-Za-z][A-Za-z0-9.-]{1,30}" aria-describedby="client-wallet-note"><button type="submit" class="projects-primary" data-client-wallet-save>Save UPI ID</button></div><p data-client-wallet-feedback role="status" hidden></p></form><div class="client-wallet-bank"><span aria-hidden="true">⌑</span><div><b>Bank transfer</b><small>Use your UPI ID only. Direct bank account linking is not available.</small></div><span>NOT CONNECTED</span></div><p class="client-wallet-note" id="client-wallet-note">This saves your UPI ID privately for your account; it does not connect a bank account, add funds, or make a payment. Never enter a UPI PIN, OTP, or bank password. Real payments remain in test mode until Vibora completes payment-provider onboarding.</p></section>`);
+  if (isClient) root.querySelector('.projects-content')?.insertAdjacentHTML('afterbegin', `<section class="client-wallet" data-client-wallet-mount aria-labelledby="client-wallet-title"></section>`);
   if (isClient) {
     const savedPhone = readPhoneInput(user.user_metadata?.whatsapp_number || '', user.user_metadata?.whatsapp_country || 'IN');
     const phoneInput = root.querySelector('[data-project-create] [name="whatsapp_number"]');
@@ -86,60 +87,12 @@ export async function renderProjectsPage(root) {
     notice.textContent = message || '';
   };
   if (isClient) {
-    const walletForm = root.querySelector('[data-client-wallet-form]');
-    const walletInput = walletForm?.elements.namedItem('upi_vpa');
-    const walletState = root.querySelector('[data-client-wallet-state]');
-    const walletFeedback = root.querySelector('[data-client-wallet-feedback]');
-    const walletTable = 'vibora_payment_preferences';
-    const setWalletFeedback = (message, isError = false) => {
-      if (!walletFeedback) return;
-      walletFeedback.hidden = !message;
-      walletFeedback.textContent = message || '';
-      walletFeedback.classList.toggle('is-error', isError);
-    };
-    const loadClientWallet = async () => {
-      const { data, error } = await supabase.from(walletTable).select('upi_vpa').eq('user_id', user.id).maybeSingle();
-      if (error) {
-        walletState.textContent = 'Setup needed';
-        setWalletFeedback(error.code === '42P01' || error.code === 'PGRST205'
-          ? 'Run supabase/vibora-pay.sql in Supabase SQL Editor, then reload this page.'
-          : 'Your private payment preference could not be loaded. Please try again.', true);
-        return;
-      }
-      walletInput.value = data?.upi_vpa || '';
-      walletState.textContent = data?.upi_vpa ? 'UPI ID saved' : 'Not connected';
-      walletState.dataset.state = data?.upi_vpa ? 'ready' : 'empty';
-    };
-    walletForm?.addEventListener('submit', async (event) => {
-      event.preventDefault();
-      const value = String(walletInput?.value || '').trim();
-      const vpaPattern = /^[A-Za-z0-9._-]{2,64}@[A-Za-z][A-Za-z0-9.-]{1,30}$/;
-      if (value && !vpaPattern.test(value)) {
-        setWalletFeedback('Enter a valid UPI ID, such as name@bank, or leave it empty to remove it.', true);
-        walletInput?.focus();
-        return;
-      }
-      const button = walletForm.querySelector('[data-client-wallet-save]');
-      button.disabled = true;
-      walletState.textContent = 'Saving…';
-      setWalletFeedback('');
-      try {
-        const { error } = await supabase.from(walletTable).upsert({ user_id: user.id, account_role: 'client', upi_vpa: value || null }, { onConflict: 'user_id' });
-        if (error) throw error;
-        walletState.textContent = value ? 'UPI ID saved' : 'Not connected';
-        walletState.dataset.state = value ? 'ready' : 'empty';
-        setWalletFeedback(value ? 'Saved privately to your account. This does not initiate a charge.' : 'Your UPI ID preference was removed.');
-      } catch (error) {
-        walletState.textContent = 'Not saved';
-        walletState.dataset.state = 'error';
-        setWalletFeedback(error?.code === '42P01' || error?.code === 'PGRST205'
-          ? 'Run supabase/vibora-pay.sql in Supabase SQL Editor before saving.'
-          : 'Could not save the UPI ID. Check your connection and try again.', true);
-      } finally {
-        button.disabled = false;
-      }
+    mountPaymentAccountWidget({
+      container: root.querySelector('[data-client-wallet-mount]'),
+      supabase,
+      user,
+      role: 'client',
     });
-    void loadClientWallet();
   }
   root.querySelector('[data-project-theme]')?.addEventListener('click', () => {
     const theme = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
@@ -316,42 +269,22 @@ export async function renderProjectsPage(root) {
       try {
         const sessionResult = await supabase.auth.getSession();
         const accessToken = sessionResult.data.session?.access_token;
-        if (accessToken) {
-          const response = await fetch('/api/project-delete', {
-            method: 'POST',
-            headers: {
-              'Content-Type': 'application/json',
-              Authorization: `Bearer ${accessToken}`,
-            },
-            body: JSON.stringify({ projectId }),
-          });
-          const contentType = String(response.headers.get('content-type') || '').toLowerCase();
-          if (contentType.includes('application/json')) {
-            const result = await response.json().catch(() => ({}));
-            if (!response.ok || !result.deleted) {
-              setNotice(result.error || 'Project could not be deleted. Try again in a moment.', true);
-              button.disabled = false;
-              return;
-            }
-            setNotice('Project deleted.');
-            await loadProjects();
-            return;
-          }
-        }
-        const { data: deletedRows, error: deleteError } = await supabase
-          .from('projects')
-          .delete()
-          .eq('id', projectId)
-          .eq('client_id', user.id)
-          .select('id');
-        if (deleteError || !deletedRows?.length) {
-          setNotice(deleteError?.code === '42501'
-            ? 'Client project deletion is not enabled in Supabase yet. Run supabase/marketplace-project-delete.sql, then refresh.'
-            : 'Project could not be deleted. Try again in a moment.', true);
+        if (!accessToken) throw new Error('Your sign-in expired. Sign in again to remove this project.');
+        const response = await fetch('/api/project-delete', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${accessToken}`,
+          },
+          body: JSON.stringify({ projectId }),
+        });
+        const result = await response.json().catch(() => ({}));
+        if (!response.ok || !result.deleted) {
+          setNotice(result.error || 'Project could not be deleted. Try again in a moment.', true);
           button.disabled = false;
           return;
         }
-        setNotice('Project deleted.');
+        setNotice('Project removed from your workspace and the public board.');
         await loadProjects();
       } catch {
         setNotice('Project could not be deleted. Check your connection and try again.', true);
@@ -379,7 +312,7 @@ export async function renderProjectsPage(root) {
           throw new Error(orderResult.error || 'Checkout is unavailable.');
         }
         const isLive = orderResult.mode === 'live';
-        const savedUpi = root.querySelector('[data-client-wallet-form] [name="upi_vpa"]')?.value?.trim() || '';
+        const savedUpi = root.querySelector('[data-upi-form] [name="upi_vpa"]')?.value?.trim() || '';
         const checkout = new window.Razorpay({
           key: orderResult.key_id,
           amount: orderResult.amount,

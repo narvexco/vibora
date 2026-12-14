@@ -26,6 +26,7 @@
     { "source": "/api/payment-order", "destination": "/api/payment-checkout?action=order" },
     { "source": "/api/payment-verify", "destination": "/api/payment-checkout?action=verify" },
     { "source": "/api/payment-payout", "destination": "/api/payment-checkout?action=payout" },
+    { "source": "/api/payment-account", "destination": "/api/payment-checkout?action=account" },
     { "source": "/((?!api/|assets/|robots\\.txt|sitemap\\.xml|llms\\.txt|favicon\\.svg|og-image\\.(?:svg|png)).*)", "destination": "/index.html" }
   ]
 }

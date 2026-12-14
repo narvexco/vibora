@@ -4,6 +4,7 @@ import { createHmac } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { getRazorpayConfig, getRazorpayTestConfig } from '../backend/api/payment-common.js';
 import { isRazorpayLiveKey, isRazorpayTestKey, verifyRazorpayCheckoutSignature, verifyRazorpayWebhookSignature } from '../backend/api/payment-security.js';
+import { detectBankFromIfsc, detectUpiBank, maskAccountNumber } from '../src/upi-bank-utils.js';
 
 test('Razorpay test config rejects live keys and missing test mode', () => {
   assert.equal(getRazorpayTestConfig({ RAZORPAY_MODE: 'test', RAZORPAY_KEY_ID: 'rzp_test_abc123', RAZORPAY_KEY_SECRET: 'secret' }).keyId, 'rzp_test_abc123');
@@ -55,4 +56,23 @@ test('payment API and migration keep writes server-side and scope reads to proje
   assert.match(migration, /revoke all on public\.payment_transactions from anon/i);
   assert.match(migration, /to service_role/i);
   assert.match(adminApi, /isConfiguredMasterAdmin\(data\.user, ownerEmail\)/);
+});
+
+test('UPI handle and IFSC helpers detect banks and mask account numbers', () => {
+  const icici = detectUpiBank('narvex@okicici');
+  assert.equal(icici.valid, true);
+  assert.equal(icici.bank, 'ICICI Bank');
+  assert.equal(icici.provider, 'Google Pay');
+
+  const sbi = detectUpiBank('user@oksbi');
+  assert.equal(sbi.valid, true);
+  assert.equal(sbi.bank, 'State Bank of India');
+
+  const ifsc = detectBankFromIfsc('hdfc0001234');
+  assert.equal(ifsc.valid, true);
+  assert.equal(ifsc.ifsc, 'HDFC0001234');
+  assert.equal(ifsc.bank, 'HDFC Bank');
+
+  assert.equal(maskAccountNumber('123456789012'), '9012');
+  assert.equal(maskAccountNumber('12345'), '');
 });

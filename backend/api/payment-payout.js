@@ -52,42 +52,56 @@ export default async function handler(req, res) {
     }
 
     const { data: payoutAccount } = await admin
-      .from('vibora_payment_accounts')
-      .select('upi_vpa')
+      .from('vibora_payment_preferences')
+      .select('upi_vpa, bank_ifsc, bank_account_last4, bank_name, razorpay_fund_account_id')
       .eq('user_id', tx.freelancer_id)
       .maybeSingle();
 
     const upiVpa = String(payoutAccount?.upi_vpa || '').trim();
-    if (!upiVpa) {
-      return paymentJson(res, 409, { error: 'The freelancer has not saved their payout UPI ID in My Studio yet.' });
+    const fundAccountId = String(payoutAccount?.razorpay_fund_account_id || '').trim();
+    const hasBank = Boolean(payoutAccount?.bank_ifsc && payoutAccount?.bank_account_last4);
+    if (!upiVpa && !hasBank) {
+      return paymentJson(res, 409, { error: 'The freelancer has not saved a UPI ID or linked bank account in My Studio yet.' });
     }
 
     let payoutStatus = 'queued';
     let payoutReference = `vib_payout_${tx.id.slice(0, 8)}`;
 
-    // If RazorpayX Payouts account is configured, dispatch an automated UPI payout.
+    // If RazorpayX Payouts account is configured, dispatch an automated payout to linked bank or UPI.
     const razorpayxAccount = String(process.env.RAZORPAYX_ACCOUNT_NUMBER || '').trim();
     if (razorpayxAccount) {
+      const payoutBody = fundAccountId
+        ? {
+            account_number: razorpayxAccount,
+            fund_account_id: fundAccountId,
+            amount: Number(tx.amount_paise),
+            currency: 'INR',
+            mode: 'IMPS',
+            purpose: 'payout',
+            queue_if_low_balance: true,
+            reference_id: tx.id,
+          }
+        : {
+            account_number: razorpayxAccount,
+            amount: Number(tx.amount_paise),
+            currency: 'INR',
+            mode: 'UPI',
+            purpose: 'payout',
+            fund_account: {
+              account_type: 'vpa',
+              vpa: { address: upiVpa },
+              contact: { name: 'Vibora Freelancer', type: 'vendor' },
+            },
+            queue_if_low_balance: true,
+            reference_id: tx.id,
+          };
       const payoutResp = await fetch('https://api.razorpay.com/v1/payouts', {
         method: 'POST',
         headers: {
           Authorization: `Basic ${Buffer.from(`${config.keyId}:${config.keySecret}`).toString('base64')}`,
           'Content-Type': 'application/json',
         },
-        body: JSON.stringify({
-          account_number: razorpayxAccount,
-          amount: Number(tx.amount_paise),
-          currency: 'INR',
-          mode: 'UPI',
-          purpose: 'payout',
-          fund_account: {
-            account_type: 'vpa',
-            vpa: { address: upiVpa },
-            contact: { name: 'Vibora Freelancer', type: 'vendor' },
-          },
-          queue_if_low_balance: true,
-          reference_id: tx.id,
-        }),
+        body: JSON.stringify(payoutBody),
         signal: AbortSignal.timeout(9000),
       });
       const payoutJson = await payoutResp.json().catch(() => ({}));
@@ -97,11 +111,12 @@ export default async function handler(req, res) {
       }
     }
 
+    const destinationLabel = upiVpa || `${payoutAccount.bank_name || 'Bank'} ••••${payoutAccount.bank_account_last4}`;
     const { error: updateErr } = await admin
       .from('payment_transactions')
       .update({
         payout_status: payoutStatus,
-        payout_upi_vpa: upiVpa,
+        payout_upi_vpa: destinationLabel,
         payout_reference: payoutReference,
         payout_released_at: new Date().toISOString(),
         updated_at: new Date().toISOString(),
@@ -113,7 +128,7 @@ export default async function handler(req, res) {
     return paymentJson(res, 200, {
       released: true,
       payout_status: payoutStatus,
-      payout_upi_vpa: upiVpa,
+      payout_upi_vpa: destinationLabel,
       payout_reference: payoutReference,
       mode: tx.mode,
     });
