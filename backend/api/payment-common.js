@@ -1,6 +1,6 @@
 import { createClient } from '@supabase/supabase-js';
 import { consumeRequestRateLimit, extractBearerToken, getClientAddress, getSupabaseSecretKey, requestBodyIsWithinLimit } from './security-policy.js';
-import { isRazorpayTestKey } from './payment-security.js';
+import { isRazorpayLiveKey, isRazorpayTestKey } from './payment-security.js';
 
 const authOptions = { auth: { autoRefreshToken: false, persistSession: false, detectSessionInUrl: false } };
 const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -41,6 +41,16 @@ export function getRazorpayTestConfig(env = process.env) {
   const keySecret = env.RAZORPAY_KEY_SECRET || '';
   if (env.RAZORPAY_MODE !== 'test' || !isRazorpayTestKey(keyId) || !keySecret) return null;
   return { keyId, keySecret };
+}
+
+export function getRazorpayConfig(env = process.env) {
+  const mode = String(env.RAZORPAY_MODE || 'test').trim().toLowerCase();
+  const keyId = String(env.RAZORPAY_KEY_ID || '').trim();
+  const keySecret = String(env.RAZORPAY_KEY_SECRET || '').trim();
+  if (!keySecret) return null;
+  if (mode === 'live' && isRazorpayLiveKey(keyId)) return { keyId, keySecret, mode: 'live' };
+  if (mode === 'test' && isRazorpayTestKey(keyId)) return { keyId, keySecret, mode: 'test' };
+  return null;
 }
 
 export function paymentRateLimit(req, route, max = 30) {

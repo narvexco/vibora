@@ -25,9 +25,10 @@ export default async function handler(req, res) {
     const { data: rows, error: queryError } = await admin.from('payment_transactions')
       .select('id, client_id, freelancer_id, project_id, proposal_id, provider_order_id, provider_payment_id, amount_paise, currency, status, mode, created_at, captured_at')
       .order('created_at', { ascending: false }).limit(250);
+    const activeMode = process.env.RAZORPAY_MODE === 'live' ? 'live' : 'test';
     if (queryError) {
       if (['42P01', '42703', 'PGRST202', 'PGRST204', 'PGRST205'].includes(queryError.code)) {
-        return json(res, 200, { mode: 'test', schemaReady: false, transactions: [] });
+        return json(res, 200, { mode: activeMode, schemaReady: false, transactions: [] });
       }
       throw queryError;
     }
@@ -41,7 +42,7 @@ export default async function handler(req, res) {
     if (profileError || projectsError) throw profileError || projectsError;
     const people = new Map((profiles || []).map((item) => [item.id, item.display_name || 'Vibora member']));
     const titles = new Map((projects || []).map((item) => [item.id, item.title]));
-    return json(res, 200, { mode: 'test', transactions: transactions.map((item) => ({
+    return json(res, 200, { mode: activeMode, transactions: transactions.map((item) => ({
       ...item,
       amount_paise: Number(item.amount_paise),
       client_name: people.get(item.client_id) || 'Client',

@@ -2,8 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createHmac } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
-import { getRazorpayTestConfig } from '../backend/api/payment-common.js';
-import { isRazorpayTestKey, verifyRazorpayCheckoutSignature, verifyRazorpayWebhookSignature } from '../backend/api/payment-security.js';
+import { getRazorpayConfig, getRazorpayTestConfig } from '../backend/api/payment-common.js';
+import { isRazorpayLiveKey, isRazorpayTestKey, verifyRazorpayCheckoutSignature, verifyRazorpayWebhookSignature } from '../backend/api/payment-security.js';
 
 test('Razorpay test config rejects live keys and missing test mode', () => {
   assert.equal(getRazorpayTestConfig({ RAZORPAY_MODE: 'test', RAZORPAY_KEY_ID: 'rzp_test_abc123', RAZORPAY_KEY_SECRET: 'secret' }).keyId, 'rzp_test_abc123');
@@ -12,6 +12,10 @@ test('Razorpay test config rejects live keys and missing test mode', () => {
   assert.equal(getRazorpayTestConfig({ RAZORPAY_MODE: 'test', RAZORPAY_KEY_ID: 'rzp_test_abc123' }), null);
   assert.equal(isRazorpayTestKey('rzp_test_abc123'), true);
   assert.equal(isRazorpayTestKey('rzp_live_abc123'), false);
+  assert.equal(isRazorpayLiveKey('rzp_live_abc123'), true);
+  assert.equal(getRazorpayConfig({ RAZORPAY_MODE: 'live', RAZORPAY_KEY_ID: 'rzp_live_abc123', RAZORPAY_KEY_SECRET: 'secret' }).mode, 'live');
+  assert.equal(getRazorpayConfig({ RAZORPAY_MODE: 'test', RAZORPAY_KEY_ID: 'rzp_test_abc123', RAZORPAY_KEY_SECRET: 'secret' }).mode, 'test');
+  assert.equal(getRazorpayConfig({ RAZORPAY_MODE: 'live', RAZORPAY_KEY_ID: 'rzp_test_abc123', RAZORPAY_KEY_SECRET: 'secret' }), null);
 });
 
 test('checkout HMAC is bound to the exact provider order and payment IDs', () => {

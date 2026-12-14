@@ -14,7 +14,7 @@ create table if not exists public.payment_transactions (
   provider_payment_id text unique,
   amount_paise bigint not null check (amount_paise >= 100),
   currency text not null default 'INR' check (currency = 'INR'),
-  mode text not null default 'test' check (mode = 'test'),
+  mode text not null default 'test' check (mode in ('test', 'live')),
   status text not null default 'creating'
     check (status in ('creating', 'created', 'captured', 'failed', 'refunded')),
   created_at timestamptz not null default now(),

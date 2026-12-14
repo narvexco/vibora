@@ -1,4 +1,4 @@
-import { authorizePaymentClient, getRazorpayTestConfig, isUuid, paymentJson, paymentRateLimit, validJsonBody } from './payment-common.js';
+import { authorizePaymentClient, getRazorpayConfig, isUuid, paymentJson, paymentRateLimit, validJsonBody } from './payment-common.js';
 import { verifyRazorpayCheckoutSignature } from './payment-security.js';
 
 const validProviderId = (value, max = 80) => typeof value === 'string' && value.length > 0 && value.length <= max && /^[A-Za-z0-9_-]+$/.test(value);
@@ -17,8 +17,8 @@ export default async function handler(req, res) {
     || typeof req.body.razorpay_signature !== 'string' || !/^[a-f0-9]{64}$/i.test(req.body.razorpay_signature)) {
     return paymentJson(res, 400, { error: 'The checkout confirmation is incomplete.' });
   }
-  const config = getRazorpayTestConfig();
-  if (!config) return paymentJson(res, 503, { error: 'Test payment verification is not configured.' });
+  const config = getRazorpayConfig();
+  if (!config) return paymentJson(res, 503, { error: 'Payment verification is not configured. Check RAZORPAY_MODE and Razorpay keys in Vercel.' });
   if (!verifyRazorpayCheckoutSignature(req.body.razorpay_order_id, req.body.razorpay_payment_id, req.body.razorpay_signature, config.keySecret)) {
     return paymentJson(res, 400, { error: 'Payment confirmation could not be verified.' });
   }
@@ -34,7 +34,7 @@ export default async function handler(req, res) {
     if (transactionError) throw transactionError;
     if (!transaction) return paymentJson(res, 404, { error: 'Payment order was not found for your account.' });
     if (transaction.status === 'captured' && transaction.provider_payment_id === req.body.razorpay_payment_id) {
-      return paymentJson(res, 200, { verified: true, status: 'captured', mode: 'test' });
+      return paymentJson(res, 200, { verified: true, status: 'captured', mode: config.mode });
     }
     if (!['created', 'failed'].includes(transaction.status)) return paymentJson(res, 409, { error: 'This payment order cannot be verified in its current state.' });
 
@@ -61,8 +61,8 @@ export default async function handler(req, res) {
       const { data: current } = await admin.from('payment_transactions').select('status, provider_payment_id').eq('id', transaction.id).maybeSingle();
       if (current?.status !== 'captured' || current.provider_payment_id !== payment.id) return paymentJson(res, 409, { error: 'Payment state changed while checking. Refresh the project.' });
     }
-    console.info(JSON.stringify({ event: 'payments.test_payment_verified', transactionId: transaction.id, mode: 'test' }));
-    return paymentJson(res, 200, { verified: true, status: 'captured', mode: 'test' });
+    console.info(JSON.stringify({ event: 'payments.payment_verified', transactionId: transaction.id, mode: config.mode }));
+    return paymentJson(res, 200, { verified: true, status: 'captured', mode: config.mode });
   } catch (error) {
     console.error(JSON.stringify({ event: 'payments.test_verify_error', code: /^[A-Z0-9_-]{1,32}$/i.test(String(error?.code || '')) ? error.code : 'unknown' }));
     return paymentJson(res, 503, { error: 'Payment status could not be recorded. Check the payments SQL migration and retry.' });

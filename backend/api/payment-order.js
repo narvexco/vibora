@@ -1,4 +1,4 @@
-import { authorizePaymentClient, getRazorpayTestConfig, isUuid, paymentJson, paymentRateLimit, validJsonBody } from './payment-common.js';
+import { authorizePaymentClient, getRazorpayConfig, isUuid, paymentJson, paymentRateLimit, validJsonBody } from './payment-common.js';
 
 const providerRequest = async (path, method, body, config) => fetch(`https://api.razorpay.com/v1/${path}`, {
   method,
@@ -21,8 +21,8 @@ export default async function handler(req, res) {
     || !isUuid(req.body.project_id) || !isUuid(req.body.proposal_id) || !isUuid(req.body.request_key)) {
     return paymentJson(res, 400, { error: 'Choose a valid project, proposal, and request key.' });
   }
-  const config = getRazorpayTestConfig();
-  if (!config) return paymentJson(res, 503, { error: 'Sandbox checkout is not configured. Add test-mode Razorpay credentials and the payments database migration.' });
+  const config = getRazorpayConfig();
+  if (!config) return paymentJson(res, 503, { error: 'Razorpay checkout is not configured. Set RAZORPAY_MODE (test or live) and matching Razorpay keys in Vercel.' });
 
   try {
     const authorized = await authorizePaymentClient(req);
@@ -48,7 +48,7 @@ export default async function handler(req, res) {
     if (existingError) throw existingError;
     if (existing) {
       if (existing.provider_order_id && ['created', 'captured'].includes(existing.status)) {
-        return paymentJson(res, 200, { key_id: config.keyId, order_id: existing.provider_order_id, amount: Number(existing.amount_paise), currency: existing.currency, transaction_id: existing.id, mode: 'test' });
+        return paymentJson(res, 200, { key_id: config.keyId, order_id: existing.provider_order_id, amount: Number(existing.amount_paise), currency: existing.currency, transaction_id: existing.id, mode: existing.mode || config.mode });
       }
       return paymentJson(res, 409, { error: 'This checkout attempt is already being processed. Start a fresh attempt if it does not appear shortly.' });
     }
@@ -56,12 +56,12 @@ export default async function handler(req, res) {
     const { data: transaction, error: insertError } = await admin.from('payment_transactions').insert({
       client_id: user.id, freelancer_id: proposal.freelancer_id, project_id: projectId,
       proposal_id: proposalId, request_key: requestKey, amount_paise: amountPaise,
-      currency: 'INR', mode: 'test', status: 'creating',
+      currency: 'INR', mode: config.mode, status: 'creating',
     }).select('id').single();
     if (insertError?.code === '23505') {
       const { data: raced } = await admin.from('payment_transactions').select('id, provider_order_id, amount_paise, currency, status')
         .eq('client_id', user.id).eq('request_key', requestKey).maybeSingle();
-      if (raced?.provider_order_id) return paymentJson(res, 200, { key_id: config.keyId, order_id: raced.provider_order_id, amount: Number(raced.amount_paise), currency: raced.currency, transaction_id: raced.id, mode: 'test' });
+      if (raced?.provider_order_id) return paymentJson(res, 200, { key_id: config.keyId, order_id: raced.provider_order_id, amount: Number(raced.amount_paise), currency: raced.currency, transaction_id: raced.id, mode: config.mode });
       return paymentJson(res, 409, { error: 'This checkout attempt is already being processed.' });
     }
     if (insertError) throw insertError;
@@ -91,8 +91,8 @@ export default async function handler(req, res) {
       console.error(JSON.stringify({ event: 'payments.test_order_persist_failed', transactionId: transaction.id }));
       return paymentJson(res, 503, { error: 'Test order was created but could not be linked to its ledger record. Do not retry; contact the Vibora admin.' });
     }
-    console.info(JSON.stringify({ event: 'payments.test_order_created', transactionId: transaction.id, mode: 'test' }));
-    return paymentJson(res, 200, { key_id: config.keyId, order_id: providerOrder.id, amount: amountPaise, currency: 'INR', transaction_id: transaction.id, mode: 'test' });
+    console.info(JSON.stringify({ event: 'payments.order_created', transactionId: transaction.id, mode: config.mode }));
+    return paymentJson(res, 200, { key_id: config.keyId, order_id: providerOrder.id, amount: amountPaise, currency: 'INR', transaction_id: transaction.id, mode: config.mode });
   } catch (error) {
     console.error(JSON.stringify({ event: 'payments.test_order_error', code: /^[A-Z0-9_-]{1,32}$/i.test(String(error?.code || '')) ? error.code : 'unknown' }));
     return paymentJson(res, 503, { error: 'The payment ledger is unavailable. Apply supabase/payments.sql and try again.' });

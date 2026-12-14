@@ -20,3 +20,7 @@ export function verifyRazorpayWebhookSignature(rawBody, signature, secret) {
 export function isRazorpayTestKey(keyId) {
   return typeof keyId === 'string' && /^rzp_test_[A-Za-z0-9]+$/.test(keyId);
 }
+
+export function isRazorpayLiveKey(keyId) {
+  return typeof keyId === 'string' && /^rzp_live_[A-Za-z0-9]+$/.test(keyId);
+}

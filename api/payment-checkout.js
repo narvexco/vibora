@@ -1,7 +1,8 @@
 import orderHandler from '../backend/api/payment-order.js';
 import verifyHandler from '../backend/api/payment-verify.js';
+import payoutHandler from '../backend/api/payment-payout.js';
 
-const handlers = { order: orderHandler, verify: verifyHandler };
+const handlers = { order: orderHandler, verify: verifyHandler, payout: payoutHandler };
 
 export default async function handler(req, res) {
   const action = typeof req.query?.action === 'string' ? req.query.action : '';
