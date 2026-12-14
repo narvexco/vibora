@@ -85,6 +85,7 @@ export async function renderProjectsPage(root) {
     notice.hidden = !message;
     notice.classList.toggle('is-error', isError);
     notice.textContent = message || '';
+    if (message && isError) notice.scrollIntoView({ behavior: 'smooth', block: 'center' });
   };
   if (isClient) {
     mountPaymentAccountWidget({

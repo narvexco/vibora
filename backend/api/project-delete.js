@@ -105,7 +105,7 @@ export default async function handler(req, res) {
       p_project_id: projectId,
       p_permanent: permanent,
     });
-    if (removalError && !['42883', 'PGRST202'].includes(removalError.code)) {
+    if (removalError && !['42883', 'PGRST202', '42501'].includes(removalError.code)) {
       throw Object.assign(removalError, { viboraStage: 'database_remove' });
     }
     if (!removalError) {

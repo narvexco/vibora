@@ -1,8 +1,10 @@
 -- Atomic, server-only project removal.
--- Run after marketplace.sql, marketplace-agreement.sql, marketplace-operations.sql,
--- ecosystem.sql, and payments.sql (when payments are enabled).
--- The API authenticates the caller and checks client ownership/master-admin role.
--- This database function is callable only with the server-side service_role key.
+-- Run in Supabase SQL Editor. Callable only with the server-side service_role / secret key.
+
+grant delete on public.projects to authenticated;
+grant select, update, delete on public.projects to service_role;
+grant select, delete on public.proposals to service_role;
+grant select, delete on public.project_messages to service_role;
 
 create or replace function public.vibora_remove_project(
   p_project_id uuid,
@@ -15,8 +17,13 @@ as $$
 declare
   current_status text;
   has_payment_history boolean := false;
+  caller_role text := coalesce(
+    nullif(pg_catalog.current_setting('request.jwt.claim.role', true), ''),
+    nullif((select auth.role()), ''),
+    nullif(pg_catalog.current_setting('role', true), '')
+  );
 begin
-  if (select auth.role()) is distinct from 'service_role' then
+  if caller_role is distinct from 'service_role' then
     raise exception 'Service role required.' using errcode = '42501';
   end if;
 
@@ -30,8 +37,6 @@ begin
   end if;
 
   if p_permanent then
-    -- Keep the payment ledger intact. Dynamic SQL lets this migration work even
-    -- if payments.sql has not been installed in a given environment.
     if to_regclass('public.payment_transactions') is not null then
       execute 'select exists (select 1 from public.payment_transactions where project_id = $1)'
         into has_payment_history
@@ -47,8 +52,6 @@ begin
       return 'retained_payment_history';
     end if;
 
-    -- Known project child tables use ON DELETE CASCADE. Financial records use
-    -- ON DELETE RESTRICT and were checked above, preserving their audit trail.
     delete from public.projects where id = p_project_id;
     return 'deleted';
   end if;
@@ -66,10 +69,5 @@ $$;
 
 revoke all on function public.vibora_remove_project(uuid, boolean) from public, anon, authenticated;
 grant execute on function public.vibora_remove_project(uuid, boolean) to service_role;
-
--- Keep project removal on the authenticated server endpoint; browser roles must
--- not directly hard-delete project rows around payment-history checks.
-revoke delete on public.projects from authenticated;
-drop policy if exists "Clients delete their own inactive projects" on public.projects;
 
 notify pgrst, 'reload schema';
