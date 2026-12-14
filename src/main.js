@@ -675,7 +675,7 @@ const authRoles = {
 };
 const wordmark = '<a class="public-brand" href="/"><span class="brand__mark"><i></i><i></i><i></i></span><span>vibora<span class="brand__dot">.</span></span></a>';
 function renderLanding() {
-  document.title = 'Vibora — Make independent work feel effortless';
+  document.title = 'Vibora — Find independent talent and shape better work';
   app.innerHTML = `<div class="public-site"><header class="public-nav">${wordmark}<nav aria-label="Main navigation"><a href="#platform">Platform</a><a href="#appledeck">AppleDeck</a><a href="#safety">How it works</a></nav><div class="public-nav__actions">${themeToggleMarkup()}<a class="public-login" href="/login">Sign in</a><a class="public-button public-button--small" href="/marketplace">Browse talent <span>↗</span></a></div></header>
     <main><section class="public-hero" id="platform"><div class="hero-grain"></div><div class="hero-copy"><span class="public-kicker"><i></i> THE WORKSPACE FOR INDEPENDENT WORK</span><h1>Make room<br>for <em>great work.</em></h1><p>Explore independent talent freely. Create an account only when you’re ready to start a conversation.</p><div class="hero-actions"><a class="public-button" href="/marketplace">Browse freelancers <span>↗</span></a><a class="hero-text-link" href="/signup?role=freelancer">Build your freelance practice <span>→</span></a></div><div class="hero-proof"><div class="proof-avatars"><i>J</i><i>M</i><i>A</i><b>+</b></div><span><b>Independent by nature.</b><br>Better together by design.</span><span class="proof-separator"></span><span class="proof-secure">${icon('shield',15)} Clear work, at every step</span></div></div>
     <div class="hero-product" aria-label="Vibora first cohort preview"></div>
@@ -1589,7 +1589,7 @@ async function updateMasterPassword(form) {
 }
 
 function renderCustomerMarketplaceLaunch() {
-  document.title = 'Find independent talent — Vibora';
+  document.title = 'Discover Freelancers — Vibora Marketplace';
   app.innerHTML = '<main class="marketplace-page marketplace-launch-page">'
     + '<header class="marketplace-nav">' + wordmark + '<div class="marketplace-nav__links"><a href="#talent-grid">Freelancers</a><a href="#how-it-works">How it works</a></div><div class="marketplace-nav__right"><span>PUBLIC DIRECTORY</span><a href="/login?role=client">Sign in</a></div></header>'
     + '<section class="marketplace-hero"><span class="public-kicker"><i></i> THE FIRST VIBORA COHORT</span><h1>Find your people.<br>Make <em>something matter.</em></h1><p>Meet independent talent, find a good fit, and bring your next idea into focus. Approved freelancer profiles appear here as they join.</p><div class="marketplace-search"><span>' + icon('search', 17) + '</span><input id="talent-search" type="search" placeholder="Search by name, studio, or skill…" aria-label="Search approved freelancers"><span class="marketplace-search-note">APPROVED TALENT</span></div><div class="marketplace-trust"><span>' + icon('check', 13) + ' Open directory · no account needed</span><span>' + icon('shield', 13) + ' Private account details stay private</span><span>' + icon('copilot', 13) + ' A clear start for every project</span></div></section>'
@@ -2482,49 +2482,53 @@ function navigateTo(target, replace = false) {
   else history.pushState(null, '', target);
   renderCurrentRoute();
 }
-function updateRouteSeo({ pathname }) {
+function updateRouteSeo({ pathname, search = '' }) {
   const origin = VIBORA_PRODUCTION_ORIGIN.replace(/\/$/, '');
   const meta = {
     '/': {
-      title: 'Vibora — AI-Powered Freelancing Ecosystem & Verified Talent',
-      description: 'Vibora is an AI-powered freelancing ecosystem with verified talent, milestone escrow, real-time % work progress tracking, and AI project tools.',
+      title: 'Vibora — Find independent talent and shape better work',
+      description: 'Discover independent talent, explore real freelancer profiles, and shape clearer project briefs with Vibora’s practical project tools.',
       noindex: false,
     },
     '/marketplace': {
-      title: 'Discover Verified Freelancers — Vibora Marketplace',
-      description: 'Browse admin-verified designers, developers, writers, and marketers on Vibora with transparent skills and direct project matching.',
+      title: 'Discover Freelancers — Vibora Marketplace',
+      description: 'Browse real, admin-approved freelancer profiles by skills and specialty, then explore a fit for your project.',
       noindex: false,
     },
     '/ai-tools': {
-      title: 'AI Project & Freelance Toolkit — Vibora',
-      description: 'Match project briefs to verified freelancers, estimate INR/USD budgets, draft proposals, and optimize your resume with Vibora AI.',
+      title: 'AI Project Planning Tools — Vibora',
+      description: 'Explore freelancer matches, estimate project scope, and prepare clearer briefs with Vibora’s project planning tools.',
       noindex: false,
     },
     '/login': {
       title: 'Sign In — Vibora',
       description: 'Sign in to your Vibora client or freelancer workspace.',
-      noindex: false,
+      noindex: true,
     },
     '/signup': {
       title: 'Create Account — Vibora',
-      description: 'Join Vibora as a client or verified freelancer for protected milestone-based independent work.',
-      noindex: false,
+      description: 'Create a Vibora account as a client or freelancer and organize independent work in one workspace.',
+      noindex: true,
     },
   };
-  const noindex = pathname.startsWith('/admin') || pathname.startsWith('/auth/') || pathname === '/reset-password' || pathname === '/app' || pathname === '/ecosystem' || pathname === '/projects' || pathname === '/activity';
+  const profileQuery = pathname === '/marketplace' && new URLSearchParams(search).has('profile');
+  const noindex = profileQuery || pathname.startsWith('/admin') || pathname.startsWith('/auth/') || pathname === '/reset-password' || pathname === '/app' || pathname === '/ecosystem' || pathname === '/projects' || pathname === '/activity';
   const entry = meta[pathname] || { title: document.title || 'Vibora', description: 'Vibora — a safer, smarter workspace for independent work.', noindex };
   const canonicalUrl = `${origin}${pathname === '/index.html' ? '/' : pathname}`;
+  document.title = entry.title;
   document.querySelector('meta[name="description"]')?.setAttribute('content', entry.description);
   document.querySelector('meta[name="robots"]')?.setAttribute('content', entry.noindex ? 'noindex, nofollow' : 'index, follow');
   document.querySelector('link[rel="canonical"]')?.setAttribute('href', canonicalUrl);
   document.querySelector('meta[property="og:title"]')?.setAttribute('content', entry.title);
   document.querySelector('meta[property="og:description"]')?.setAttribute('content', entry.description);
   document.querySelector('meta[property="og:url"]')?.setAttribute('content', canonicalUrl);
+  document.querySelector('meta[name="twitter:title"]')?.setAttribute('content', entry.title);
+  document.querySelector('meta[name="twitter:description"]')?.setAttribute('content', entry.description);
 }
 
 function renderCurrentRoute() {
   const { pathname } = getRouteUrl();
-  updateRouteSeo({ pathname });
+  updateRouteSeo({ pathname, search: getRouteUrl().search });
   if (masterPreviewAuthenticated && pathname !== '/admin') lockMasterAdminSession(false);
   if (pathname === '/auth/callback') void completeOAuthCallback();
   else if (pathname.startsWith('/auth/')) renderAuthPage();

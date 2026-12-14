@@ -1,12 +1,14 @@
 # Vibora
 
-> Vibora is an AI-powered freelancing ecosystem and verified talent marketplace where clients hire vetted freelancers with milestone-based escrow, real-time work progress tracking, and AI project planning tools.
+> Vibora is an early-access marketplace and workspace where clients can discover admin-approved freelancer profiles, prepare project briefs, and organize accepted work.
 
 ## Core Capabilities
-- **Verified Talent Marketplace (`/marketplace`)**: Browse admin-approved freelancers across Design, Development, Writing, Marketing, and Video with transparent skills, ratings, and direct project matching.
-- **AI Project & Freelance Toolkit (`/ai-tools`)**: AI project brief matching, INR/USD scope estimation, proposal drafting, milestone roadmap generation, and ATS resume optimization.
-- **Transparent Milestone Progress (`/projects`, `/ecosystem`)**: Real-time weighted milestone completion percentage (`0%–100%`) visible simultaneously to both client and freelancer.
-- **Milestone-Gated Escrow Payments**: Secure payment verification and client-approved milestone releases.
+- **Freelancer Marketplace (`/marketplace`)**: Browse real profiles after freelancers complete their details and receive admin approval. Approval is not identity verification.
+- **AI Project Planning Tools (`/ai-tools`)**: Get project matching and planning assistance. Provider-powered features depend on account configuration.
+- **Project Workspace (`/projects`)**: Clients can post briefs and review proposals from approved freelancers; freelancers can browse open briefs and apply after approval.
+- **Private Work Tracking**: Accounts can organize accepted projects and record charge information privately.
+- Vibora does not hold or transfer client funds, provide escrow, or enable live freelancer payouts.
+- UPI details and charge records are private preferences/records and do not initiate payments.
 
 ## Key Public URLs
 - Home: https://vibora-psi.vercel.app/

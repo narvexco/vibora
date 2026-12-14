@@ -6,7 +6,7 @@
   "packageManager": "pnpm@10.34.9",
   "scripts": {
     "dev": "vite --host 0.0.0.0",
-    "build": "vite build",
+    "build": "vite build && node scripts/prepare-public-seo.mjs",
     "preview": "vite preview --host 0.0.0.0",
     "test:security": "node --test tests/*.test.js"
   },

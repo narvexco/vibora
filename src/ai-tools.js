@@ -4,7 +4,7 @@ import './ai-tools.scss';
 const formatRupees = (value) => new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 }).format(Number(value) || 0);
 
 export async function renderAiToolsPage(root) {
-  document.title = 'Project assistant — Vibora';
+  document.title = 'AI Project Planning Tools — Vibora';
   const { data } = supabase ? await supabase.auth.getSession() : { data: { session: null } };
   const user = data.session?.user;
   const profile = user ? await getWorkspaceProfile(user) : null;

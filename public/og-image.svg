@@ -12,10 +12,10 @@
   </defs>
   <rect width="1200" height="630" fill="url(#bg)"/>
   <circle cx="960" cy="210" r="240" fill="#7c3aed" opacity="0.16"/>
-  <text x="90" y="130" fill="#dca1a1" font-family="system-ui, sans-serif" font-size="24" font-weight="600" letter-spacing="4">VIBORA · AI FREELANCE ECOSYSTEM</text>
-  <text x="90" y="255" fill="#f6efe7" font-family="system-ui, sans-serif" font-size="76" font-weight="700">Independent work,</text>
-  <text x="90" y="345" fill="url(#accent)" font-family="system-ui, sans-serif" font-size="76" font-weight="700">protected &amp; transparent.</text>
-  <text x="90" y="430" fill="#c8bcc6" font-family="system-ui, sans-serif" font-size="28">Verified talent · Milestone escrow · Live % progress · AI project tools</text>
+  <text x="90" y="130" fill="#dca1a1" font-family="system-ui, sans-serif" font-size="24" font-weight="600" letter-spacing="4">VIBORA · INDEPENDENT WORK</text>
+  <text x="90" y="255" fill="#f6efe7" font-family="system-ui, sans-serif" font-size="76" font-weight="700">Find your people.</text>
+  <text x="90" y="345" fill="url(#accent)" font-family="system-ui, sans-serif" font-size="76" font-weight="700">Make room for good work.</text>
+  <text x="90" y="430" fill="#c8bcc6" font-family="system-ui, sans-serif" font-size="28">Real freelancer profiles · Clear project briefs · Practical tools</text>
   <rect x="90" y="490" width="320" height="58" rx="12" fill="#7c3aed"/>
   <text x="250" y="528" text-anchor="middle" fill="#ffffff" font-family="system-ui, sans-serif" font-size="22" font-weight="600">vibora-psi.vercel.app</text>
 </svg>
