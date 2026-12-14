@@ -1,8 +1,13 @@
--- Permit clients to delete only their own open or cancelled projects.
--- Proposals and messages cascade from the project, so deletion is explicit in the UI.
+-- Permit clients to delete/archive their own open or cancelled projects,
+-- and permit the server-only service_role to archive or permanently delete projects for admin control.
 -- Apply after supabase/marketplace.sql and marketplace-agreement.sql.
 
 grant delete on public.projects to authenticated;
+grant select, update, delete on public.projects to service_role;
+grant select, delete on public.proposals to service_role;
+grant select, delete on public.project_messages to service_role;
+grant select, delete on public.project_reviews to service_role;
+grant select, delete on public.project_reports to service_role;
 
 do $$
 begin
@@ -17,7 +22,7 @@ begin
       for delete to authenticated
       using (
         client_id = (select auth.uid())
-        and status in ('open', 'cancelled')
+        and status in ('open', 'cancelled', 'awaiting_freelancer')
         and exists (
           select 1 from public.profiles p
           where p.id = (select auth.uid()) and p.role = 'client'

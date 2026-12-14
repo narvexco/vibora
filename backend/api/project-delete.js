@@ -12,6 +12,16 @@ const authOptions = { auth: { autoRefreshToken: false, persistSession: false, de
 const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const json = (res, status, body) => res.status(status).json(body);
 
+async function safeDeleteChild(admin, table, projectId) {
+  try {
+    const { error } = await admin.from(table).delete().eq('project_id', projectId);
+    if (error && !['42P01', 'PGRST205', '42501'].includes(error.code)) {
+      return error;
+    }
+  } catch { /* ignore optional tables */ }
+  return null;
+}
+
 export default async function handler(req, res) {
   res.setHeader('Cache-Control', 'no-store');
   res.setHeader('X-Content-Type-Options', 'nosniff');
@@ -74,7 +84,7 @@ export default async function handler(req, res) {
       .select('id, client_id, status')
       .eq('id', projectId)
       .maybeSingle();
-    if (projectError) throw projectError;
+    if (projectError) throw Object.assign(projectError, { viboraStage: 'project_lookup' });
     if (!project) {
       return json(res, 404, { error: 'Project not found or already deleted.' });
     }
@@ -84,13 +94,19 @@ export default async function handler(req, res) {
       if (!isConfiguredMasterAdmin(user, ownerEmail)) {
         return json(res, 403, { error: 'Master admin access required for permanent project deletion.' });
       }
-      await admin.from('project_messages').delete().eq('project_id', projectId);
-      await admin.from('proposals').delete().eq('project_id', projectId);
-      await admin.from('project_milestones').delete().eq('project_id', projectId);
-      await admin.from('project_reviews').delete().eq('project_id', projectId);
-      await admin.from('project_reports').delete().eq('project_id', projectId);
+      for (const table of ['project_messages', 'proposals', 'project_milestones', 'project_reviews', 'project_reports']) {
+        await safeDeleteChild(admin, table, projectId);
+      }
       const { error: deleteError } = await admin.from('projects').delete().eq('id', projectId);
-      if (deleteError) throw deleteError;
+      if (deleteError) {
+        if (deleteError.code === '42501') {
+          return json(res, 503, { error: 'Admin project deletion permission is missing in Supabase. Run supabase/marketplace-project-delete.sql in SQL Editor.' });
+        }
+        if (deleteError.code === '23503') {
+          return json(res, 409, { error: 'This project has recorded payment transactions and cannot be hard-deleted from the ledger.' });
+        }
+        throw Object.assign(deleteError, { viboraStage: 'admin_delete' });
+      }
       console.info(JSON.stringify({ event: 'admin.project_permanently_deleted', projectId, at: new Date().toISOString() }));
       return json(res, 200, { deleted: true, permanent: true, projectId });
     }
@@ -100,7 +116,7 @@ export default async function handler(req, res) {
       .select('role')
       .eq('id', user.id)
       .maybeSingle();
-    if (profileError) throw profileError;
+    if (profileError) throw Object.assign(profileError, { viboraStage: 'profile_lookup' });
     if (profile?.role !== 'client' || project.client_id !== user.id) {
       return json(res, 403, { error: 'Only the client who posted this project can remove it.' });
     }
@@ -108,19 +124,42 @@ export default async function handler(req, res) {
       return json(res, 409, { error: 'Active or completed projects cannot be deleted.' });
     }
 
-    // Soft-delete from the client & public site by marking status='cancelled'
-    // so it disappears from /projects and /marketplace while remaining visible in /admin.
+    // Soft-delete so the project disappears from the client/public site while staying visible in /admin.
     const { error: archiveError } = await admin
       .from('projects')
       .update({ status: 'cancelled', updated_at: new Date().toISOString() })
       .eq('id', projectId)
       .eq('client_id', user.id);
-    if (archiveError) throw archiveError;
 
-    console.info(JSON.stringify({ event: 'project.client_removed', projectId, at: new Date().toISOString() }));
-    return json(res, 200, { deleted: true, archivedForAdmin: true, projectId });
+    if (!archiveError) {
+      console.info(JSON.stringify({ event: 'project.client_removed', projectId, at: new Date().toISOString() }));
+      return json(res, 200, { deleted: true, archivedForAdmin: true, projectId });
+    }
+
+    // Fallback: if service_role lacks UPDATE grant on projects (42501), try client DELETE with the user's JWT
+    // (works immediately when authenticated DELETE grant from marketplace-project-delete.sql is active).
+    if (archiveError.code === '42501' && publicKey) {
+      const userClient = createClient(url, publicKey, {
+        auth: authOptions.auth,
+        global: { headers: { Authorization: `Bearer ${token}` } },
+      });
+      const { data: deletedRows, error: userDeleteError } = await userClient
+        .from('projects')
+        .delete()
+        .eq('id', projectId)
+        .eq('client_id', user.id)
+        .select('id');
+      if (!userDeleteError && deletedRows?.length) {
+        return json(res, 200, { deleted: true, archivedForAdmin: false, projectId });
+      }
+      return json(res, 503, { error: 'Project delete permission is missing in Supabase. Run supabase/marketplace-project-delete.sql in SQL Editor.' });
+    }
+
+    throw Object.assign(archiveError, { viboraStage: 'client_archive' });
   } catch (error) {
-    console.error(JSON.stringify({ event: 'project.delete_failed', code: error?.code || 'unknown' }));
-    return json(res, 503, { error: 'Project could not be removed right now. Please try again.' });
+    const code = String(error?.code || 'unknown');
+    const stage = String(error?.viboraStage || 'unknown');
+    console.error(JSON.stringify({ event: 'project.delete_failed', code, stage }));
+    return json(res, 503, { error: `Project could not be removed (${stage}: ${code}). Run supabase/marketplace-project-delete.sql in Supabase SQL Editor.` });
   }
 }
