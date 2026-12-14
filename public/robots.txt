@@ -1,0 +1,13 @@
+User-agent: *
+Allow: /
+Allow: /marketplace
+Allow: /ai-tools
+Allow: /login
+Allow: /signup
+Disallow: /admin
+Disallow: /app
+Disallow: /auth/
+Disallow: /reset-password
+Disallow: /api/
+
+Sitemap: https://vibora-psi.vercel.app/sitemap.xml

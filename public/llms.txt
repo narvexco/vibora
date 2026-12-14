@@ -1,0 +1,16 @@
+# Vibora
+
+> Vibora is an AI-powered freelancing ecosystem and verified talent marketplace where clients hire vetted freelancers with milestone-based escrow, real-time work progress tracking, and AI project planning tools.
+
+## Core Capabilities
+- **Verified Talent Marketplace (`/marketplace`)**: Browse admin-approved freelancers across Design, Development, Writing, Marketing, and Video with transparent skills, ratings, and direct project matching.
+- **AI Project & Freelance Toolkit (`/ai-tools`)**: AI project brief matching, INR/USD scope estimation, proposal drafting, milestone roadmap generation, and ATS resume optimization.
+- **Transparent Milestone Progress (`/projects`, `/ecosystem`)**: Real-time weighted milestone completion percentage (`0%–100%`) visible simultaneously to both client and freelancer.
+- **Milestone-Gated Escrow Payments**: Secure payment verification and client-approved milestone releases.
+
+## Key Public URLs
+- Home: https://vibora-psi.vercel.app/
+- Talent Marketplace: https://vibora-psi.vercel.app/marketplace
+- AI Tools: https://vibora-psi.vercel.app/ai-tools
+- Sign Up: https://vibora-psi.vercel.app/signup
+- Sitemap: https://vibora-psi.vercel.app/sitemap.xml

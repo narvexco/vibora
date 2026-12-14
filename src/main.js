@@ -2476,8 +2476,49 @@ function navigateTo(target, replace = false) {
   else history.pushState(null, '', target);
   renderCurrentRoute();
 }
+function updateRouteSeo({ pathname }) {
+  const origin = VIBORA_PRODUCTION_ORIGIN.replace(/\/$/, '');
+  const meta = {
+    '/': {
+      title: 'Vibora — AI-Powered Freelancing Ecosystem & Verified Talent',
+      description: 'Vibora is an AI-powered freelancing ecosystem with verified talent, milestone escrow, real-time % work progress tracking, and AI project tools.',
+      noindex: false,
+    },
+    '/marketplace': {
+      title: 'Discover Verified Freelancers — Vibora Marketplace',
+      description: 'Browse admin-verified designers, developers, writers, and marketers on Vibora with transparent skills and direct project matching.',
+      noindex: false,
+    },
+    '/ai-tools': {
+      title: 'AI Project & Freelance Toolkit — Vibora',
+      description: 'Match project briefs to verified freelancers, estimate INR/USD budgets, draft proposals, and optimize your resume with Vibora AI.',
+      noindex: false,
+    },
+    '/login': {
+      title: 'Sign In — Vibora',
+      description: 'Sign in to your Vibora client or freelancer workspace.',
+      noindex: false,
+    },
+    '/signup': {
+      title: 'Create Account — Vibora',
+      description: 'Join Vibora as a client or verified freelancer for protected milestone-based independent work.',
+      noindex: false,
+    },
+  };
+  const noindex = pathname.startsWith('/admin') || pathname.startsWith('/auth/') || pathname === '/reset-password' || pathname === '/app' || pathname === '/ecosystem' || pathname === '/projects' || pathname === '/activity';
+  const entry = meta[pathname] || { title: document.title || 'Vibora', description: 'Vibora — a safer, smarter workspace for independent work.', noindex };
+  const canonicalUrl = `${origin}${pathname === '/index.html' ? '/' : pathname}`;
+  document.querySelector('meta[name="description"]')?.setAttribute('content', entry.description);
+  document.querySelector('meta[name="robots"]')?.setAttribute('content', entry.noindex ? 'noindex, nofollow' : 'index, follow');
+  document.querySelector('link[rel="canonical"]')?.setAttribute('href', canonicalUrl);
+  document.querySelector('meta[property="og:title"]')?.setAttribute('content', entry.title);
+  document.querySelector('meta[property="og:description"]')?.setAttribute('content', entry.description);
+  document.querySelector('meta[property="og:url"]')?.setAttribute('content', canonicalUrl);
+}
+
 function renderCurrentRoute() {
   const { pathname } = getRouteUrl();
+  updateRouteSeo({ pathname });
   if (masterPreviewAuthenticated && pathname !== '/admin') lockMasterAdminSession(false);
   if (pathname === '/auth/callback') void completeOAuthCallback();
   else if (pathname.startsWith('/auth/')) renderAuthPage();
