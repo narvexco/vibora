@@ -1054,3 +1054,54 @@ h1,h2,h3,p { margin-top: 0; }
 @media(prefers-reduced-motion:reduce){.admin-nav a,.admin-nav a svg,.vibora-pay-entry input{transition:none}}
 .vibora-pay-bank{margin-top:16px;padding:12px;display:grid;grid-template-columns:34px minmax(0,1fr) auto;align-items:center;gap:10px;border:1px solid rgba(109,29,58,.08);border-radius:12px;background:rgba(255,255,255,.42)}.vibora-pay-bank-icon{width:32px;height:32px;display:grid;place-items:center;border-radius:10px;background:rgba(109,29,58,.08);color:#87506a;font-size:18px}.vibora-pay-bank>span:nth-child(2){display:grid;gap:4px}.vibora-pay-bank b{color:#624652;font-size:10px}.vibora-pay-bank small{color:#9a858e;font-size:9px;line-height:1.5}.vibora-pay-bank-state{padding:6px 8px;border-radius:999px;background:rgba(187,139,91,.09);color:#926e49;font:7px $mono;white-space:nowrap}
 @media(max-width:560px){.vibora-pay-bank{grid-template-columns:32px minmax(0,1fr)}.vibora-pay-bank-state{grid-column:2;justify-self:start}}
+
+/* Sign-in and signup typography: improve scanability and touch usability. */
+.auth-visual .back-home{font-size:13px;font-weight:650}
+.auth-visual .public-brand{font-size:24px}
+.auth-story .public-kicker,.auth-form-heading .public-kicker{font-size:11px;font-weight:700;letter-spacing:.13em}
+.auth-story h1{font-weight:650}
+.auth-story>p{max-width:440px;font-size:15px;font-weight:500;line-height:1.75}
+.auth-story__quote p{font-size:17px}
+.auth-story__quote small,.auth-visual__foot,.auth-panel__foot{font-size:10px;font-weight:600}
+.auth-panel__top{font-size:13px;font-weight:600}
+.auth-panel__top>a,.auth-panel__top>a b{font-size:13px;font-weight:700}
+.auth-form-wrap{width:min(100%,460px)}
+.auth-form-heading h2{font-size:42px;font-weight:700}
+.auth-form-heading>p{font-size:14px;font-weight:500;line-height:1.6}
+.auth-form{gap:15px}
+.auth-field{gap:8px;font-size:14px;font-weight:750}
+.auth-field input{height:52px;padding-inline:14px;font-size:16px;font-weight:500}
+.auth-options{font-size:13px;font-weight:600}
+.auth-options a,.auth-consent a{font-weight:700}
+.auth-consent{font-size:13px;font-weight:550;line-height:1.55}
+.auth-submit{min-height:54px;font-size:15px;font-weight:800}
+.auth-feedback{padding:12px 13px;font-size:13px;font-weight:550;line-height:1.55}
+.auth-divider{font-size:10px;font-weight:650}
+.social-signin{height:50px;font-size:14px;font-weight:700}
+.auth-demo-note{font-size:11px;font-weight:550;line-height:1.5}
+.auth-switch-role{font-size:11px;font-weight:550;line-height:1.5}
+.auth-switch-role a{font-weight:700}
+@media(max-width:740px){
+  .auth-story .public-kicker,.auth-form-heading .public-kicker{font-size:10px}
+  .auth-story h1{font-size:clamp(36px,9vw,46px)}
+  .auth-story>p{font-size:14px}
+  .auth-panel__top,.auth-panel__top>a,.auth-panel__top>a b{font-size:12px}
+  .auth-form-wrap{margin:28px auto}
+  .auth-form-heading h2{font-size:36px}
+  .auth-form-heading>p{font-size:14px;line-height:1.6}
+  .auth-field{font-size:14px}
+  .auth-field input{height:50px;font-size:16px}
+  .auth-options,.auth-consent{font-size:13px}
+  .auth-submit{min-height:52px;font-size:15px}
+  .auth-feedback{font-size:13px}
+  .social-signin{height:50px;font-size:14px}
+  .auth-demo-note,.auth-switch-role{font-size:11px}
+}
+@media(max-width:390px){
+  .auth-panel{padding-inline:16px}
+  .auth-panel__top,.auth-panel__top>a,.auth-panel__top>a b{font-size:11px}
+  .auth-form-heading h2{font-size:33px}
+  .auth-options{gap:8px;font-size:12px}
+  .auth-consent{font-size:12px}
+  .auth-demo-note,.auth-switch-role{font-size:10px}
+}

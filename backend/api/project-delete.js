@@ -110,7 +110,16 @@ export default async function handler(req, res) {
     }
     if (!removalError) {
       if (removal === 'not_found') return json(res, 404, { error: 'Project not found or already deleted.' });
+      const { data: remainingProject, error: verifyError } = await admin
+        .from('projects')
+        .select('id, status')
+        .eq('id', projectId)
+        .maybeSingle();
+      if (verifyError) throw Object.assign(verifyError, { viboraStage: 'removal_verify' });
       if (permanent && removal === 'retained_payment_history') {
+        if (!remainingProject || remainingProject.status !== 'cancelled') {
+          throw Object.assign(new Error('Payment-backed project was not removed from active work.'), { viboraStage: 'removal_verify' });
+        }
         console.info(JSON.stringify({ event: 'admin.project_retained_for_payment_history', projectId, at: new Date().toISOString() }));
         return json(res, 200, {
           deleted: true,
@@ -126,8 +135,14 @@ export default async function handler(req, res) {
       if (!permanent && removal !== 'archived') throw Object.assign(new Error('Unexpected project removal result.'), { viboraStage: 'database_remove' });
 
       if (permanent) {
+        if (remainingProject) {
+          throw Object.assign(new Error('Database removal did not delete the project row.'), { viboraStage: 'removal_verify' });
+        }
         console.info(JSON.stringify({ event: 'admin.project_permanently_deleted', projectId, at: new Date().toISOString() }));
         return json(res, 200, { deleted: true, permanent: true, projectId });
+      }
+      if (!remainingProject || remainingProject.status !== 'cancelled') {
+        throw Object.assign(new Error('Database removal did not archive the project.'), { viboraStage: 'removal_verify' });
       }
       console.info(JSON.stringify({ event: 'project.client_removed', projectId, at: new Date().toISOString() }));
       return json(res, 200, { deleted: true, archivedForAdmin: true, projectId });
@@ -135,32 +150,67 @@ export default async function handler(req, res) {
 
     // Fallback if vibora_remove_project RPC has not been installed yet.
     if (permanent) {
-      await admin.from('freelancer_work').delete().eq('source_project_id', projectId);
-      const { error: deleteError } = await admin.from('projects').delete().eq('id', projectId);
-      if (!deleteError) {
+      const { error: workDeleteError } = await admin.from('freelancer_work').delete().eq('source_project_id', projectId);
+      if (workDeleteError) throw Object.assign(workDeleteError, { viboraStage: 'derived_work_delete' });
+      const { data: deletedProject, error: deleteError } = await admin
+        .from('projects')
+        .delete()
+        .eq('id', projectId)
+        .select('id')
+        .maybeSingle();
+      if (!deleteError && deletedProject?.id) {
         return json(res, 200, { deleted: true, permanent: true, projectId });
       }
-      if (deleteError.code === '23503') {
-        const { error: cancelErr } = await admin.from('projects').update({ status: 'cancelled', updated_at: new Date().toISOString() }).eq('id', projectId);
-        if (!cancelErr) {
-          return json(res, 200, {
-            deleted: true,
-            retainedForPayments: true,
-            projectId,
-            message: 'The project is removed from live workspaces. Its payment audit record is preserved in the payments ledger.',
-          });
+      if (deleteError?.code === '23503') {
+        const { data: paymentRows, error: paymentLookupError } = await admin
+          .from('payment_transactions')
+          .select('id')
+          .eq('project_id', projectId)
+          .limit(1);
+        if (paymentLookupError) throw Object.assign(deleteError, { viboraStage: 'payment_history_lookup' });
+        if (paymentRows?.length) {
+          const { data: cancelledProject, error: cancelErr } = await admin
+            .from('projects')
+            .update({ status: 'cancelled', updated_at: new Date().toISOString() })
+            .eq('id', projectId)
+            .select('id, status')
+            .maybeSingle();
+          if (cancelErr) throw Object.assign(cancelErr, { viboraStage: 'payment_project_archive' });
+          if (cancelledProject?.status === 'cancelled') {
+            return json(res, 200, {
+              deleted: true,
+              retainedForPayments: true,
+              projectId,
+              message: 'The project is removed from live workspaces. Its payment audit record is preserved in the payments ledger.',
+            });
+          }
+          throw Object.assign(new Error('Could not hide the payment-backed project from active workspaces.'), { viboraStage: 'payment_project_archive' });
         }
+      }
+      if (!deleteError) {
+        const { data: remainingProject, error: verifyError } = await admin.from('projects').select('id').eq('id', projectId).maybeSingle();
+        if (verifyError) throw Object.assign(verifyError, { viboraStage: 'removal_verify' });
+        if (!remainingProject) return json(res, 200, { deleted: true, permanent: true, projectId });
+        throw Object.assign(new Error('Database delete affected zero project rows.'), { viboraStage: 'removal_verify' });
       }
       throw Object.assign(deleteError, { viboraStage: 'database_remove' });
     }
 
-    const { error: archiveError } = await admin
+    const { data: archivedProject, error: archiveError } = await admin
       .from('projects')
       .update({ status: 'cancelled', updated_at: new Date().toISOString() })
       .eq('id', projectId)
-      .eq('client_id', user.id);
-    if (!archiveError) {
+      .eq('client_id', user.id)
+      .select('id, status')
+      .maybeSingle();
+    if (!archiveError && archivedProject?.status === 'cancelled') {
       return json(res, 200, { deleted: true, archivedForAdmin: true, projectId });
+    }
+    if (!archiveError && !archivedProject) {
+      const { data: remainingProject, error: verifyError } = await admin.from('projects').select('id, status').eq('id', projectId).maybeSingle();
+      if (verifyError) throw Object.assign(verifyError, { viboraStage: 'removal_verify' });
+      if (!remainingProject) return json(res, 200, { deleted: true, archivedForAdmin: true, projectId });
+      throw Object.assign(new Error('Project archive affected zero rows.'), { viboraStage: 'removal_verify' });
     }
     if (archiveError.code === '42501' && publicKey) {
       const userClient = createClient(url, publicKey, {
@@ -187,6 +237,12 @@ export default async function handler(req, res) {
     }
     if (code === '42501') {
       return json(res, 503, { error: 'Project removal is blocked by database permissions. Run supabase/project-delete-repair.sql in Supabase SQL Editor.' });
+    }
+    if (['42P01', '42703', 'PGRST204', 'PGRST205'].includes(code)) {
+      return json(res, 503, { error: 'The project removal database schema is out of date. Apply supabase/marketplace-agreement.sql and supabase/project-delete-repair.sql in Supabase, then reload the project.' });
+    }
+    if (stage === 'removal_verify') {
+      return json(res, 503, { error: 'Supabase did not confirm that this project was removed. Refresh the project list; if it remains, check the Vercel project-delete function log.' });
     }
     return json(res, 503, { error: 'Project could not be removed right now. Please try again.' });
   }
