@@ -1907,7 +1907,9 @@ async function completeOAuthCallback() {
   const requestedRole = params.get('role');
   const isEmailConfirmation = params.get('flow') === 'email-confirmation';
   const role = requestedRole === 'freelancer' || requestedRole === 'master-admin' ? requestedRole : 'client';
+  let oauthStage = 'init';
   try {
+    oauthStage = 'parse_callback_error';
     const hashParams = callbackUrl.hash ? new URLSearchParams(callbackUrl.hash.slice(1)) : null;
     const oauthErrorCode = params.get('error') || hashParams?.get('error') || '';
     const oauthErrorDescription = params.get('error_description') || hashParams?.get('error_description') || '';
@@ -1915,11 +1917,14 @@ async function completeOAuthCallback() {
       if (oauthErrorDescription.toLowerCase().includes('redirect')) {
         throw new Error('Google sign-in redirect URL is not allowed in Supabase. Add this site’s /auth/callback URL under Supabase Authentication → URL Configuration → Redirect URLs.');
       }
-      throw new Error('Google could not sign you in. Choose an account with access to this app, then try again.');
+      throw new Error(oauthErrorDescription ? `Google sign-in failed: ${oauthErrorDescription}` : 'Google could not sign you in. Choose an account with access to this app, then try again.');
     }
+    oauthStage = 'supabase_init';
     if (!supabase) throw new Error('Vibora sign-in is not configured.');
+    oauthStage = 'get_session';
     let { data: sessionData, error: sessionError } = await supabase.auth.getSession();
     if (!sessionData?.session && params.get('code')) {
+      oauthStage = 'exchange_code';
       const exchange = await supabase.auth.exchangeCodeForSession(params.get('code'));
       if (exchange.error) {
         exchange.error.isOAuthExchange = true;
@@ -1929,9 +1934,10 @@ async function completeOAuthCallback() {
       sessionError = null;
     }
     const session = sessionData?.session;
-    if (sessionError || !session?.access_token) throw new Error('Google sign-in could not be completed.');
+    if (sessionError || !session?.access_token) throw new Error(sessionError?.message || 'Google sign-in could not be completed.');
 
     if (role === 'master-admin' || session.user?.app_metadata?.role === 'master_admin') {
+      oauthStage = 'admin_bootstrap';
       showAdminLoading();
       const user = await bootstrapMasterAdmin(session);
       masterPreviewAuthenticated = true;
@@ -1945,6 +1951,7 @@ async function completeOAuthCallback() {
       return;
     }
 
+    oauthStage = 'oauth_onboard_fetch';
     let response;
     try {
       response = await fetch('/api/oauth-onboard', {
@@ -2025,12 +2032,13 @@ async function completeOAuthCallback() {
       'Google sign-in reached Vibora, but the profiles table is missing. Apply supabase/schema.sql to this Supabase project.',
       'Google sign-in reached Vibora, but account setup failed. Check Vercel Runtime Logs for oauth-onboard and confirm the Supabase server keys match this project.',
     ]);
-    const serverMessage = String(error?.message || '');
+    const serverMessage = String(error?.message || error?.error_description || '').trim();
     const errorMessage = error?.isServerMessage
       || knownWorkspaceErrors.has(serverMessage)
       || serverMessage.startsWith('Google sign-in setup is incomplete on the server: add ')
       || serverMessage.startsWith('Google sign-in redirect URL is not allowed in Supabase.')
-      ? error.message
+      || serverMessage.startsWith('Google sign-in failed:')
+      ? serverMessage
       : error?.message === 'Google could not sign you in. Choose an account with access to this app, then try again.'
         ? error.message
         : error?.message === 'Vibora sign-in is not configured.'
@@ -2042,10 +2050,8 @@ async function completeOAuthCallback() {
               : rawError.includes('identity_already_exists') || rawError.includes('email_exists') || rawError.includes('already registered')
                 ? 'A Vibora account already uses this Google email. Sign in using the method you originally chose; account linking is not available yet.'
                 : error?.isOAuthExchange
-                  ? 'Google returned to Vibora, but the sign-in session could not be verified. Please try signing in again.'
-                  : (serverMessage && serverMessage.length <= 240
-                    ? `Google sign-in reached Vibora, but could not finish setup: ${serverMessage}`
-                    : 'Google sign-in reached Vibora, but the workspace could not be prepared. Check the Vercel function log for oauth-onboard and verify SUPABASE_URL, SUPABASE_ANON_KEY, and the server-only SUPABASE_SERVICE_ROLE_KEY.');
+                  ? `Google returned to Vibora, but the sign-in session could not be verified (${serverMessage || errorCode || 'exchange failed'}). Please try signing in again.`
+                  : `Google sign-in reached Vibora, but could not finish at [${oauthStage}]: ${serverMessage || errorCode || error?.name || 'Unknown error'}`;
     const query = new URLSearchParams({ role: role === 'master-admin' ? 'master-admin' : role, oauth_error: errorMessage });
     navigateTo(`/login?${query.toString()}`, true);
   }
