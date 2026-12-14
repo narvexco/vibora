@@ -21,6 +21,8 @@
   "rewrites": [
     { "source": "/api/public-config", "destination": "/api/system?action=config" },
     { "source": "/api/analytics", "destination": "/api/system?action=analytics" },
+    { "source": "/api/project-delete", "destination": "/api/system?action=project-delete" },
+    { "source": "/api/ecosystem", "destination": "/api/system?action=ecosystem" },
     { "source": "/api/payment-order", "destination": "/api/payment-checkout?action=order" },
     { "source": "/api/payment-verify", "destination": "/api/payment-checkout?action=verify" },
     { "source": "/((?!api/).*)", "destination": "/index.html" }

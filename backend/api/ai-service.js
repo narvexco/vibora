@@ -17,6 +17,10 @@ export function parseAiRequest(body) {
     proposal: ['action', 'projectBrief', 'experience', 'skills'],
     estimate: ['action', 'scope', 'category'],
     skills: ['action', 'targetRole', 'currentSkills'],
+    roadmap: ['action', 'brief', 'category'],
+    pricing: ['action', 'scope', 'category'],
+    ats_optimize: ['action', 'resumeText', 'targetRole'],
+    retention: ['action', 'activeClients', 'completedProjects', 'monthlyRevenue'],
   };
   if (!keys[action] || Object.keys(body).some((key) => !keys[action].includes(key))) return { error: 'Send a supported AI request.' };
   if (action === 'recommend') {
@@ -25,7 +29,32 @@ export function parseAiRequest(body) {
   }
   if (action === 'resume') {
     const resumeText = cleanText(body.resumeText, 15000);
+    if (action === 'roadmap') {
+    const brief = cleanText(body.brief, 4000);
+    if (brief === null || brief.length < 20) return { error: 'Describe the project brief in 20 to 4,000 characters.' };
+    if (!categories.has(body.category)) return { error: 'Choose a supported project category.' };
+    return { value: { action, brief, category: body.category } };
+  }
+  if (action === 'pricing') {
+    const scope = cleanText(body.scope, 4000);
+    if (scope === null || scope.length < 20) return { error: 'Describe the scope in 20 to 4,000 characters.' };
+    if (!categories.has(body.category)) return { error: 'Choose a supported project category.' };
+    return { value: { action, scope, category: body.category } };
+  }
+  if (action === 'ats_optimize') {
+    const resumeText = cleanText(body.resumeText, 15000);
     const targetRole = cleanText(body.targetRole, 120);
+    if (resumeText === null || resumeText.length < 40) return { error: 'Provide at least 40 characters of resume content.' };
+    if (targetRole === null || !targetRole) return { error: 'Add a target role of up to 120 characters.' };
+    return { value: { action, resumeText, targetRole } };
+  }
+  if (action === 'retention') {
+    const activeClients = Math.max(0, Math.min(1000, Math.round(Number(body.activeClients) || 0)));
+    const completedProjects = Math.max(0, Math.min(5000, Math.round(Number(body.completedProjects) || 0)));
+    const monthlyRevenue = Math.max(0, Math.min(100_000_000, Math.round(Number(body.monthlyRevenue) || 0)));
+    return { value: { action, activeClients, completedProjects, monthlyRevenue } };
+  }
+  const targetRole = cleanText(body.targetRole, 120);
     if (resumeText === null) return { error: 'Resume text must not exceed 15,000 characters.' };
     if (resumeText.length < 80) return { error: 'Paste at least 80 characters of resume text.' };
     if (targetRole === null || !targetRole) return { error: 'Add a target role of up to 120 characters.' };
@@ -43,6 +72,31 @@ export function parseAiRequest(body) {
     if (scope === null || scope.length < 30) return { error: 'Describe the project scope in 30 to 4,000 characters.' };
     if (!categories.has(body.category)) return { error: 'Choose a supported project category.' };
     return { value: { action, scope, category: body.category } };
+  }
+  if (action === 'roadmap') {
+    const brief = cleanText(body.brief, 4000);
+    if (brief === null || brief.length < 20) return { error: 'Describe the project brief in 20 to 4,000 characters.' };
+    if (!categories.has(body.category)) return { error: 'Choose a supported project category.' };
+    return { value: { action, brief, category: body.category } };
+  }
+  if (action === 'pricing') {
+    const scope = cleanText(body.scope, 4000);
+    if (scope === null || scope.length < 20) return { error: 'Describe the scope in 20 to 4,000 characters.' };
+    if (!categories.has(body.category)) return { error: 'Choose a supported project category.' };
+    return { value: { action, scope, category: body.category } };
+  }
+  if (action === 'ats_optimize') {
+    const resumeText = cleanText(body.resumeText, 15000);
+    const targetRole = cleanText(body.targetRole, 120);
+    if (resumeText === null || resumeText.length < 40) return { error: 'Provide at least 40 characters of resume content.' };
+    if (targetRole === null || !targetRole) return { error: 'Add a target role of up to 120 characters.' };
+    return { value: { action, resumeText, targetRole } };
+  }
+  if (action === 'retention') {
+    const activeClients = Math.max(0, Math.min(1000, Math.round(Number(body.activeClients) || 0)));
+    const completedProjects = Math.max(0, Math.min(5000, Math.round(Number(body.completedProjects) || 0)));
+    const monthlyRevenue = Math.max(0, Math.min(100_000_000, Math.round(Number(body.monthlyRevenue) || 0)));
+    return { value: { action, activeClients, completedProjects, monthlyRevenue } };
   }
   const targetRole = cleanText(body.targetRole, 120);
   const currentSkills = cleanText(body.currentSkills || '', 1200);
@@ -97,6 +151,66 @@ export function fallbackAiResult(action, data, profiles = []) {
       questions: ['Which deliverables are essential for the first release?', 'How many review rounds and what target date do you need?'],
     };
   }
+  if (action === 'roadmap') {
+    return {
+      source: 'local_fallback',
+      milestones: [
+        { title: 'Discovery, architecture & scope sign-off', weightPercent: 20, days: 3 },
+        { title: 'Core build & milestone prototype', weightPercent: 35, days: 7 },
+        { title: 'Integration, QA & client review', weightPercent: 30, days: 5 },
+        { title: 'Final polish, handoff & documentation', weightPercent: 15, days: 2 },
+      ],
+      risks: ['Confirm asset/API access before Sprint 2.', 'Lock revision count per milestone to avoid scope creep.'],
+      nextAction: 'Approve Milestone 1 scope and fund escrow before kickoff.',
+    };
+  }
+  if (action === 'pricing') {
+    const base = { Design: 35000, Development: 75000, Writing: 15000, Marketing: 30000, Video: 28000, Other: 25000 }[data.category] || 30000;
+    return {
+      source: 'local_fallback',
+      currency: 'INR',
+      starter: base,
+      recommended: Math.round(base * 1.45),
+      retainer: Math.round(base * 0.35),
+      upsells: ['Post-launch 30-day optimization & analytics retainer', 'Priority SLA & weekly executive reporting', 'Design system / documentation handoff kit'],
+    };
+  }
+  if (action === 'ats_optimize') {
+    const found = words(data.resumeText);
+    const roleWords = words(data.targetRole);
+    const overlap = roleWords.filter((w) => found.some((f) => f.includes(w) || w.includes(f)));
+    const contentQuality = Math.min(96, 68 + Math.min(24, Math.floor(data.resumeText.length / 45)));
+    const atsKeywords = Math.min(95, 62 + overlap.length * 8);
+    const format = data.resumeText.includes('\n') ? 92 : 76;
+    const relevance = Math.min(94, 65 + overlap.length * 7);
+    const atsScore = Math.round((contentQuality + atsKeywords + format + relevance) / 4);
+    return {
+      source: 'local_fallback',
+      atsScore,
+      breakdown: { contentQuality, atsKeywords, format, relevance },
+      recommendedKeywords: [...new Set([...roleWords, 'Metrics', 'Architecture', 'Stakeholder Alignment', 'Delivery', 'Optimization'])].slice(0, 8),
+      suggestions: ['Quantify impact with % or revenue metrics in each role.', 'Mirror exact role keywords from the client brief in your summary.', 'Keep section headings standard for ATS parsers.'],
+    };
+  }
+  if (action === 'retention') {
+    const nrrPercent = Math.min(135, 96 + Math.min(28, data.completedProjects * 3 + data.activeClients * 2));
+    const churnRiskPercent = Math.max(4, 24 - Math.min(18, data.completedProjects * 2));
+    const upsellForecastAmount = Math.round((data.monthlyRevenue || 25000) * 1.28);
+    return {
+      source: 'local_fallback',
+      nrrPercent,
+      churnRiskPercent,
+      upsellForecastAmount,
+      expansionInsights: [
+        'Convert completed one-off builds into a monthly maintenance & growth retainer.',
+        'Share a 30-day post-launch performance audit to unlock Phase 2 scope.',
+      ],
+      suggestedActions: [
+        'Send milestone completion summary with next-quarter ROI roadmap.',
+        'Offer a 10% retainer bundle for recurring clients.',
+      ],
+    };
+  }
   const catalog = {
     'web developer': ['HTML and CSS', 'JavaScript or TypeScript', 'Accessible responsive UI', 'Testing and deployment'],
     'frontend developer': ['HTML and CSS', 'JavaScript or TypeScript', 'Accessible responsive UI', 'Testing and deployment'],
@@ -124,6 +238,10 @@ const outputShapes = {
   proposal: '{"draft":"string","reminders":["string"]}',
   estimate: '{"low":number,"high":number,"assumptions":["string"],"questions":["string"]}',
   skills: '{"currentStrengths":["string"],"priorityGaps":["string"],"nextSteps":["string"]}',
+  roadmap: '{"milestones":[{"title":"string","weightPercent":number,"days":number}],"risks":["string"],"nextAction":"string"}',
+  pricing: '{"starter":number,"recommended":number,"retainer":number,"upsells":["string"]}',
+  ats_optimize: '{"atsScore":number,"breakdown":{"contentQuality":number,"atsKeywords":number,"format":number,"relevance":number},"recommendedKeywords":["string"],"suggestions":["string"]}',
+  retention: '{"nrrPercent":number,"churnRiskPercent":number,"upsellForecastAmount":number,"expansionInsights":["string"],"suggestedActions":["string"]}',
 };
 
 function safeString(value, max = 900) {
@@ -163,6 +281,46 @@ export function validateAiOutput(action, result, data, profiles = []) {
     source: 'ai', targetRole: data.targetRole, currentStrengths: safeList(result.currentStrengths),
     priorityGaps: safeList(result.priorityGaps), nextSteps: safeList(result.nextSteps),
   };
+  if (action === 'roadmap') {
+    const milestones = (Array.isArray(result.milestones) ? result.milestones : []).slice(0, 6).map((m) => ({
+      title: safeString(m?.title, 120) || 'Project milestone',
+      weightPercent: Math.max(5, Math.min(100, Math.round(Number(m?.weightPercent) || 25))),
+      days: Math.max(1, Math.min(90, Math.round(Number(m?.days) || 3))),
+    }));
+    return milestones.length ? { source: 'ai', milestones, risks: safeList(result.risks), nextAction: safeString(result.nextAction, 240) } : null;
+  }
+  if (action === 'pricing') {
+    const starter = Math.round(Number(result.starter) || 0);
+    const recommended = Math.round(Number(result.recommended) || 0);
+    const retainer = Math.round(Number(result.retainer) || 0);
+    if (starter <= 0 || recommended < starter) return null;
+    return { source: 'ai', currency: 'INR', starter, recommended, retainer: Math.max(0, retainer), upsells: safeList(result.upsells) };
+  }
+  if (action === 'ats_optimize') {
+    const clamp = (n) => Math.max(0, Math.min(100, Math.round(Number(n) || 75)));
+    return {
+      source: 'ai',
+      atsScore: clamp(result.atsScore),
+      breakdown: {
+        contentQuality: clamp(result.breakdown?.contentQuality),
+        atsKeywords: clamp(result.breakdown?.atsKeywords),
+        format: clamp(result.breakdown?.format),
+        relevance: clamp(result.breakdown?.relevance),
+      },
+      recommendedKeywords: safeList(result.recommendedKeywords, 10),
+      suggestions: safeList(result.suggestions),
+    };
+  }
+  if (action === 'retention') {
+    return {
+      source: 'ai',
+      nrrPercent: Math.max(0, Math.min(200, Math.round(Number(result.nrrPercent) || 100))),
+      churnRiskPercent: Math.max(0, Math.min(100, Math.round(Number(result.churnRiskPercent) || 10))),
+      upsellForecastAmount: Math.max(0, Math.round(Number(result.upsellForecastAmount) || 0)),
+      expansionInsights: safeList(result.expansionInsights),
+      suggestedActions: safeList(result.suggestedActions),
+    };
+  }
   return null;
 }
 

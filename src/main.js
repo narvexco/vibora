@@ -4,6 +4,7 @@ import './admin-reports.scss';
 import { renderProjectsPage } from './projects.js';
 import { renderAiToolsPage } from './ai-tools.js';
 import { renderOperationsPage } from './operations.js';
+import { renderEcosystemPage } from './ecosystem.js';
 import { rankFreelancers } from './marketplace-utils.js';
 import { openFreelancerProfileEditor } from './freelancer-profile-editor.js';
 import { getPostAuthDestination } from './lib/auth-navigation.js';
@@ -2479,6 +2480,12 @@ function renderCurrentRoute() {
   }
   else if (pathname === '/login' || pathname === '/signup') renderAuthPage();
   else if (pathname === '/projects') void renderProjectsPage(app);
+  else if (pathname === '/ecosystem') {
+    const getAccount = () => {
+      try { return JSON.parse(sessionStorage.getItem('vibora:account') || 'null'); } catch { return null; }
+    };
+    void renderEcosystemPage(app, { supabase, navigateTo, getAccount });
+  }
   else if (pathname === '/ai-tools') void renderAiToolsPage(app);
   else if (pathname === '/activity') void renderOperationsPage(app);
   else if (pathname === '/marketplace') {
