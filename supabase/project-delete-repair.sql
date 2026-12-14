@@ -44,12 +44,31 @@ begin
     end if;
 
     if has_payment_history then
-      if current_status in ('open', 'awaiting_freelancer') then
-        update public.projects
-          set status = 'cancelled', updated_at = now()
-          where id = p_project_id;
+      -- Payment rows use ON DELETE RESTRICT and must remain auditable. Hide the
+      -- project from all live workspaces, regardless of its previous status.
+      update public.projects
+        set status = 'cancelled', updated_at = now()
+        where id = p_project_id;
+
+      -- Proposal acceptance creates a separate freelancer workspace record.
+      -- Remove that derived copy as part of the same transaction so it cannot
+      -- remain visible after the project is removed. The payment ledger remains.
+      if exists (
+        select 1 from information_schema.columns
+        where table_schema = 'public' and table_name = 'freelancer_work' and column_name = 'source_project_id'
+      ) then
+        execute 'delete from public.freelancer_work where source_project_id = $1'
+          using p_project_id;
       end if;
       return 'retained_payment_history';
+    end if;
+
+    if exists (
+      select 1 from information_schema.columns
+      where table_schema = 'public' and table_name = 'freelancer_work' and column_name = 'source_project_id'
+    ) then
+      execute 'delete from public.freelancer_work where source_project_id = $1'
+        using p_project_id;
     end if;
 
     delete from public.projects where id = p_project_id;

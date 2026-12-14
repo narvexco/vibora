@@ -88,6 +88,13 @@ async function listFreelancers(admin) {
   const optionalSchemaCodes = new Set(['42P01', '42703', 'PGRST202', 'PGRST204', 'PGRST205']);
   if (clientProjectsResult.error && !optionalSchemaCodes.has(clientProjectsResult.error.code)) throw Object.assign(clientProjectsResult.error, { viboraStage: 'client_projects_query' });
   if (proposalsResult.error && !optionalSchemaCodes.has(proposalsResult.error.code)) throw Object.assign(proposalsResult.error, { viboraStage: 'client_proposals_query' });
+  const projectIds = (clientProjectsResult.data || []).filter((project) => project.status === 'cancelled').map((project) => project.id);
+  const projectIdBatches = Array.from({ length: Math.ceil(projectIds.length / 100) }, (_, index) => projectIds.slice(index * 100, (index + 1) * 100));
+  const paymentProjectResults = await Promise.all(projectIdBatches.map((ids) => admin
+    .from('payment_transactions').select('project_id').in('project_id', ids)));
+  const paymentQueryError = paymentProjectResults.find((result) => result.error)?.error;
+  if (paymentQueryError && !optionalSchemaCodes.has(paymentQueryError.code)) throw Object.assign(paymentQueryError, { viboraStage: 'project_payment_history_query' });
+  const paymentProjectIds = new Set(paymentProjectResults.flatMap((result) => result.data || []).map((row) => row.project_id));
   const projectsByClient = new Map();
   const clientProjectOwnerById = new Map();
   for (const project of clientProjectsResult.data || []) {
@@ -229,7 +236,7 @@ async function listFreelancers(admin) {
   });
 
   const clientById = new Map(clients.map((client) => [client.id, client]));
-  const projects = (clientProjectsResult.data || []).map((project) => {
+  const projects = (clientProjectsResult.data || []).filter((project) => !(project.status === 'cancelled' && paymentProjectIds.has(project.id))).map((project) => {
     const owner = clientById.get(project.client_id);
     return {
       id: project.id,

@@ -940,10 +940,9 @@ function renderAdminDashboard() {
         const j = await resp.json().catch(() => ({}));
         if (!resp.ok || !j.deleted) throw new Error(j.error || 'Could not permanently delete project.');
         if (j.retainedForPayments) {
-          const retained = adminDirectoryProjects.find((item) => item.id === btn.dataset.adminDeleteProject);
-          if (retained) retained.paymentHistoryRetained = true;
+          adminDirectoryProjects = adminDirectoryProjects.filter((item) => item.id !== btn.dataset.adminDeleteProject);
           renderAdminProjects();
-          window.alert(j.message || 'This project is kept because it has payment history.');
+          window.alert(j.message || 'The project was removed from live workspaces. Its payment audit record remains in the payments ledger.');
           return;
         }
         adminDirectoryProjects = adminDirectoryProjects.filter((item) => item.id !== btn.dataset.adminDeleteProject);

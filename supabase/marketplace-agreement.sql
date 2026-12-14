@@ -18,6 +18,13 @@ create index if not exists proposals_client_declines_idx
 
 alter table public.freelancer_work
   add column if not exists source_project_id uuid references public.projects(id) on delete set null;
+-- This row is created from an accepted project, so it must not become an
+-- orphaned freelancer work item when its source project is removed.
+alter table public.freelancer_work
+  drop constraint if exists freelancer_work_source_project_id_fkey;
+alter table public.freelancer_work
+  add constraint freelancer_work_source_project_id_fkey
+  foreign key (source_project_id) references public.projects(id) on delete cascade;
 create unique index if not exists freelancer_work_source_project_unique
   on public.freelancer_work (source_project_id) where source_project_id is not null;
 
