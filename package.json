@@ -21,7 +21,7 @@
     "vite": "8.4.1"
   },
   "devDependencies": {
-    "sass": "1.108.2"
+    "sass": "1.109.0"
   },
   "engines": {
     "node": ">=22.12.0"
